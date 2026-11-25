@@ -41,6 +41,7 @@ func run() error {
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
 	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
+	cpuServiceFile := flag.String("kaggle-cpu-service-config", "", "optional supplied-owner CPU service configuration JSON")
 	maxArtifactBytes := flag.Int64("max-artifact-bytes", 1<<20, "maximum bytes per artifact (positive int64 below MaxInt64; resource policy still applies)")
 	flag.Parse()
 	if *version {
@@ -97,6 +98,13 @@ func run() error {
 	if e = c.InstallWorkflows(ctx); e != nil {
 		return e
 	}
+	cpuService, e := loadCPUManagedService(ctx, c, *cpuServiceFile)
+	if e != nil {
+		return e
+	}
+	if cpuService != nil {
+		defer cpuService.close()
+	}
 	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert}}
 	validation := make(chan error, 1)
 	go func() { validation <- c.RunValidators(ctx) }()
@@ -106,9 +114,16 @@ func run() error {
 		workflows = done
 		go func() { done <- c.RunWorkflows(ctx, *approval) }()
 	}
+	var cpuSessions <-chan error
+	if cpuService != nil {
+		done := make(chan error, 1)
+		cpuSessions = done
+		go func() { done <- c.RunKaggleCPUSessions(ctx, cpuService.ownerID, cpuService.setup, cpuService.interval) }()
+	}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServeTLS(*cert, *key) }()
 	validationDone, workflowsDone, serverDone := false, approval == nil, false
+	cpuDone := cpuService == nil
 	select {
 	case e = <-validation:
 		validationDone = true
@@ -116,23 +131,25 @@ func run() error {
 		workflowsDone = true
 	case e = <-served:
 		serverDone = true
+	case e = <-cpuSessions:
+		cpuDone = true
 	case <-ctx.Done():
 		e = nil
 	}
 	stop()
-	if errors.Is(e, context.Canceled) || errors.Is(e, http.ErrServerClosed) {
+	if pureCancellation(e) || e == http.ErrServerClosed {
 		e = nil
 	}
 	record := func(err error) {
-		if e == nil && err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, http.ErrServerClosed) {
-			e = err
+		if err != nil && !pureCancellation(err) && err != http.ErrServerClosed {
+			e = errors.Join(e, err)
 		}
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if x := server.Shutdown(shutdown); x != nil {
 		record(x)
-		// Interrupt active connections, but still join both service loops before
+		// Interrupt active connections, but still join all service loops before
 		// deferred controller Close releases database and state-root authority.
 		record(server.Close())
 	}
@@ -141,6 +158,9 @@ func run() error {
 	}
 	if !workflowsDone {
 		record(<-workflows)
+	}
+	if !cpuDone {
+		record(<-cpuSessions)
 	}
 	if !serverDone {
 		record(<-served)

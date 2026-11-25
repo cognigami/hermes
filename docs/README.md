@@ -7,7 +7,8 @@ The first-release design covers one macOS coordinator, independently supervised 
 **Status:** connected execution, durable acceptance, leaf recovery, resource admission, native finite
 exchange and local workflow continuation are implemented and reviewed within supplied-input scope.
 Fixed-profile CPU planning, compact publication, notebook-source/HTTP components and explicit local
-managed CPU integration are implemented; live service dispatch, Kaggle execution and target qualification
+managed CPU integration and opt-in activation for one supplied-input session are implemented.
+Native Mac rehearsal prerequisites are documented; physical-host, live Kaggle and target qualification
 remain pending.
 No general process-tree or hard resource enforcement is claimed. See the task ledger for reviewed scope.
 

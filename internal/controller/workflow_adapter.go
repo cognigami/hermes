@@ -57,17 +57,33 @@ func (b *workflowBuffer) Bytes() []byte {
 	return append([]byte(nil), b.limitedBuffer.Bytes()...)
 }
 
-// copyWorkflowFile never writes beyond its admitted per-path size. Cancellation
-// closes the owned handles and joins the copy before the caller can clean up.
-func copyWorkflowFile(ctx context.Context, dst, src *os.File, size int64, digest io.Writer) error {
+type workflowCopyWriter func([]byte) (int, error)
+
+func (w workflowCopyWriter) Write(p []byte) (int, error) { return w(p) }
+
+// copyWorkflowFile owns both handles on every return, writes at most size, and
+// joins interrupted IO before closing ownership. Approval alone requests a sync
+// before those handles close; invocation staging needs no durable-copy promise.
+func copyWorkflowFile(ctx context.Context, dst, src *os.File, size int64, digest io.Writer, syncBeforeClose bool) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return errors.Join(err, src.Close(), dst.Close())
 	}
 	done := make(chan error, 1)
+	// Read only after receiving done: retain the digest writer's independent
+	// error origin even if it resembles a closed error from one of our files.
+	digestFailed := false
 	go func() {
-		var target io.Writer = dst
+		// Keep errors on the concrete Read/Write handles, rather than an
+		// optional destination ReaderFrom optimization with different origins.
+		var target io.Writer = io.MultiWriter(dst)
 		if digest != nil {
-			target = io.MultiWriter(dst, digest)
+			target = io.MultiWriter(dst, workflowCopyWriter(func(p []byte) (int, error) {
+				n, err := digest.Write(p)
+				if err != nil || n != len(p) {
+					digestFailed = true
+				}
+				return n, err
+			}))
 		}
 		if _, err := io.CopyN(target, src, size); err != nil {
 			done <- err
@@ -90,17 +106,28 @@ func copyWorkflowFile(ctx context.Context, dst, src *os.File, size int64, digest
 	}()
 	select {
 	case err := <-done:
-		return err
+		if err == nil && syncBeforeClose {
+			err = dst.Sync()
+		}
+		return errors.Join(err, src.Close(), dst.Close())
 	case <-ctx.Done():
-		src.Close()
-		dst.Close()
-		return errors.Join(ctx.Err(), <-done)
+		srcErr, dstErr := src.Close(), dst.Close()
+		copyErr := <-done
+		// Only this exact atomic error from our successfully closed descriptor
+		// is cancellation fallout. Never inspect through joins, or discard a
+		// digest/other IO error merely because cancellation also occurred.
+		if closed, ok := copyErr.(*os.PathError); ok && !digestFailed && closed.Err == os.ErrClosed {
+			if closed.Op == "read" && closed.Path == src.Name() && srcErr == nil || closed.Op == "write" && closed.Path == dst.Name() && dstErr == nil {
+				copyErr = nil
+			}
+		}
+		return errors.Join(ctx.Err(), copyErr, srcErr, dstErr)
 	}
 }
 
-func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAdapterConfig) (approvedWorkflowAdapter, error) {
+func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAdapterConfig) (a approvedWorkflowAdapter, result error) {
 	cfg.Argv = append([]string(nil), cfg.Argv...)
-	a := approvedWorkflowAdapter{cfg: cfg}
+	a = approvedWorkflowAdapter{cfg: cfg}
 	if cfg.Contract == "" || len(cfg.Argv) == 0 || !filepath.IsAbs(cfg.Argv[0]) || cfg.Timeout <= 0 || cfg.MaxMetadataBytes < 1 || cfg.MaxMetadataBytes > contracts.MaxMetadataBytes || cfg.MaxLogBytes < 1 || cfg.MaxLogBytes > contracts.MaxMessageBytes {
 		return a, errors.New("invalid workflow adapter approval")
 	}
@@ -111,7 +138,11 @@ func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAda
 		return a, err
 	}
 	src := os.NewFile(uintptr(fd), cfg.Argv[0])
-	defer src.Close()
+	defer func() {
+		if src != nil {
+			result = errors.Join(result, src.Close())
+		}
+	}()
 	info, err := src.Stat()
 	if err != nil {
 		return a, err
@@ -135,14 +166,9 @@ func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAda
 		return a, err
 	}
 	hash := sha256.New()
-	err = copyWorkflowFile(ctx, dst, src, info.Size(), hash)
-	if err == nil {
-		err = dst.Sync()
-	}
-	closeErr := dst.Close()
-	if err == nil {
-		err = closeErr
-	}
+	ownedSource := src
+	src = nil // Ownership transfers to the copy helper, including failure paths.
+	err = copyWorkflowFile(ctx, dst, ownedSource, info.Size(), hash, true)
 	if err != nil {
 		return a, err
 	}
@@ -214,13 +240,9 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 		}
 		dst, err := os.OpenFile(filepath.Join(dir, f.name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0400)
 		if err != nil {
-			src.Close()
-			return out, cancelUnstarted(err)
+			return out, cancelUnstarted(errors.Join(err, src.Close()))
 		}
-		copyErr := copyWorkflowFile(ctx, dst, src, f.ref.Size, nil)
-		srcErr := src.Close()
-		dstErr := dst.Close()
-		if err := errors.Join(copyErr, srcErr, dstErr); err != nil {
+		if err := copyWorkflowFile(ctx, dst, src, f.ref.Size, nil, false); err != nil {
 			return out, cancelUnstarted(err)
 		}
 	}
@@ -340,7 +362,7 @@ func (c *Controller) RunWorkflows(ctx context.Context, cfg WorkflowAdapterConfig
 			after = id
 			if err = c.advanceWorkflow(ctx, a, id); err != nil {
 				if ctx.Err() != nil {
-					return ctx.Err()
+					return err // Preserve independent IO/SQL/cleanup failures beside cancellation.
 				}
 				if errors.Is(err, ErrControllerCapacity) {
 					continue

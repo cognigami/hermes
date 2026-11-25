@@ -5,6 +5,11 @@ build:
     mkdir -p dist/local
     CGO_ENABLED=0 go build -trimpath -o dist/local/ ./cmd/...
 
+# Current Darwin arm64 compilation only; never runs foreign binaries or replaces packages.
+check-darwin-arm64:
+    mkdir -p dist/local/checks/darwin-arm64
+    GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 GOARM64=v8.0 go build -trimpath -o dist/local/checks/darwin-arm64/ ./cmd/...
+
 # Compile-only Linux prerequisite; never runs either foreign executable.
 check-linux-agent:
     mkdir -p dist/checks/linux-amd64

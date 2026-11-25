@@ -153,6 +153,82 @@ func TestCPUHTTPExactSourceCapFitsStrictKernelEnvelope(t *testing.T) {
 		}
 	}
 }
+func TestCPUHTTPMalformedErrorBodyRetainsTypedRemoteOrigin(t *testing.T) {
+	intent, input, source := cpuFixture(t)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "2")
+		http.Error(w, "not JSON: remote throttle", http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	cfg := cpuConfig(server, &input, source)
+	provider, e := NewCPUHTTP(cfg)
+	if e != nil {
+		t.Fatal(e)
+	}
+	result, e := provider.Submit(context.Background(), intent)
+	var remote *CPUHTTPError
+	var malformed *json.SyntaxError
+	if !errors.As(e, &remote) || remote.Status != 429 || remote.RetryAfter != 2*time.Second || result.RetryAfter != 2*time.Second || !errors.As(e, &malformed) || remote.Unwrap() != malformed || result.Disposition != Unknown || result.Execution != nil {
+		t.Fatal("HTTP body failure escaped its remote origin", result, e)
+	}
+	unexpected := errors.New("unrelated local failure")
+	if !errors.Is(errors.Join(remote, unexpected), unexpected) {
+		t.Fatal("outer joined local failure lost")
+	}
+}
+func TestCPUHTTPRemoteRetryAfterPropagatesThroughExistingResults(t *testing.T) {
+	for _, operation := range []string{"post-save-correlation", "resolve", "observe"} {
+		t.Run(operation, func(t *testing.T) {
+			intent, input, source := cpuFixture(t)
+			var saves atomic.Int64
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/SaveKernel") {
+					saves.Add(1)
+					cpuJSON(t, w, map[string]any{"ref": "owner/planned-private", "versionNumber": 7, "kernelId": 99})
+					return
+				}
+				w.Header().Set("Retry-After", "60")
+				http.Error(w, "remote throttle, not JSON", 429)
+			}))
+			defer server.Close()
+			cfg := cpuConfig(server, &input, source)
+			ref := Ref{Owner: cfg.Owner, Slug: cfg.Slug, Version: 7, Private: true}
+			cfg.KnownExecution = &ref
+			provider, e := NewCPUHTTP(cfg)
+			if e != nil {
+				t.Fatal(e)
+			}
+			var retry time.Duration
+			switch operation {
+			case "post-save-correlation":
+				result, err := provider.Submit(context.Background(), intent)
+				e = err
+				retry = result.RetryAfter
+				if result.CandidateExecution == nil || result.CandidateExecution.Version != 7 || result.Execution != nil || result.Disposition != Unknown || saves.Load() != 1 {
+					t.Fatal("exact ambiguous candidate changed", result, err)
+				}
+			case "resolve":
+				result, err := provider.ResolveSubmission(context.Background(), intent)
+				e = err
+				retry = result.RetryAfter
+				if result.Execution != nil || result.Disposition != Unknown || saves.Load() != 0 {
+					t.Fatal("recovery repushed or fabricated evidence", result, err)
+				}
+			case "observe":
+				result, err := provider.Observe(context.Background(), ref)
+				e = err
+				retry = result.RetryAfter
+				if result.Terminal || result.Execution != ref {
+					t.Fatal("status invented terminal proof", result, err)
+				}
+			}
+			var remote *CPUHTTPError
+			if retry != 60*time.Second || !errors.As(e, &remote) || remote.RetryAfter != retry {
+				t.Fatal("remote delay dropped from existing result", retry, e)
+			}
+		})
+	}
+}
 func TestCPUHTTPExplicitConfigAndStageAuthorityNotAPIFacts(t *testing.T) {
 	if _, e := NewCPUHTTP(CPUHTTPConfig{}); e == nil {
 		t.Fatal("real endpoint/client/credentials defaulted")

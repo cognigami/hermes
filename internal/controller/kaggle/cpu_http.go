@@ -212,9 +212,13 @@ type CPUHTTP struct {
 type CPUHTTPError struct {
 	Status     int
 	RetryAfter time.Duration
+	// Only an actual non-success HTTP response may supply this decode cause.
+	// It remains remote response data, not an independent local/DB failure.
+	bodyError error
 }
 
 func (e *CPUHTTPError) Error() string { return fmt.Sprintf("Kaggle CPU protocol HTTP %d", e.Status) }
+func (e *CPUHTTPError) Unwrap() error { return e.bodyError }
 func NewCPUHTTP(cfg CPUHTTPConfig) (*CPUHTTP, error) {
 	u, e := url.Parse(cfg.Endpoint)
 	if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
@@ -332,9 +336,9 @@ func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) err
 		return e
 	}
 	defer response.Body.Close()
-	var status error
+	var status *CPUHTTPError
 	if response.StatusCode != http.StatusOK {
-		status = &CPUHTTPError{response.StatusCode, cpuRetry(response.Header)}
+		status = &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header)}
 	}
 	if method == "GetKernel" {
 		target, ok := output.(*cpuKernelResponse)
@@ -346,9 +350,21 @@ func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) err
 		e = contracts.Decode(response.Body, output)
 	}
 	if status != nil {
-		return errors.Join(status, e)
+		status.bodyError = e
+		return status
 	}
 	return e
+}
+func cpuRemoteRetryAfter(err error) time.Duration {
+	var remote *CPUHTTPError
+	if errors.As(err, &remote) {
+		return remote.RetryAfter
+	}
+	return 0
+}
+func cpuFailedSubmission(result SubmissionResult, err error) (SubmissionResult, error) {
+	result.RetryAfter = cpuRemoteRetryAfter(err)
+	return result, errors.Join(ErrSubmissionUnresolved, err)
 }
 func unknownSubmission(i SubmissionIntent) SubmissionResult {
 	return SubmissionResult{Key: i.Key, BundleDigest: i.Stage.Bundle.BundleDigest, Disposition: Unknown}
@@ -366,7 +382,7 @@ func (p *CPUHTTP) Submit(ctx context.Context, intent SubmissionIntent) (Submissi
 		result.CandidateExecution = &candidate
 	}
 	if saveError != nil {
-		return result, errors.Join(ErrSubmissionUnresolved, saveError)
+		return cpuFailedSubmission(result, saveError)
 	}
 	if result.CandidateExecution == nil {
 		return result, ErrSubmissionUnresolved
@@ -376,7 +392,7 @@ func (p *CPUHTTP) Submit(ctx context.Context, intent SubmissionIntent) (Submissi
 		return result, ErrSubmissionUnresolved
 	}
 	if e := p.correlate(ctx, intent, ref); e != nil {
-		return result, errors.Join(ErrSubmissionUnresolved, e)
+		return cpuFailedSubmission(result, e)
 	}
 	result.Disposition = Found
 	result.Execution = &ref
@@ -394,7 +410,7 @@ func (p *CPUHTTP) ResolveSubmission(ctx context.Context, intent SubmissionIntent
 	// cannot establish a recovered version. A lookup miss NEVER means no creation.
 	ref := *p.cfg.KnownExecution
 	if e := p.correlate(ctx, intent, ref); e != nil {
-		return result, errors.Join(ErrSubmissionUnresolved, e)
+		return cpuFailedSubmission(result, e)
 	}
 	result.Disposition = Found
 	result.Execution = &ref
@@ -432,6 +448,7 @@ func (p *CPUHTTP) Status(ctx context.Context, ref Ref) (CPUStatus, error) {
 	var raw cpuStatusResponse
 	e := p.rpc(ctx, "GetKernelSessionStatus", cpuVersion(ref), &raw)
 	result = CPUStatus{raw.Status, raw.FailureMessage, Observation{Execution: ref, SubmissionKey: p.cfg.Source.Binding.SubmissionKey, BundleDigest: p.cfg.Source.Binding.BundleDigest, Terminal: false}}
+	result.Observation.RetryAfter = cpuRemoteRetryAfter(e)
 	if e == nil && len(raw.Status) == 0 {
 		e = errors.New("missing raw kernel status")
 	}
@@ -526,7 +543,7 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	}
 	response.Body.Close()
 	if response.StatusCode != http.StatusFound && response.StatusCode != http.StatusMovedPermanently {
-		return nil, &CPUHTTPError{response.StatusCode, cpuRetry(response.Header)}
+		return nil, &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header)}
 	}
 	location, e := url.Parse(response.Header.Get("Location"))
 	if e != nil || location.Scheme != "https" || location.Host == "" || location.User != nil || location.Fragment != "" || !p.downloads[location.Scheme+"://"+location.Host] {
@@ -543,7 +560,7 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	}
 	if stream.StatusCode != http.StatusOK {
 		stream.Body.Close()
-		return nil, &CPUHTTPError{stream.StatusCode, cpuRetry(stream.Header)}
+		return nil, &CPUHTTPError{Status: stream.StatusCode, RetryAfter: cpuRetry(stream.Header)}
 	}
 	if stream.ContentLength > p.cfg.MaxOutputBytes {
 		stream.Body.Close()

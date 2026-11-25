@@ -188,22 +188,29 @@ func TestWorkflowCopyNeverExceedsReservation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer src.Close()
 	dst, err := os.Create(filepath.Join(root, "copy"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer dst.Close()
-	if err = copyWorkflowFile(context.Background(), dst, src, 3, nil); err == nil {
+	if err = copyWorkflowFile(context.Background(), dst, src, 3, nil, false); err == nil {
 		t.Fatal("growing source accepted")
 	}
-	info, err := dst.Stat()
+	info, err := os.Stat(dst.Name())
 	if err != nil || info.Size() != 3 {
 		t.Fatalf("copy exceeded admitted bytes: %v %v", info, err)
 	}
+	src, err = os.Open(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst, err = os.OpenFile(dst.Name(), os.O_WRONLY, 0600)
+	if err != nil {
+		src.Close()
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err = copyWorkflowFile(ctx, dst, src, 3, nil); !errors.Is(err, context.Canceled) {
+	if err = copyWorkflowFile(ctx, dst, src, 3, nil, false); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancelled copy", err)
 	}
 }

@@ -23,10 +23,13 @@ func managedProviderPair(owner ManagedSession, provider kaggle.Provider) bool {
 // retag owners, start a service loop, discover credentials or free external
 // notebook slots from raw status/SDK finals.
 func (c *Controller) AdvanceKaggleCPUSession(ctx context.Context, setup ManagedCPUSetup, collect ManagedCollectionFunc) (ManagedSession, error) {
+	return c.advanceKaggleCPUOwner(ctx, "", setup, collect)
+}
+func (c *Controller) advanceKaggleCPUOwner(ctx context.Context, wanted string, setup ManagedCPUSetup, collect ManagedCollectionFunc) (ManagedSession, error) {
 	if setup == nil {
 		return ManagedSession{}, fmt.Errorf("%w: CPU setup absent", ErrManagedUnavailable)
 	}
-	return c.advanceManagedWithProvider(ctx, fixedCPUPlannedKind, func(ctx context.Context, owner ManagedSession, plan kaggle.StagePlan) (kaggle.Provider, error) {
+	return c.advanceManagedOwnerWithProvider(ctx, fixedCPUPlannedKind, wanted, func(ctx context.Context, owner ManagedSession, plan kaggle.StagePlan) (kaggle.Provider, error) {
 		var pinned *kaggle.PreparedSource
 		if owner.PreparedSource != nil {
 			source, e := c.loadManagedCPUSource(ctx, *owner.PreparedSource)

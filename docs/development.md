@@ -35,6 +35,14 @@ were cross-compiled and inspected only, not executed. No Linux finite package ex
 [deployment.md](deployment.md) for lifecycle/credentials and target evidence still required;
 compilation and script presence never qualify service supervision or process-tree containment.
 
+### Darwin/arm64 compile-only development check
+
+`just check-darwin-arm64` cross-compiles all `./cmd/...` with the existing pinned toolchain,
+`GOOS=darwin`, `GOARCH=arm64`, `CGO_ENABLED=0` and `GOARM64=v8.0`. It writes only
+`dist/local/checks/darwin-arm64`; it does not execute foreign binaries or modify packages or
+staged service-trial files. The current snapshot passes compilation only—not physical Mac Mini,
+runtime or service qualification. Target/lifecycle evidence stays in [deployment.md](deployment.md).
+
 ### Linux compile-only development check
 
 `just check-linux-agent` cross-compiles `./cmd/hermes-agent` and the
@@ -515,9 +523,10 @@ failure preserves prior verified copies and the sealed reservation: retry the **
 request and identities**, never create substitute work to recover a transfer. Existing
 `finite-import`, bound result ingress and genuine `finite-ack` semantics are unchanged.
 
-These are planning and SDK source interfaces, not an available real-provider launcher. Planned
-owners remain partitioned from the local fake provider and cannot be dispatched by its advancement
-loop. No provider credential/runtime integration or controller-main dispatch cadence exists.
+These planning and SDK source interfaces do not themselves dispatch work. Planned owners remain
+partitioned from the local fake provider and cannot be dispatched by its advancement loop. The
+separate opt-in supplied-input CPU service below can advance one explicitly configured sealed owner;
+it does not stage inputs, provision arbitrary owners or establish actual provider qualification.
 Scoped contract/pure SDK, native regression, migration/resource and operator import/status tests
 over inert Linux artifacts, plus Linux compile-only checks, have passed. New planning HTTP/CLI
 integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
@@ -571,9 +580,9 @@ transaction/authority contract. There is no generic rollback detection or inode-
 
 ### Pure notebook source and explicit HTTP protocol components
 
-These source/protocol components have a compiled bounded local managed-library composition
-below, **not a main/service launcher or authorization for real-provider dispatch**. Its new
-composition fixtures and scoped correctness/engineering reviews pass. The pure Go
+These source/protocol components have a bounded local managed-library composition and a separate
+opt-in supplied-input service below. Neither establishes actual provider qualification or permission
+for cloud dispatch. The library composition fixtures and scoped correctness/engineering reviews pass. The pure Go
 `GenerateNotebook(StagePlan, TrustedBootstrapSpec)` returns the shared `PreparedSource` through
 `CPUInputBinding` and `BindCPUPreparedSource`. The single source stamp/SHA binds the submission
 key, exact private input reference, bundle/profile and permitted input-manifest identities.
@@ -617,7 +626,8 @@ an SDK final or permission to resubmit. No payload/runtime files are copied by t
 
 `NewCPUHTTP(CPUHTTPConfig)` requires an explicit HTTPS origin, client, in-memory authorizer
 and source/output bounds. Additional signed-download origins must be explicitly allowlisted. There is no default endpoint, credential
-lookup, installed CLI/account discovery, main/service cadence or automatic invocation.
+lookup, installed CLI/account discovery or automatic invocation in this constructor; service
+activation requires the separate explicit configuration below.
 `QualifiedInput` is a typed **upfront local qualification**, not an API readiness observation:
 when absent, stage readiness stays false with `ErrAttachmentUnverified`. A configured exact
 private reference/profile/bundle/inventory binding may satisfy local readiness; it still proves
@@ -714,6 +724,79 @@ boundaries, not permissions granted by calling this compiled library API.
 This composition passes local TLS/restart/source-pin/candidate/cursor fixtures, scoped correctness
 and assembled engineering review, and repository checks. No actual account/API, notebook source, Python, Linux or Kaggle
 job is executed by this documentation or inferred from the source-level integration.
+
+### Opt-in supplied-input CPU service activation
+
+`--kaggle-cpu-service-config FILE` enables a controller-local snapshot for **one already sealed
+owner**. It is independent of planning configuration: it creates no owners, uploads no datasets,
+discovers no credentials and supplies no routine replenishment or arbitrary future-owner dispatch.
+An empty flag constructs no CPU client/setup/cadence and reads no CPU configuration, authorization
+or CA file. Version and no-TLS inspection fast paths retain their existing behavior.
+
+The file is strict version-1 JSON, at most 1 MiB, read once from a non-followed, nonblocking regular
+file through the same opened descriptor. Unknown/duplicate fields and trailing JSON fail. Fields:
+
+- `schema_version: 1`, `owner_id`: the existing controller managed-owner ID;
+- `interval_millis`: explicit positive, duration-representable service cadence;
+- `http`: required `origin` (HTTPS origin only), `owner` and `slug` (the notebook destination),
+  `ca_file`, `authorization_file`, positive duration-representable `timeout_millis`,
+  `max_source_bytes`, `max_output_bytes` and an explicitly present non-null `internet` boolean.
+  Optional `download_origins` adds only explicit signed-download origins. The existing CPU HTTP
+  constructor validates transport bounds/destination;
+- `input`: `ref` (exact private dataset owner/slug/version/private tuple), `bundle_digest`,
+  `profile_digest`, `inventory` (existing artifact descriptors). This is the single supplied
+  `ProvisionedCPUInput` declaration, checked by the shared `CPUInputBinding` validator;
+- `bootstrap`: `input_root`, `agent_path`, `agent_artifact`, `agent_version`, `runtimes` (existing
+  `FiniteRuntimeBinding` objects: `reference`, trusted upfront `argv`, exact `support_paths`),
+  `private_root`, `saved_working_root`, `publication_root`, `metadata_directory`,
+  `metadata_budget_bytes`, `max_artifact_bytes`. These are the existing `TrustedBootstrapSpec`
+  deployment fields, **not** source text or request-selected commands. `Input` comes from the
+  single declaration above; `SubmissionKey` comes only from durable owner metadata.
+
+Controller `owner_id`, notebook `http.owner`/`http.slug`, and dataset `input.ref.owner` are distinct
+identities. None is inferred from another or from credentials. The complete agent executable and
+its artifact/build identity, application runtime/support inventory, mounted paths and exact private
+input must already be supplied and prequalified. A finite bundle's application runtime is **not**
+an implicit agent binary. Existing sealed profile/resource policy remains the sole capacity,
+process/storage/lifetime and admission authority; this file adds no such defaults or policy.
+
+The explicit authorization file is strict JSON
+`{"schema_version":1,"authorization":"<complete Authorization header value>"}`,
+at most 16 KiB. It must be non-followed, same-descriptor regular, owned by the current service UID
+or root, with exactly `0400` or `0600` permissions (no special bits). Empty/edge-whitespace,
+control/NUL/CRLF values fail with fixed diagnostics that do not expose the contents. The value is
+read once into an in-memory authorizer confined to the exact configured HTTPS API origin, never
+source, bootstrap metadata, logs, environment, cookies or signed-download headers. The explicit
+CA file is a bounded regular public-certificate file, without secret-file permission requirements;
+its roots and hostname verification are used with TLS 1.3, no insecure fallback or default roots.
+There is no reload, configuration upload/HTTP route, installed-CLI/account discovery or per-notebook
+approval/report handshake.
+
+Fresh source uses the existing pure `GenerateNotebook` validator. If an owner already has
+`PreparedSource`, neither startup validation nor recovery renders it again: the existing managed
+wrapper loads/hash-checks the original catalog artifact before setup receives its read-only copy.
+The supplied input/profile/publication binding must match that original source before provider IO.
+Changed bootstrap settings cannot rewrite old source, issued bounds or history. Retained verified
+or unverified exact execution refs also constrain the destination through the existing constructor;
+ambiguous old submit intents resolve exactly or remain unknown, never re-Save to a new destination.
+No local configuration turns supplied-input qualification into API readiness or mounted-version proof.
+
+`RunKaggleCPUSessions(ctx, ownerID, setup, interval)` uses the existing indexed due/recovery claim
+with that **exact owner ID**. It never claims/refuses/mutates other owners as a filtering mechanism.
+Unknown/wrong-kind selected owners fail before setup/provider IO. Each tick uses existing bounded
+advance and ordinary collection; it introduces no scheduler, provider registry or transfer claim
+held while idle. Only positively committed expected per-owner operational failures are isolated;
+unknown SQL/authority/invariant failures, including an outer join with cancellation, remain loud.
+Main starts the optional runner alongside validators/workflows/listener, cancels and joins every
+started loop before controller close releases root authority. Its shared cancellation helper accepts
+wrapped or joined errors only when **every leaf** is cancellation; any fatal branch remains an error.
+SDK finals still release only ordinary members, not the unresolved external notebook slot.
+
+The loader/main entry is compiled and focused production-loader/start/stop fixtures pass using
+loopback TLS, fake authorization and inert supplied Linux artifact metadata. Corrected assembled
+controller/command/provider validation, scoped correctness/engineering reviews and repository checks pass. No notebook source, Python or Linux executable, actual
+account/API job, study/data, deployment or privileged service is executed or authorized by these
+fixtures or this activation interface.
 
 ## Local fake managed-session library (S7 prerequisite)
 
