@@ -181,7 +181,7 @@ service/host deployment certification.
 Aggregate run status also reports uncertain/exhausted/data-loss/waiting-retained-validation counts.
 Readiness uses indexed package metadata. Aggregate admission enforces approved logical reservations
 with fresh native-capacity checks; this is not a hard CPU/RAM quota or generic descendant containment.
-Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. Real managed Kaggle remains unavailable; the [local fake managed-session library](#local-fake-managed-session-library-s7-prerequisite) is a separate in-process integration slice. Workflow continuation is an optional service
+Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. Real managed Kaggle remains unavailable; [fixed-profile CPU planning](#fixed-profile-kaggle-cpu-planning) plans/materializes only, and the [local fake managed-session library](#local-fake-managed-session-library-s7-prerequisite) is a separate in-process integration slice. Workflow continuation is an optional service
 configured by an explicit local adapter approval. Ordinary domain rejection is not
 retry authorization; resource escalation separately requires qualified same-attempt evidence,
 quiescence and retained-result reconciliation. S3's leaf-only controls and
@@ -419,6 +419,10 @@ Every SDK-created/retained cache, staging, work, blob and exchange copy/intent i
 
 ## Fixed-profile Kaggle CPU planning
 
+**Reviewed local planning controls:** local configuration and operator planning/materialization
+pass scoped correctness and assembled engineering reviews plus real mTLS/CLI retry/restart tests.
+These controls plan and copy a finite bundle only. They do not launch a Kaggle job or authorize cloud/API execution.
+
 The separate fixed-profile path uses known upfront CPU capacity, not a newly registered notebook or
 live capacity/refill service. `contracts.KaggleCPUProfile` fixes CPU at **4000 milliCPU**; memory,
 provisioned storage, target/ISA and maximum session lifetime are explicit upfront configuration,
@@ -431,8 +435,10 @@ The local controller-library API is
 `CreateKaggleCPUSession(ctx, ManagedConfig, KaggleCPUPlanRequest)`. The policy template has no worker
 identity: it supplies an upfront approved budget, not an observation or registered machine. Runtime
 references must already exist in the verified catalog and match the explicit Linux target. The plan
-request supplies stable request/bundle IDs, member limit and absolute finite bounds, not executable
-argv, an observed host or a runtime approval. Group worker/session/host identities derive from its
+request is the shared `contracts.KaggleCPUPlanRequest` (the controller keeps a compatibility alias).
+Its only fields are `schema_version`, `request_id`, `bundle_id`, `member_limit`,
+`stop_new_units_at`, `terminate_at` and `handoff_deadline`. It cannot choose a profile, runtime,
+argv, worker/session/host identity, policy or managed capacity limits. Group worker/session/host identities derive from its
 single owner. No registration, poll or receipt is fabricated. Each group is an independent capacity
 domain; current configuration does not rewrite an earlier sealed profile, budget or deadline.
 
@@ -447,15 +453,76 @@ issued rights and retained-copy accounting remain shared, including real disk-sp
 local session-to-bundle/profile/owner binding survives archival and prevents refill with another
 batch under the same execution identity. Original time bounds never restart at notebook launch.
 
+### Local upfront configuration
+
+Controller `--kaggle-cpu-planning-config FILE` reads bounded strict version-1 local JSON with:
+
+- `schema_version: 1`;
+- `profile`: the explicit `contracts.KaggleCPUProfile` object;
+- `policy_host_template_id`: the existing approved, worker-free policy budget template;
+- `approved_runtimes`: verified-catalog `FiniteRuntimeRef` records for the approved Linux target;
+- `managed`: explicit `max_sessions` and `workers_per_session`, both server-owned upfront limits.
+
+Only CPU capacity (4000 milliCPU) is known from the fixed-profile contract. This configuration
+has **no inferred memory, storage, process-count or session-lifetime defaults**. The local loader
+validates the strict envelope; `ConfigureKaggleCPUPlanning` remains the single semantic
+profile/template/catalog/target validator, and `ManagedConfig.Validate` owns the managed-limit
+bounds. Requests cannot change this approval. There are no source uploads, runtime argv, remote
+configuration endpoint or live reload. The server uses an owned managed-limit snapshot, not a
+reference to mutable request/file objects.
+
+Configuration is applied once after opening controller authority and before HTTP serving. To
+bootstrap missing runtime artifacts, start without planning configuration, publish the existing
+bytes through ordinary `artifact-put` under sufficient explicit artifact/transfer/host budgets,
+then restart with the verified catalog references. Publication alone is not runtime approval.
+Without the local file, the planning POST returns 503 and a new instance does not restore its
+predecessor's planning permission. Existing sealed-bundle GET, finite import/ACK and status remain
+usable; old profile/budget/deadline authority is not renewed or discarded.
+
+`HandlerWithApprovals(workflows, cpuPlanning)` explicitly composes the two server-local approvals.
+It preserves existing `Handler()` / `HandlerWithWorkflows()` behavior, central mTLS/operator
+checks, workflow metadata and joined validator/continuation shutdown. The new flag does not change
+`--version` or no-TLS `check-quiescence` fast paths and starts no new cadence, provider loop or launcher.
+
+### Operator plan and manual input transport
+
+The operator-only route is `POST /v1/finite/kaggle-cpu-plan`; the CLI uses its existing operator
+mTLS flags before the command. With supplied synthetic request/credential files, source usage is:
+
+```sh
+dist/local/hermes --url https://localhost:8443 --ca /absolute/tls/ca.pem \
+  --cert /absolute/tls/operator-cert.pem --key /absolute/tls/operator-key.pem \
+  kaggle-cpu-plan /absolute/synthetic/kaggle-cpu-request.json /absolute/synthetic-transfer/kaggle-input
+```
+
+This invokes the existing fixed-session factory and materializes its sealed `FiniteBundleEnvelope`
+through existing verified artifact GET/emission. It performs no registration, inventory report,
+provider submission or live refill. The stable request ID is an idempotent planning action, not a
+per-notebook capacity approval ritual. One upfront provisioned profile supplies the capacity
+contract; the lightweight SDK startup check does not request new controller permission.
+
+Before **any artifact GET or destination write**, the client validates the canonical envelope,
+non-null `kaggle_cpu`, exact requested bundle ID and owner-derived worker/session/host identities,
+profile/issued-budget/runtime binding, and returned member count no greater than `member_limit`.
+Each returned start/termination/handoff bound must be no later than its requested absolute bound;
+it need not equal the requested time, but must never extend or rebase it.
+
+`DEST` is the same dedicated, exclusively operator-owned **input transport cache** described in
+S6, not SDK-managed output or a quota guarantee. Existing complete blobs are verified and retained;
+`bundle.json` is exposed last with atomic no-replace publication. No concurrent publishers,
+foreign/manual replacement or arbitrary mixed-use destination is supported. A later GET/copy
+failure preserves prior verified copies and the sealed reservation: retry the **same planning
+request and identities**, never create substitute work to recover a transfer. Existing
+`finite-import`, bound result ingress and genuine `finite-ack` semantics are unchanged.
+
 These are planning and SDK source interfaces, not an available real-provider launcher. Planned
-owners are partitioned from the local fake provider and cannot be dispatched by its advancement
-loop. There is no new controller-main cadence, planning HTTP/CLI endpoint, provider transport or
-credential handling. Scoped correctness and assembled engineering reviews, supplied contract/pure SDK checks,
-unchanged native tests, controller migration/resource tests, real operator mTLS/CLI import/status
-checks over inert Linux artifacts and Linux compile-only checks pass. None establishes actual
-Linux/Kaggle execution, process enforcement,
-service behavior or authorization for a cloud run. The registered native-Darwin path remains
-separate and unchanged.
+owners remain partitioned from the local fake provider and cannot be dispatched by its advancement
+loop. No provider credential/runtime integration or controller-main dispatch cadence exists.
+Scoped contract/pure SDK, native regression, migration/resource and operator import/status tests
+over inert Linux artifacts, plus Linux compile-only checks, have passed. New planning HTTP/CLI
+integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
+enforcement, service behavior or permission for a cloud run. The registered native-Darwin S6 path
+and fake-provider prerequisite remain separate and unchanged.
 
 ## Local fake managed-session library (S7 prerequisite)
 

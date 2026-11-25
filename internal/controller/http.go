@@ -22,14 +22,14 @@ func (c *Controller) Handler() http.Handler { return http.HandlerFunc(c.serve) }
 // but existing workflow status and control remain available.
 func (c *Controller) HandlerWithWorkflows(approval *WorkflowAdapterConfig) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c.serveHTTP(w, r, true, approval)
+		c.serveHTTP(w, r, true, approval, nil)
 	})
 }
 
 func (c *Controller) serve(w http.ResponseWriter, r *http.Request) {
-	c.serveHTTP(w, r, false, nil)
+	c.serveHTTP(w, r, false, nil, nil)
 }
-func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *WorkflowAdapterConfig) {
+func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *WorkflowAdapterConfig, cpuPlanning *ManagedConfig) {
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.PeerCertificates) == 0 {
 		http.Error(w, "client certificate required", 401)
 		return
@@ -47,7 +47,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	}
 	fail := func(e error) { http.Error(w, e.Error(), 400) }
 	w.Header().Set("Content-Type", "application/json")
-	if c.finiteRoute(w, r, operator) {
+	if c.finiteRoute(w, r, operator, cpuPlanning) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {

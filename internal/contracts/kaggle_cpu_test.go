@@ -15,6 +15,63 @@ func kaggleFixture() (contracts.KaggleCPUSession, contracts.FiniteBundle) {
 	s := contracts.KaggleCPUSession{OwnerID: "fixed-group-owner", IssuedAt: b.Members[0].Work.Assignment.StopNewUnitsAt.Add(-time.Minute), Profile: contracts.KaggleCPUProfile{SchemaVersion: 1, ID: "approved-kaggle-cpu", Revision: 1, Capacity: contracts.ResourceVector{CPUMilli: 4000, MemoryBytes: 1 << 30, SpoolBytes: 128 << 20}, MaxSessionSeconds: 600, GOARCH: "amd64", ISABaseline: "v1"}}
 	return s, b
 }
+func TestKaggleCPUPlanIdentityPreservesExistingExactBytes(t *testing.T) {
+	r := contracts.KaggleCPUPlanRequest{SchemaVersion: 1, RequestID: "plan", BundleID: "abc", MemberLimit: 1, StopNewUnitsAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), TerminateAt: time.Date(2026, 1, 1, 0, 1, 0, 0, time.UTC), HandoffDeadline: time.Date(2026, 1, 1, 0, 2, 0, 0, time.UTC)}
+	owner := "managed-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	want := contracts.KaggleCPUIdentity{OwnerID: owner, WorkerID: owner + "-worker", SessionID: owner + "-session", HostID: owner + "-host"}
+	if r.Identity() != want {
+		t.Fatal("identity bytes changed", r.Identity())
+	}
+	if e := r.Validate(); e != nil {
+		t.Fatal(e)
+	}
+	export := r.FiniteRequest()
+	if export.WorkerID != want.WorkerID || export.SessionID != want.SessionID || export.HostID != want.HostID || export.RequestID != r.RequestID || export.BundleID != r.BundleID || export.MemberLimit != r.MemberLimit || !export.StopNewUnitsAt.Equal(r.StopNewUnitsAt) || !export.TerminateAt.Equal(r.TerminateAt) || !export.HandoffDeadline.Equal(r.HandoffDeadline) {
+		t.Fatal("planning conversion changed scope/bounds", export)
+	}
+	r.RequestID = "retry"
+	r.MemberLimit = 2
+	r.HandoffDeadline = r.HandoffDeadline.Add(time.Minute)
+	if r.Identity() != want {
+		t.Fatal("nonidentity request fields remapped managed owner")
+	}
+}
+func TestKaggleCPUPlanWireHasNoCallerApprovalOrRuntimeChoices(t *testing.T) {
+	base := `{"schema_version":1,"request_id":"plan","bundle_id":"batch","member_limit":1,"stop_new_units_at":"2026-01-01T00:00:00Z","terminate_at":"2026-01-01T00:01:00Z","handoff_deadline":"2026-01-01T00:02:00Z"}`
+	for _, field := range []string{"profile", "runtime", "argv", "worker_id", "host_id", "session_id", "managed_limits", "max_sessions", "workers_per_session", "policy"} {
+		var r contracts.KaggleCPUPlanRequest
+		body := strings.TrimSuffix(base, "}") + `,"` + field + `":{}}`
+		if contracts.Decode(strings.NewReader(body), &r) == nil {
+			t.Fatal("request overrode server-owned planning authority", field)
+		}
+	}
+	var request contracts.KaggleCPUPlanRequest
+	if e := contracts.Decode(strings.NewReader(base), &request); e != nil {
+		t.Fatal(e)
+	}
+	if e := request.Validate(); e != nil {
+		t.Fatal(e)
+	}
+	for _, kind := range []string{"version", "request", "path", "limit", "bounds"} {
+		changed := request
+		switch kind {
+		case "version":
+			changed.SchemaVersion = 2
+		case "request":
+			changed.RequestID = ""
+		case "path":
+			changed.BundleID = "../outside"
+		case "limit":
+			changed.MemberLimit = 0
+		case "bounds":
+			changed.HandoffDeadline = changed.TerminateAt
+		}
+		if changed.Validate() == nil {
+			t.Fatal("invalid planning wire accepted", kind)
+		}
+	}
+}
+
 func TestKaggleCPUEnvironmentIsNotObservedOrDuplicatedApproval(t *testing.T) {
 	s, b := kaggleFixture()
 	if e := b.Validate(); e != nil {

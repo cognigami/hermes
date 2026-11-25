@@ -26,6 +26,34 @@ func runFiniteCommand(ctx context.Context, client *agent.Client, args []string, 
 		return false, nil
 	}
 	switch args[0] {
+	case "kaggle-cpu-plan":
+		if len(args) != 3 {
+			return true, errors.New("usage: kaggle-cpu-plan REQUEST.json OPERATOR_INPUT_DIRECTORY (planning/transport staging only, not provider launch)")
+		}
+		input, e := os.OpenRoot(filepath.Dir(args[1]))
+		if e != nil {
+			return true, e
+		}
+		var request contracts.KaggleCPUPlanRequest
+		e = finiteCLIMetadata(input, filepath.Base(args[1]), &request)
+		input.Close()
+		if e != nil {
+			return true, e
+		}
+		if e = request.Validate(); e != nil {
+			return true, e
+		}
+		var envelope contracts.FiniteBundleEnvelope
+		if e = client.Do(ctx, "POST", "/v1/finite/kaggle-cpu-plan", request, &envelope); e != nil {
+			return true, e
+		}
+		if e = validateKaggleCPUPlanReply(request, envelope); e != nil {
+			return true, e
+		}
+		if e = writeFiniteExport(ctx, client, envelope, args[2]); e != nil {
+			return true, fmt.Errorf("sealed bundle %s remains reserved; retry SAME planning request after transfer failure: %w", envelope.Bundle.BundleID, e)
+		}
+		return true, json.NewEncoder(out).Encode(envelope)
 	case "finite-export":
 		if len(args) != 3 {
 			return true, errors.New("usage: finite-export REQUEST.json OPERATOR_INPUT_DIRECTORY (operator-provisioned transport staging, no managed-host quota)")
@@ -61,6 +89,15 @@ func runFiniteCommand(ctx context.Context, client *agent.Client, args []string, 
 		return true, importFiniteOutput(ctx, client, args[1], out)
 	}
 	return false, nil
+}
+func validateKaggleCPUPlanReply(request contracts.KaggleCPUPlanRequest, envelope contracts.FiniteBundleEnvelope) error {
+	if e := validateFiniteExportReply(request.FiniteRequest(), envelope); e != nil {
+		return e
+	}
+	if envelope.Bundle.KaggleCPU == nil || envelope.Bundle.KaggleCPU.OwnerID != request.Identity().OwnerID {
+		return errors.New("Kaggle CPU planning response lacks exact fixed-owner profile binding")
+	}
+	return nil
 }
 func validateFiniteExportReply(request contracts.FiniteExportRequest, envelope contracts.FiniteBundleEnvelope) error {
 	if e := envelope.Validate(); e != nil {

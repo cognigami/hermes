@@ -28,8 +28,8 @@ func run() error {
 	key := flag.String("key", "", "operator key")
 	flag.Parse()
 	args := flag.Args()
-	if len(args) != 2 && !(len(args) == 3 && args[0] == "finite-export") {
-		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory>")
+	if len(args) != 2 && !(len(args) == 3 && (args[0] == "finite-export" || args[0] == "kaggle-cpu-plan")) {
+		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
 	}
 	client, e := agent.NewClient(*endpoint, *ca, *cert, *key)
 	if e != nil {

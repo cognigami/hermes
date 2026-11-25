@@ -12,19 +12,7 @@ import (
 
 // KaggleCPUPlanRequest deliberately has no observed host, registration, runtime
 // choice or argv. All execution identities derive from its single managed owner.
-type KaggleCPUPlanRequest struct {
-	SchemaVersion   int       `json:"schema_version"`
-	RequestID       string    `json:"request_id"`
-	BundleID        string    `json:"bundle_id"`
-	MemberLimit     int       `json:"member_limit"`
-	StopNewUnitsAt  time.Time `json:"stop_new_units_at"`
-	TerminateAt     time.Time `json:"terminate_at"`
-	HandoffDeadline time.Time `json:"handoff_deadline"`
-}
-
-func (r KaggleCPUPlanRequest) finite(owner string) contracts.FiniteExportRequest {
-	return contracts.FiniteExportRequest{SchemaVersion: r.SchemaVersion, RequestID: r.RequestID, BundleID: r.BundleID, WorkerID: owner + "-worker", SessionID: owner + "-session", HostID: owner + "-host", MemberLimit: r.MemberLimit, StopNewUnitsAt: r.StopNewUnitsAt, TerminateAt: r.TerminateAt, HandoffDeadline: r.HandoffDeadline}
-}
+type KaggleCPUPlanRequest = contracts.KaggleCPUPlanRequest
 
 // ConfigureKaggleCPUPlanning is local current-instance approval over existing
 // policy budget templates and verified catalog bytes. Capacity is provisioned
@@ -111,8 +99,8 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 	if e := cfg.Validate(); e != nil {
 		return owner, e
 	}
-	id := "managed-" + contracts.Hash([]byte(request.BundleID))
-	r := request.finite(id)
+	id := request.Identity().OwnerID
+	r := request.FiniteRequest()
 	if e := r.Validate(); e != nil {
 		return owner, e
 	}

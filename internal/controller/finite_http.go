@@ -11,7 +11,7 @@ import (
 
 // Runtime approval is deliberately NOT an HTTP operation. These operator routes
 // consume already configured deployment bindings and existing sealed authority.
-func (c *Controller) finiteRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
+func (c *Controller) finiteRoute(w http.ResponseWriter, r *http.Request, operator bool, cpuPlanning *ManagedConfig) bool {
 	if !strings.HasPrefix(r.URL.Path, "/v1/finite/") {
 		return false
 	}
@@ -22,6 +22,8 @@ func (c *Controller) finiteRoute(w http.ResponseWriter, r *http.Request, operato
 	var result any
 	var e error
 	switch {
+	case r.Method == "POST" && r.URL.Path == "/v1/finite/kaggle-cpu-plan":
+		result, e = c.planKaggleCPUHTTP(w, r, cpuPlanning)
 	case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/v1/finite/artifacts/"):
 		digest := strings.TrimPrefix(r.URL.Path, "/v1/finite/artifacts/")
 		var size int64

@@ -28,6 +28,32 @@ type KaggleCPUSession struct {
 	IssuedAt time.Time        `json:"issued_at"`
 }
 
+// KaggleCPUPlanRequest selects only ready work and original finite bounds.
+// Environment, runtime, managed limits and execution identity are server-owned.
+type KaggleCPUPlanRequest struct {
+	SchemaVersion   int       `json:"schema_version"`
+	RequestID       string    `json:"request_id"`
+	BundleID        string    `json:"bundle_id"`
+	MemberLimit     int       `json:"member_limit"`
+	StopNewUnitsAt  time.Time `json:"stop_new_units_at"`
+	TerminateAt     time.Time `json:"terminate_at"`
+	HandoffDeadline time.Time `json:"handoff_deadline"`
+}
+
+// KaggleCPUIdentity is the one deterministic managed-group identity rule. It is
+// shared by sealing and reply validation, not supplied as a planning choice.
+type KaggleCPUIdentity struct{ OwnerID, WorkerID, SessionID, HostID string }
+
+func (r KaggleCPUPlanRequest) Identity() KaggleCPUIdentity {
+	owner := "managed-" + Hash([]byte(r.BundleID))
+	return KaggleCPUIdentity{OwnerID: owner, WorkerID: owner + "-worker", SessionID: owner + "-session", HostID: owner + "-host"}
+}
+func (r KaggleCPUPlanRequest) FiniteRequest() FiniteExportRequest {
+	identity := r.Identity()
+	return FiniteExportRequest{SchemaVersion: r.SchemaVersion, RequestID: r.RequestID, BundleID: r.BundleID, WorkerID: identity.WorkerID, SessionID: identity.SessionID, HostID: identity.HostID, MemberLimit: r.MemberLimit, StopNewUnitsAt: r.StopNewUnitsAt, TerminateAt: r.TerminateAt, HandoffDeadline: r.HandoffDeadline}
+}
+func (r KaggleCPUPlanRequest) Validate() error { return r.FiniteRequest().Validate() }
+
 func (p KaggleCPUProfile) Validate() error {
 	if version(p.SchemaVersion) != nil || !id(p.ID) || p.Revision < 1 || p.Capacity.Validate() != nil || p.Capacity.CPUMilli != 4000 || p.Capacity.MemoryBytes <= 0 || p.Capacity.SpoolBytes <= 0 || p.MaxSessionSeconds < 1 || p.MaxSessionSeconds > math.MaxInt64/int64(time.Second) {
 		return errors.New("invalid prequalified Kaggle CPU profile")

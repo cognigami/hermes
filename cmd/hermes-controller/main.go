@@ -40,6 +40,7 @@ func run() error {
 	policyFile := flag.String("resource-policy", "", "approved versioned resource policy JSON file")
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
+	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
 	maxArtifactBytes := flag.Int64("max-artifact-bytes", 1<<20, "maximum bytes per artifact (positive int64 below MaxInt64; resource policy still applies)")
 	flag.Parse()
 	if *version {
@@ -89,10 +90,14 @@ func run() error {
 	if e = configureFiniteRuntimes(ctx, c, *finiteFile); e != nil {
 		return e
 	}
+	cpuApproval, e := configureKaggleCPUPlanning(ctx, c, *kaggleCPUFile)
+	if e != nil {
+		return e
+	}
 	if e = c.InstallWorkflows(ctx); e != nil {
 		return e
 	}
-	server := &http.Server{Addr: *listen, Handler: c.HandlerWithWorkflows(approval), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert}}
+	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert}}
 	validation := make(chan error, 1)
 	go func() { validation <- c.RunValidators(ctx) }()
 	var workflows <-chan error
