@@ -35,6 +35,22 @@ were cross-compiled and inspected only, not executed. No Linux finite package ex
 [deployment.md](deployment.md) for lifecycle/credentials and target evidence still required;
 compilation and script presence never qualify service supervision or process-tree containment.
 
+### Linux compile-only development check
+
+`just check-linux-agent` cross-compiles `./cmd/hermes-agent` and the
+`internal/platform` test binary for **linux/amd64**, using the existing pinned Go
+1.25.5 toolchain, `CGO_ENABLED=0` and `GOAMD64=v1`. It writes only
+`dist/checks/linux-amd64/hermes-agent` and `dist/checks/linux-amd64/platform.test`;
+`go test -c` compiles tests without executing them. Both targets have passed this
+compile check; neither foreign binary is run.
+The native build/lint/test defaults and Darwin package recipes are unchanged; this
+check does not modify packaged agent/controller or staged service-trial directories.
+
+These are development compile artifacts, not a Linux package or evidence of Linux
+execution, container/effective-resource correctness, a qualified backend, hard
+quotas or Kaggle admission. SDK/controller native-Darwin admission gates remain
+closed to Linux; a successful compile does not authorize deployment or execution.
+
 ## Metadata and immutable identity
 
 `internal/contracts` is the single Go definition of the implemented wire structs. JSON uses `schema_version: 1`. `Decode` accepts at most 1 MiB, rejects unknown fields, duplicate keys (including case aliases), nesting beyond 64 levels and trailing values. Call the concrete record's `Validate` **after** `Decode`: decoding does not silently apply semantic validation. `ValidateGraph` validates the bounded sealed unit list, duplicate IDs, missing dependencies and cycles before issuance. Graphs/packages/assignments have at most 1024 units; results have at most 1024 declared files. Large data is never embedded in these records.
@@ -165,7 +181,7 @@ service/host deployment certification.
 Aggregate run status also reports uncertain/exhausted/data-loss/waiting-retained-validation counts.
 Readiness uses indexed package metadata. Aggregate admission enforces approved logical reservations
 with fresh native-capacity checks; this is not a hard CPU/RAM quota or generic descendant containment.
-Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. Managed Kaggle remains unavailable. Workflow continuation is an optional service
+Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. Real managed Kaggle remains unavailable; the [local fake managed-session library](#local-fake-managed-session-library-s7-prerequisite) is a separate in-process integration slice. Workflow continuation is an optional service
 configured by an explicit local adapter approval. Ordinary domain rejection is not
 retry authorization; resource escalation separately requires qualified same-attempt evidence,
 quiescence and retained-result reconciliation. S3's leaf-only controls and
@@ -241,21 +257,31 @@ independent correctness/engineering re-reviews passed within this scope; subsequ
 remain tracked in the plan. These tests certify neither arbitrary descendants
 nor launchd/service-account behavior.
 
-## Host concurrency foundation (S4 partial)
+## Host admission and resource observations (S4)
 
 The reviewed host-manager migration uses one agent root lock, stable worker/session identity and
 shared immutable blob store for a bounded set of assignment-local runners. Each assignment retains
 its own journal, start/control gate, deadlines, process handle and delivery inventory. Two synthetic
-package processes have been exercised concurrently under that one host authority; this does not yet
-qualify aggregate resource admission, which remains in progress.
+package processes have been exercised concurrently under that one host authority. Aggregate admission
+and retained-byte accounting have passed scoped reviews and supplied-input native-Darwin leaf tests;
+this does not qualify real multi-host/service behavior, hard quotas or arbitrary descendants.
 
-`platform.ObserveResources(path)` is the shared native resource-fact source for controller and agent:
-available processor count, Darwin `hw.memsize`, and filesystem total **and separately available** bytes.
-An available-byte value of zero means a full filesystem, not permission to substitute total capacity.
-These observations can restrict but never enlarge operator-approved budgets; they prove no hard
-memory enforcement. Errors, invalid quantities and arithmetic overflow return unknown/zero capacities
-with an error, not a partial admission fallback. Non-Darwin observation currently fails unsupported;
-Linux host physical RAM must not be mistaken for effective notebook/container/cgroup limits.
+`platform.ObserveResources(path)` supplies resource facts, not execution qualification. Darwin uses
+available processor count, `hw.memsize`, and filesystem total **and separately available** bytes.
+Linux can report `linux_cgroup_v2` only for a narrowly supported, fully visible unified hierarchy:
+actual cgroup2 filesystem/controller facts and root-only interface distinctions must establish the
+real hierarchy root; a namespace path of `/` alone is insufficient. The observer reads all visible
+ancestors, intersects CPU quota/cpuset/affinity constraints, and requires a finite memory ceiling
+below the real root, capped by physical RAM. Unsupported v1/hybrid/subtree/hidden or ambiguous
+hierarchies, threaded groups, changed observations, missing/malformed/permission-denied facts and
+arithmetic overflow return unknown/zero capacities with an error. Physical RAM is never a fallback
+for an unknown container limit. Hard tree-memory enforcement remains unknown.
+
+A zero available-byte value means a full filesystem, not permission to substitute total capacity.
+Facts can restrict but never enlarge approved budgets or qualify an execution backend. Controller
+startup remains explicitly Darwin-only; connected registration rejects `linux_cgroup_v2`, and finite
+execution/export retain their Darwin qualification gates. Supplied native parser fixtures and the
+compile-only Linux check above are not actual Linux/container execution, containment or quota evidence.
 
 `platform.NativeThreadEnvironment(cpuMilli)` derives Go and common OpenMP/BLAS thread hints from
 the ceiling of a positive approved CPU allocation, without inheriting the caller's environment.
@@ -390,6 +416,123 @@ Registration is real, authenticated inventory registration under the provisioned
 The current SDK accepts a read-only input `--bundle` directory outside the host root, and independently approved absolute executable/support paths may also be external. Those external, operator-provisioned read-only source/deployment files are **outside the SDK spool quota**, under deployment/source-storage responsibility. Exact approved bindings, targets, sizes and digests are still verified, and the operator must protect runtime/support immutability throughout issued work. This is not a whole-machine or external-source quota guarantee. A source already inside the host root remains subject to normal owned-file accounting; copying an external source into SDK-private storage creates a separately charged managed copy. No SDK-owned external output location is supported. Fresh filesystem free-space observations restrict SDK writes, but are not an approved entitlement or accounting reservation for external directories.
 
 Every SDK-created/retained cache, staging, work, blob and exchange copy/intent inside the host root is charged before writing its bytes, including transient-copy reservations; digest equality is not permission to hide a second physical copy. Output originals and the copies under `exchange/<bundle_id>/` remain charged after acknowledgment. The operator-local input staging directory described above has no CLI quota promise and is not a second SDK output store. Deployment must provide room for source/input bytes as well as the managed copies; an explicit artifact-size option never approves that space by itself. Ordinary recovery/status uses indexed metadata, not a scan or rehash of historical accepted payloads.
+
+## Local fake managed-session library (S7 prerequisite)
+
+**Scope:** this is a controller-library integration for the sole admitted kind
+`kaggle.FakeNativeDarwin`, not a real Kaggle adapter or public transport. There is
+no controller-main cadence, managed-session CLI/HTTP route, provider credential
+configuration or provider-runtime integration. Registered native-Darwin S6 host
+inventory, upfront local catalog/runtime approval, ordinary resource policy and
+sealed finite-assignment gates still apply. This does not open Linux/container,
+cold-host, cloud or service admission.
+
+### Local API and ownership
+
+- `CreateManagedSession(ctx, ManagedConfig{MaxSessions, WorkersPerSession},
+  contracts.FiniteExportRequest)` atomically seals the original finite membership
+  and creates its one exclusive `ManagedSession` owner. Stable request replay
+  returns that intent, not a second session or copied assignment authority.
+- `ManagedSession(ctx, id)` reads the local owner snapshot. `Phase`, `Input`,
+  `Execution`, `ExecutionTerminal`, `SlotHeld`, `Cursor`, `CollectionComplete`,
+  `NextDue` and `LastError` distinguish staging/submission, external bookkeeping
+  and collection. `ActiveInstance`/`OperationRevision` fence one active local
+  operation; they are not a remote process lease or unit-exit proof. This local
+  struct is not a new versioned public JSON endpoint.
+- `AdvanceManagedSession(ctx, provider, c.CollectManagedOutputs)` performs **one**
+  bounded operation on an indexed due owner and returns its retained snapshot,
+  possibly alongside an operational error. The caller decides when to advance
+  another due owner; no second scheduler or hidden service loop is installed.
+
+`MaxSessions` (1–64) bounds held external-session slots, separately from
+`WorkersPerSession` (1–64), the declared process-concurrency setting carried in the
+immutable `StagePlan`. This is not the count of bundle members:
+`FiniteExportRequest.MemberLimit` separately bounds sealed assignments. Neither
+setting creates host resources, expands approved allocations or requires waiting
+to fill a session. Original finite membership, execution identity, policy/profile,
+resource reservations and deadlines remain in the existing assignment authority;
+a provider identity never replaces the SDK worker/session identity.
+
+### Fake-only staging and submission guarantees
+
+`kaggle.Provider` exposes `Stage`, `Submit`, `ResolveSubmission`, `Observe`,
+`ListOutputs` and `OpenOutput`. Persisted stage/submission intents precede provider
+IO. Upload acknowledgment is not readiness. The local fake must establish the
+same immutable input identity and explicit `Ready` state before submission.
+`Ref{Owner, Slug, Version, Private}` names an exact private version (`Version >= 1`),
+never a floating latest version. Responses are bound to the original keys, bundle
+and execution reference.
+
+An unknown submission remains reserved and is recovered with
+`ResolveSubmission` for its original intent, never blind `Submit` replay. Only the
+fake's explicit `qualified_not_dispatched` guarantee permits a new submission
+attempt; timeout, 404/429, an empty listing or an arbitrary token is not that proof.
+These are **fake-provider requirements**, not established real Kaggle guarantees.
+
+### Shared streaming collection and ordinary result authority
+
+The shared collector handles at most 64 listed entries per page with a bounded
+opaque cursor (4096 bytes). Only the S6 `bundle.json`, candidate/final metadata and
+referenced blob paths are recognized; logs, credentials, runtime caches and
+arbitrary paths are not collected. Exact current owner, private execution version
+and operation revision are checked before provider IO. Metadata is bounded in
+memory; referenced result blobs stream directly from `OpenOutput` into
+`PublishFiniteArtifact` with their original sealed bundle/member/assignment tuple.
+There is no collection payload copy, second store, new ledger or budget algorithm.
+A listed raw blob alone acquires neither source credit nor final authority.
+
+Ordinary finite candidate/final imports and **current** `FiniteAcknowledgment`
+remain authoritative. Successful entries retain their raw/final ACKs even when an
+earlier or later independent entry fails. Each good entry checkpoints the same
+old page cursor; the cursor advances only after every returned entry succeeds.
+Usable entries accompanying a provider 429/error are committed before returning
+that error/backoff. A partially failed page is replayed without rereading payloads
+already covered by current raw ACKs; cached mutation responses cannot regress the
+current ACK. No historical accepted-result scan or hash is used.
+
+Listing order need not follow dependencies. A positive final is first validated
+against its original assignment, then only missing candidate digests explicitly
+declared in that genuine inventory are fetched by exact path. Already raw-ACKed
+candidate payloads are skipped. An unavailable first member does not block later
+usable members in the same page. Uncertainty without a positive final does not
+wait for hypothetical raw files. Provider page completion is collection
+bookkeeping only and requires external terminal observation before it can finish
+collection; a provider error does not become a complete-output proof.
+
+### Exit, cancellation and evidence limits
+
+Provider terminal observation releases **only the external session-slot
+bookkeeping**. It is never SDK quiescence, a final inventory, lost-spool evidence or
+scientific acceptance. Terminal/complete collection without every genuine ordinary
+member-final ACK remains `unresolved`; original unit ownership and allocations are
+not released by provider status. Ordinary final/reconciliation authority alone
+can release the corresponding original assignment reservations.
+
+The driver reuses the controller's existing lifetime cancellation/join across IO
+and final metadata persistence, without holding a database transaction over provider
+IO. Collection has no outer transfer-slot claim: ordinary artifact ingress alone
+claims streaming admission, avoiding nested-slot deadlock at one transfer slot.
+Metadata readers close and join on cancellation; uncertain retained ingress bytes
+keep their existing charges. This is not remote termination or generic descendant
+containment.
+
+Passing combined controller tests include a local scripted provider view over a
+genuine native SDK two-member synthetic exchange, real registration and mTLS,
+final-first/missing-blob recovery, usable siblings, 429 partial progress,
+restart/current-ACK payload skipping and cancellation. They deliberately perform
+no domain validation/acceptance and are not a real provider exercise. The corrected
+state/backoff and provider/controller checks also pass, as do scoped correctness and
+assembled engineering reviews. This closes the local fake prerequisite, not S7's real
+Kaggle integration; passing tests do not authorize real-provider dispatch.
+
+Real Kaggle readiness/version binding, submission idempotency or qualified
+non-dispatch, durable output snapshot/cursor recovery and whole-environment
+termination are unproven here. Cursor expiry in a future real adapter must preserve
+verified progress and ACKs, not discard data; a terminal/cancel acknowledgment
+still cannot invent SDK exit. See the pinned public-capability investigation in
+[distributed-execution-discovery.md §14](distributed-execution-discovery.md).
+No cold/Linux/Kaggle dispatch, service, hard-quota, general-descendant or Perry
+compatibility qualification follows from this local fake slice.
 
 ## Workflow CLI transport (S8)
 

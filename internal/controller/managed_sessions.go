@@ -1,0 +1,168 @@
+package controller
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"hermes/internal/contracts"
+	"hermes/internal/controller/kaggle"
+	"time"
+)
+
+var ErrManagedUnavailable = errors.New("managed fake session unavailable")
+var ErrManagedInvalid = errors.New("invalid managed session")
+
+const managedSchema = `
+CREATE TABLE IF NOT EXISTS managed_sessions(id TEXT PRIMARY KEY,bundle_digest TEXT NOT NULL UNIQUE REFERENCES finite_exports(digest),phase TEXT NOT NULL,next_due INTEGER NOT NULL,slot_held INTEGER NOT NULL,active_instance TEXT NOT NULL,operation_revision INTEGER NOT NULL,manifest BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS managed_due ON managed_sessions(active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
+CREATE INDEX IF NOT EXISTS managed_slots ON managed_sessions(slot_held);
+CREATE INDEX IF NOT EXISTS managed_active ON managed_sessions(active_instance,id) WHERE active_instance!='';
+`
+
+type ManagedConfig struct {
+	MaxSessions       int
+	WorkersPerSession int
+}
+
+func (cfg ManagedConfig) Validate() error {
+	if cfg.MaxSessions < 1 || cfg.MaxSessions > 64 || cfg.WorkersPerSession < 1 || cfg.WorkersPerSession > contracts.MaxFiniteMembers {
+		return fmt.Errorf("%w: configured session/process limits", ErrManagedInvalid)
+	}
+	return nil
+}
+
+type ManagedPhase string
+
+const (
+	ManagedSealed     ManagedPhase = "sealed"
+	ManagedStaging    ManagedPhase = "stage_intent"
+	ManagedStaged     ManagedPhase = "staged"
+	ManagedSubmitting ManagedPhase = "submit_intent"
+	ManagedRunning    ManagedPhase = "running"
+	ManagedCollecting ManagedPhase = "collecting"
+	ManagedUnresolved ManagedPhase = "unresolved"
+	ManagedClosed     ManagedPhase = "closed"
+)
+
+// Membership/attempts/resources/deadlines remain solely in the finite and
+// ordinary assignment tables. Provider identity NEVER replaces agent sessionID.
+type ManagedSession struct {
+	ID                 string       `json:"id"`
+	BundleID           string       `json:"bundle_id"`
+	BundleDigest       string       `json:"bundle_digest"`
+	ProviderKind       string       `json:"provider_kind"`
+	StageKey           string       `json:"stage_key"`
+	SubmissionKey      string       `json:"submission_key"`
+	WorkersPerSession  int          `json:"workers_per_session"`
+	Phase              ManagedPhase `json:"phase"`
+	Input              *kaggle.Ref  `json:"input,omitempty"`
+	Execution          *kaggle.Ref  `json:"execution,omitempty"`
+	ExecutionTerminal  bool         `json:"execution_terminal"`
+	SlotHeld           bool         `json:"slot_held"`
+	Cursor             string       `json:"cursor"`
+	CollectionComplete bool         `json:"collection_complete"`
+	NextDue            time.Time    `json:"next_due"`
+	LastError          string       `json:"last_error,omitempty"`
+	ActiveInstance     string       `json:"active_instance,omitempty"`
+	OperationRevision  int64        `json:"operation_revision"`
+}
+
+// Collection code is separately owned. It streams via ordinary bound ingress /
+// candidate/final APIs, and checkpoints successful entries through
+// SaveManagedCollectionProgress BEFORE attempting a later fallible entry.
+type ManagedCollectionProgress struct {
+	Cursor     string
+	Complete   bool
+	RetryAfter time.Duration
+}
+type ManagedCollectionFunc func(context.Context, ManagedSession, kaggle.Provider) (ManagedCollectionProgress, error)
+
+func (c *Controller) CreateManagedSession(ctx context.Context, cfg ManagedConfig, request contracts.FiniteExportRequest) (ManagedSession, error) {
+	var owner ManagedSession
+	if e := cfg.Validate(); e != nil {
+		return owner, e
+	}
+	if e := request.Validate(); e != nil {
+		return owner, e
+	}
+	input := struct {
+		Request           contracts.FiniteExportRequest
+		WorkersPerSession int
+	}{request, cfg.WorkersPerSession}
+	b, e := c.mutate(ctx, "managed-fake", request.RequestID, input, func(tx *sql.Tx) (any, error) {
+		var held int
+		if e := tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1").Scan(&held); e != nil {
+			return nil, e
+		}
+		if held >= cfg.MaxSessions {
+			return nil, fmt.Errorf("%w: external session slots reserved", ErrManagedUnavailable)
+		}
+		envelope, e := c.sealFinite(tx, request)
+		if e != nil {
+			return nil, e
+		}
+		id := "managed-" + contracts.Hash([]byte(request.BundleID))
+		owner := ManagedSession{ID: id, BundleID: request.BundleID, BundleDigest: envelope.BundleDigest, ProviderKind: kaggle.FakeNativeDarwin, StageKey: id + "-input", SubmissionKey: id + "-execution", WorkersPerSession: cfg.WorkersPerSession, Phase: ManagedSealed, SlotHeld: true, NextDue: time.Now().UTC()}
+		_, e = tx.Exec("INSERT INTO managed_sessions VALUES(?,?,?,?,?,?,?,?)", owner.ID, owner.BundleDigest, owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner))
+		return owner, e
+	})
+	if e != nil {
+		return owner, e
+	}
+	e = contracts.Decode(bytes.NewReader(b), &owner)
+	return owner, e
+}
+func managedLoad(tx *sql.Tx, id string) (ManagedSession, error) {
+	var owner ManagedSession
+	var b []byte
+	if e := tx.QueryRow("SELECT manifest FROM managed_sessions WHERE id=?", id).Scan(&b); e != nil {
+		return owner, e
+	}
+	e := contracts.Decode(bytes.NewReader(b), &owner)
+	return owner, e
+}
+func managedSave(tx *sql.Tx, owner ManagedSession) error {
+	_, e := tx.Exec("UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.ID)
+	return e
+}
+func (c *Controller) ManagedSession(ctx context.Context, id string) (ManagedSession, error) {
+	tx, e := c.db.BeginTx(ctx, nil)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	defer tx.Rollback()
+	return managedLoad(tx, id)
+}
+func managedRetry(after time.Duration) time.Time {
+	if after < 100*time.Millisecond {
+		after = 100 * time.Millisecond
+	}
+	return time.Now().UTC().Add(after)
+}
+
+func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id string, revision int64, progress ManagedCollectionProgress) (ManagedSession, error) {
+	tx, e := c.db.BeginTx(ctx, nil)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	defer tx.Rollback()
+	owner, e := managedLoad(tx, id)
+	if e != nil {
+		return owner, e
+	}
+	if owner.ActiveInstance != c.instance || owner.OperationRevision != revision || owner.Phase != ManagedCollecting {
+		return owner, fmt.Errorf("%w: stale collection operation", ErrManagedInvalid)
+	}
+	if len(progress.Cursor) > 4096 || progress.RetryAfter < 0 || progress.Complete && !owner.ExecutionTerminal {
+		return owner, fmt.Errorf("%w: invalid collection progress", ErrManagedInvalid)
+	}
+	owner.Cursor = progress.Cursor
+	owner.CollectionComplete = owner.CollectionComplete || progress.Complete
+	owner.NextDue = managedRetry(progress.RetryAfter)
+	if e = managedSave(tx, owner); e != nil {
+		return owner, e
+	}
+	return owner, tx.Commit()
+}

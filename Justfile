@@ -5,6 +5,12 @@ build:
     mkdir -p dist/local
     CGO_ENABLED=0 go build -trimpath -o dist/local/ ./cmd/...
 
+# Compile-only Linux prerequisite; never runs either foreign executable.
+check-linux-agent:
+    mkdir -p dist/checks/linux-amd64
+    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOAMD64=v1 go build -trimpath -o dist/checks/linux-amd64/hermes-agent ./cmd/hermes-agent
+    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOAMD64=v1 go test -c -trimpath -o dist/checks/linux-amd64/platform.test ./internal/platform
+
 lint *paths:
     #!/bin/sh
     set -eu

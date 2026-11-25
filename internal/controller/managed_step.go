@@ -1,0 +1,296 @@
+package controller
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"hermes/internal/controller/kaggle"
+	"time"
+)
+
+func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, error) {
+	var empty ManagedSession
+	tx, e := c.db.BeginTx(ctx, nil)
+	if e != nil {
+		return empty, "", e
+	}
+	defer tx.Rollback()
+	// Only local IO ownership is recovered. A persisted submission intent remains
+	// ambiguous even when the previous controller process is positively gone.
+	var recovered string
+	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE active_instance!='' AND active_instance!=? LIMIT 1", c.instance).Scan(&recovered)
+	if e == nil {
+		owner, e := managedLoad(tx, recovered)
+		if e != nil {
+			return empty, "", e
+		}
+		owner.ActiveInstance = ""
+		owner.NextDue = time.Now().UTC()
+		if e = managedSave(tx, owner); e != nil {
+			return empty, "", e
+		}
+	} else if !errors.Is(e, sql.ErrNoRows) {
+		return empty, "", e
+	}
+	var id string
+	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_due WHERE active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", time.Now().UnixMilli()).Scan(&id)
+	if errors.Is(e, sql.ErrNoRows) {
+		return empty, "", ErrManagedUnavailable
+	}
+	if e != nil {
+		return empty, "", e
+	}
+	owner, e := managedLoad(tx, id)
+	if e != nil {
+		return empty, "", e
+	}
+	action := ""
+	switch owner.Phase {
+	case ManagedSealed, ManagedStaging:
+		action = "stage"
+		owner.Phase = ManagedStaging
+	case ManagedStaged:
+		action = "submit"
+		owner.Phase = ManagedSubmitting
+	case ManagedSubmitting:
+		action = "resolve"
+	case ManagedRunning:
+		action = "observe"
+	case ManagedCollecting:
+		action = "collect"
+	default:
+		return empty, "", fmt.Errorf("%w: unexpected phase", ErrManagedInvalid)
+	}
+	owner.ActiveInstance = c.instance
+	owner.OperationRevision++
+	if e = managedSave(tx, owner); e != nil {
+		return empty, "", e
+	}
+	return owner, action, tx.Commit()
+}
+func (c *Controller) managedFinish(ctx context.Context, claimed ManagedSession, change func(*ManagedSession) error, operationError error) (ManagedSession, error) {
+	// Caller retains the existing lifetime WG until this short metadata commit
+	// ends. Cancellation cannot erase an ambiguous external side effect.
+	tx, e := c.db.BeginTx(context.WithoutCancel(ctx), nil)
+	if e != nil {
+		return claimed, errors.Join(operationError, e)
+	}
+	defer tx.Rollback()
+	owner, e := managedLoad(tx, claimed.ID)
+	if e != nil {
+		return claimed, errors.Join(operationError, e)
+	}
+	if owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision {
+		return owner, errors.Join(operationError, fmt.Errorf("%w: stale operation", ErrManagedInvalid))
+	}
+	if change != nil {
+		proposed := owner
+		if e = change(&proposed); e != nil {
+			operationError = errors.Join(operationError, e)
+		} else {
+			owner = proposed
+		}
+	}
+	owner.ActiveInstance = ""
+	owner.LastError = ""
+	if operationError != nil {
+		owner.LastError = operationError.Error()
+		if len(owner.LastError) > 1024 {
+			owner.LastError = owner.LastError[:1024]
+		}
+	}
+	if !owner.NextDue.After(time.Now()) {
+		owner.NextDue = managedRetry(0)
+	}
+	if e = managedSave(tx, owner); e != nil {
+		return owner, errors.Join(operationError, e)
+	}
+	return owner, errors.Join(operationError, tx.Commit())
+}
+func (c *Controller) managedPlan(ctx context.Context, owner ManagedSession) (kaggle.StagePlan, error) {
+	envelope, e := c.FiniteBundle(ctx, owner.BundleID)
+	if e != nil {
+		return kaggle.StagePlan{}, e
+	}
+	if envelope.BundleDigest != owner.BundleDigest {
+		return kaggle.StagePlan{}, fmt.Errorf("%w: immutable bundle mismatch", ErrManagedInvalid)
+	}
+	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
+	return plan, plan.Validate()
+}
+
+// AdvanceManagedSession performs ONE due owner's bounded operation. It starts
+// no runner/scheduler loop. A collection callback uses ordinary ingress/import
+// and SaveManagedCollectionProgress; no provider writes private storage directly.
+// Operational errors return alongside the durably retained owner, so callers can
+// service unrelated due owners rather than treating pending collection as exit.
+func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.Provider, collect ManagedCollectionFunc) (ManagedSession, error) {
+	if provider == nil || provider.Kind() != kaggle.FakeNativeDarwin {
+		return ManagedSession{}, fmt.Errorf("%w: only local fake native-Darwin provider admitted", ErrManagedInvalid)
+	}
+	lifetime, finish, e := c.beginArtifactTransfer(ctx)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	defer finish()
+	owner, action, e := c.managedClaim(lifetime)
+	if e != nil {
+		return owner, e
+	}
+	finishOwner := func(change func(*ManagedSession) error, err error) (ManagedSession, error) {
+		return c.managedFinish(lifetime, owner, change, err)
+	}
+	if action == "collect" {
+		if collect == nil {
+			return finishOwner(nil, fmt.Errorf("%w: collector not installed", ErrManagedUnavailable))
+		}
+		progress, err := collect(lifetime, owner, provider)
+		ack, ackErr := c.FiniteAcknowledgment(context.WithoutCancel(lifetime), owner.BundleDigest)
+		allFinal := ackErr == nil && len(ack.Members) > 0
+		for _, m := range ack.Members {
+			if m.FinalDigest == "" {
+				allFinal = false
+			}
+		}
+		return finishOwner(func(current *ManagedSession) error {
+			if len(progress.Cursor) > 4096 || progress.RetryAfter < 0 || progress.Complete && !current.ExecutionTerminal {
+				return fmt.Errorf("%w: invalid collection result", ErrManagedInvalid)
+			}
+			// Per-entry durable progress wins over an older aggregate/error result.
+			if current.Cursor == owner.Cursor {
+				current.Cursor = progress.Cursor
+			} else if progress.Cursor != "" && progress.Cursor != current.Cursor {
+				return fmt.Errorf("%w: collection checkpoint conflict", ErrManagedInvalid)
+			}
+			current.CollectionComplete = current.CollectionComplete || progress.Complete
+			current.NextDue = managedRetry(progress.RetryAfter)
+			if current.ExecutionTerminal && current.CollectionComplete {
+				// Ordinary final receipts, not provider status, authorize member handoff.
+				if ackErr != nil {
+					return ackErr
+				}
+				if allFinal {
+					current.Phase = ManagedClosed
+				} else {
+					current.Phase = ManagedUnresolved
+				}
+			} else if current.ExecutionTerminal {
+				current.Phase = ManagedCollecting
+			} else {
+				current.Phase = ManagedRunning
+			}
+			return nil
+		}, err)
+	}
+	// Control/staging IO uses the existing transfer admission. The outer lifetime
+	// protects metadata commits; this nested existing claim bounds provider IO.
+	ioCtx, release, e := c.BeginArtifactTransfer(lifetime, "")
+	if e != nil {
+		return finishOwner(func(current *ManagedSession) error {
+			if action == "submit" {
+				current.Phase = ManagedStaged
+			}
+			return nil
+		}, e)
+	}
+	defer release()
+	switch action {
+	case "stage":
+		plan, e := c.managedPlan(ioCtx, owner)
+		if e != nil {
+			return finishOwner(nil, e)
+		}
+		result, err := provider.Stage(ioCtx, plan)
+		return finishOwner(func(current *ManagedSession) error {
+			if e := result.Validate(plan); e != nil {
+				if err != nil && result.Key == "" {
+					return nil
+				}
+				return e
+			}
+			if current.Input != nil && result.Input != nil && *current.Input != *result.Input {
+				return fmt.Errorf("%w: staged version changed", ErrManagedInvalid)
+			}
+			if result.Input != nil {
+				ref := *result.Input
+				current.Input = &ref
+			}
+			if result.Ready {
+				current.Phase = ManagedStaged
+			}
+			current.NextDue = managedRetry(result.RetryAfter)
+			return nil
+		}, err)
+	case "submit", "resolve":
+		plan, e := c.managedPlan(ioCtx, owner)
+		if e != nil {
+			return finishOwner(nil, e)
+		}
+		if owner.Input == nil {
+			return finishOwner(nil, fmt.Errorf("%w: submission without ready exact input", ErrManagedInvalid))
+		}
+		intent := kaggle.SubmissionIntent{Key: owner.SubmissionKey, Stage: plan, Input: *owner.Input}
+		if e = intent.Validate(); e != nil {
+			return finishOwner(nil, e)
+		}
+		if action == "submit" {
+			for _, m := range plan.Bundle.Bundle.Members {
+				if !m.Work.Assignment.StopNewUnitsAt.After(time.Now()) {
+					return finishOwner(func(current *ManagedSession) error { current.Phase = ManagedUnresolved; return nil }, fmt.Errorf("%w: sealed start bound expired; no dispatch or owner release", ErrManagedUnavailable))
+				}
+			}
+		}
+		var result kaggle.SubmissionResult
+		var err error
+		if action == "submit" {
+			result, err = provider.Submit(ioCtx, intent)
+		} else {
+			result, err = provider.ResolveSubmission(ioCtx, intent)
+		}
+		return finishOwner(func(current *ManagedSession) error {
+			if e := result.Validate(intent); e != nil {
+				if err != nil && result.Key == "" {
+					return nil
+				}
+				return e
+			}
+			switch result.Disposition {
+			case kaggle.Found:
+				ref := *result.Execution
+				current.Execution = &ref
+				current.Phase = ManagedRunning
+			case kaggle.NotDispatched:
+				current.Phase = ManagedStaged
+			case kaggle.Unknown:
+				current.Phase = ManagedSubmitting
+			}
+			current.NextDue = managedRetry(result.RetryAfter)
+			return nil
+		}, err)
+	case "observe":
+		if owner.Execution == nil {
+			return finishOwner(nil, fmt.Errorf("%w: missing exact execution", ErrManagedInvalid))
+		}
+		result, err := provider.Observe(ioCtx, *owner.Execution)
+		return finishOwner(func(current *ManagedSession) error {
+			if e := result.Validate(*owner.Execution, owner.SubmissionKey, owner.BundleDigest); e != nil {
+				if err != nil && result.SubmissionKey == "" {
+					return nil
+				}
+				return e
+			}
+			if current.ExecutionTerminal && !result.Terminal {
+				return fmt.Errorf("%w: terminal provider execution regressed", ErrManagedInvalid)
+			}
+			current.ExecutionTerminal = current.ExecutionTerminal || result.Terminal
+			if current.ExecutionTerminal {
+				current.SlotHeld = false
+			}
+			current.Phase = ManagedCollecting
+			current.NextDue = managedRetry(result.RetryAfter)
+			return nil
+		}, err)
+	}
+	return finishOwner(nil, fmt.Errorf("%w: unknown provider action", ErrManagedInvalid))
+}

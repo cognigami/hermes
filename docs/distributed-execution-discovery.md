@@ -426,6 +426,37 @@ qualify ambiguous-submit visibility/matching, termination versus output finaliza
 private saved-input binding. Current [design §12](design.md#12-finiteoffline-batches) remains the
 operating contract; this dated evidence does not authorize cloud execution.
 
+### Exact readiness and cursor follow-up — November 25
+
+A bounded follow-up reused the same pinned public CLI/SDK, without account calls or provider trials.
+The inspected dataset status RPC accepts only owner/slug and returns only status, not a version.
+The CLI's JSON combining status with `current_version_number` performs two separate RPCs; it is not
+an atomic exact-version readiness observation. Create/version success says the dataset is being
+created, while `READY` is a separate state. Exact-version file listing/download and manifest
+verification can establish readable expected bytes, but do not by themselves establish the exact
+input version mounted by a notebook. The inspected notebook `dataset_sources` documentation does
+not settle version attachment semantics. Real staging must establish that binding rather than
+promoting upload acknowledgment or latest-slug readiness into execution permission.
+
+The kernel status/output APIs accept an exact version label, but the inspected public surface does
+not guarantee durable snapshot ordering or page-token stability while output changes. A real adapter
+must keep every read bound to the exact execution and recover expired/ambiguous listing cursors
+without discarding already verified results; empty/error listings are not complete inventories.
+Neither terminal kernel status nor cancellation acknowledgment establishes whole-environment exit.
+The client HTTP transport supplies no native submission-idempotency guarantee, and a notebook
+metadata response does not independently supply an exact recovered execution version. A unique slug
+and embedded token are correlation evidence, not server-side deduplication or proof of noncreation.
+These limitations do not invalidate local fake-provider tests, but their qualified outcomes cannot
+be copied into a real provider without matching evidence. See the current operating contract in
+[design §12](design.md#12-finiteoffline-batches).
+
+Additional pinned references:
+
+- [Dataset status request/response](https://github.com/Kaggle/kaggle-sdk-python/blob/6b2aeef1709a65d633f2bccc8e5584c9bee49669/kagglesdk/datasets/types/dataset_api_service.py#L1927-L1995) and [exact-version file listing](https://github.com/Kaggle/kaggle-sdk-python/blob/6b2aeef1709a65d633f2bccc8e5584c9bee49669/kagglesdk/datasets/types/dataset_api_service.py#L1998-L2095)
+- [CLI two-RPC dataset status](https://github.com/Kaggle/kaggle-cli/blob/ad776d4dddb30467523e64d245c795e4c7fbe394/src/kaggle/api/kaggle_api_extended.py#L5695-L5753)
+- [Dataset lifecycle states](https://github.com/Kaggle/kaggle-sdk-python/blob/6b2aeef1709a65d633f2bccc8e5584c9bee49669/kagglesdk/datasets/types/dataset_enums.py#L3-L12)
+- [SDK HTTP request preparation](https://github.com/Kaggle/kaggle-sdk-python/blob/6b2aeef1709a65d633f2bccc8e5584c9bee49669/kagglesdk/kaggle_http_client.py#L82-L140)
+
 Software references:
 
 - [CLI push and input/default handling](https://github.com/Kaggle/kaggle-cli/blob/ad776d4dddb30467523e64d245c795e4c7fbe394/src/kaggle/api/kaggle_api_extended.py#L7289-L7488)

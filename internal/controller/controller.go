@@ -14,6 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -52,6 +53,9 @@ type Controller struct {
 }
 
 func Open(cfg Config) (*Controller, error) {
+	if runtime.GOOS != "darwin" {
+		return nil, errors.New("controller execution is qualified only for native Darwin")
+	}
 	if cfg.ResourcePolicy == nil {
 		return nil, errors.New("approved resource policy required")
 	}
@@ -150,6 +154,9 @@ func Open(cfg Config) (*Controller, error) {
 		return nil, e
 	}
 	if _, e = c.db.Exec(finiteSchema); e != nil {
+		return nil, e
+	}
+	if _, e = c.db.Exec(managedSchema); e != nil {
 		return nil, e
 	}
 	if _, e = c.db.Exec(ingressSchema); e != nil {

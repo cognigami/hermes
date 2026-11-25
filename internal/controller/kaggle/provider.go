@@ -1,0 +1,191 @@
+// Package kaggle defines the managed-session provider boundary. Only a local
+// fake native-Darwin provider is admitted; this is not a real Kaggle transport.
+package kaggle
+
+import (
+	"context"
+	"errors"
+	"hermes/internal/contracts"
+	"io"
+	"time"
+)
+
+const FakeNativeDarwin = "fake-native-darwin"
+const MaxOutputEntries = 64
+
+// Ref always addresses an exact private version, never "latest".
+type Ref struct {
+	Owner   string `json:"owner"`
+	Slug    string `json:"slug"`
+	Version int64  `json:"version"`
+	Private bool   `json:"private"`
+}
+
+func (r Ref) Validate() error {
+	if r.Owner == "" || len(r.Owner) > 256 || r.Slug == "" || len(r.Slug) > 256 || r.Version < 1 || !r.Private {
+		return errors.New("exact private provider version required")
+	}
+	return nil
+}
+
+type StagePlan struct {
+	Key               string                         `json:"key"`
+	Bundle            contracts.FiniteBundleEnvelope `json:"bundle"`
+	WorkersPerSession int                            `json:"workers_per_session"`
+}
+
+func (p StagePlan) Validate() error {
+	if p.Key == "" || len(p.Key) > 256 || p.WorkersPerSession < 1 || p.WorkersPerSession > contracts.MaxFiniteMembers {
+		return errors.New("invalid managed stage plan")
+	}
+	if e := p.Bundle.Validate(); e != nil {
+		return e
+	}
+	for _, r := range p.Bundle.Bundle.RuntimeRefs {
+		if r.GOOS != "darwin" {
+			return errors.New("managed fake requires registered native Darwin")
+		}
+	}
+	return nil
+}
+
+type StageResult struct {
+	Key          string
+	BundleDigest string
+	Input        *Ref
+	Ready        bool
+	RetryAfter   time.Duration
+}
+
+func (r StageResult) Validate(p StagePlan) error {
+	if r.Key != p.Key || r.BundleDigest != p.Bundle.BundleDigest || r.RetryAfter < 0 {
+		return errors.New("staging identity mismatch")
+	}
+	if r.Input != nil {
+		if e := r.Input.Validate(); e != nil {
+			return e
+		}
+	}
+	if r.Ready && r.Input == nil {
+		return errors.New("staging upload acknowledgement is not readiness")
+	}
+	return nil
+}
+
+type SubmissionIntent struct {
+	Key   string    `json:"key"`
+	Stage StagePlan `json:"stage"`
+	Input Ref       `json:"input"`
+}
+
+func (i SubmissionIntent) Validate() error {
+	if i.Key == "" || len(i.Key) > 256 {
+		return errors.New("invalid submission key")
+	}
+	if e := i.Stage.Validate(); e != nil {
+		return e
+	}
+	return i.Input.Validate()
+}
+
+type Disposition string
+
+const (
+	Unknown       Disposition = "unknown"
+	Found         Disposition = "found"
+	NotDispatched Disposition = "qualified_not_dispatched"
+)
+
+// NotDispatched is an explicit qualified guarantee that this intent cannot
+// materialize an execution. A 429/404/timeout or empty listing is NOT that proof.
+type SubmissionResult struct {
+	Key              string
+	BundleDigest     string
+	Disposition      Disposition
+	Execution        *Ref
+	NoDispatchReason string
+	RetryAfter       time.Duration
+}
+
+func (r SubmissionResult) Validate(i SubmissionIntent) error {
+	if r.Key != i.Key || r.BundleDigest != i.Stage.Bundle.BundleDigest || r.RetryAfter < 0 {
+		return errors.New("submission identity mismatch")
+	}
+	switch r.Disposition {
+	case Found:
+		if r.Execution == nil {
+			return errors.New("missing exact execution version")
+		}
+		return r.Execution.Validate()
+	case Unknown:
+		if r.Execution != nil || r.NoDispatchReason != "" {
+			return errors.New("ambiguous submission contradicts evidence")
+		}
+	case NotDispatched:
+		if r.Execution != nil || r.NoDispatchReason == "" || len(r.NoDispatchReason) > 1024 {
+			return errors.New("unqualified non-dispatch claim")
+		}
+	default:
+		return errors.New("unknown submission disposition")
+	}
+	return nil
+}
+
+type Observation struct {
+	Execution     Ref
+	SubmissionKey string
+	BundleDigest  string
+	Terminal      bool // external execution-slot bookkeeping ONLY; never child proof
+	RetryAfter    time.Duration
+}
+
+func (o Observation) Validate(ref Ref, key, digest string) error {
+	if e := o.Execution.Validate(); e != nil {
+		return e
+	}
+	if o.Execution != ref || o.SubmissionKey != key || o.BundleDigest != digest || o.RetryAfter < 0 {
+		return errors.New("observation does not address original exact execution")
+	}
+	return nil
+}
+
+type OutputEntry struct {
+	Path string
+	Size int64
+}
+type OutputPage struct {
+	Entries    []OutputEntry
+	Cursor     string
+	Complete   bool
+	RetryAfter time.Duration
+}
+
+func (p OutputPage) Validate() error {
+	if len(p.Entries) > MaxOutputEntries || len(p.Cursor) > 4096 || p.RetryAfter < 0 {
+		return errors.New("output page bound exceeded")
+	}
+	seen := map[string]bool{}
+	for _, e := range p.Entries {
+		if !contracts.ValidPath(e.Path) || e.Size < 0 || seen[e.Path] {
+			return errors.New("invalid output entry")
+		}
+		seen[e.Path] = true
+	}
+	return nil
+}
+
+// Stage must ensure the SAME immutable stage key/private input version across
+// retries, including ambiguous upload responses. Submit itself is NOT retried
+// after uncertainty: ResolveSubmission must reconcile the original intent.
+// Usable output entries may accompany an error (including rate limiting).
+// OpenOutput exposes a stream, never permission to write unreserved local files.
+// All operations must honor cancellation and return only when their IO stopped.
+type Provider interface {
+	Kind() string
+	Stage(context.Context, StagePlan) (StageResult, error)
+	Submit(context.Context, SubmissionIntent) (SubmissionResult, error)
+	ResolveSubmission(context.Context, SubmissionIntent) (SubmissionResult, error)
+	Observe(context.Context, Ref) (Observation, error)
+	ListOutputs(context.Context, Ref, string) (OutputPage, error)
+	OpenOutput(context.Context, Ref, string) (io.ReadCloser, error)
+}
