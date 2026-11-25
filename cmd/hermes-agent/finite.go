@@ -23,7 +23,7 @@ func decodeFiniteFile(path string, value any) error {
 		return e
 	}
 	defer root.Close()
-	file, e := root.OpenFile(filepath.Base(path), os.O_RDONLY|unix.O_NONBLOCK, 0)
+	file, e := root.OpenFile(filepath.Base(path), os.O_RDONLY|unix.O_NONBLOCK|unix.O_NOFOLLOW, 0)
 	if e != nil {
 		return e
 	}
@@ -42,6 +42,8 @@ func runFiniteCommand(command string, args []string) error {
 	root := flags.String("root", "", "absolute host state root")
 	ackPath := flags.String("ack", "", "genuine controller import acknowledgment JSON")
 	bundle := flags.String("bundle", "", "immutable input bundle directory")
+	bundleMetadata := flags.String("bundle-metadata", "", "Kaggle-only separate sealed metadata file; blobs remain under --bundle")
+	publicationRoot := flags.String("publication-root", "", "Kaggle-only dedicated compact publication directory, separate from private --root")
 	approved := flags.String("approved-runtimes", "", "local deployment-approved runtime bindings JSON")
 	kaggleProfile := flags.String("approved-kaggle-cpu-profile", "", "upfront provisioned Kaggle CPU environment profile JSON (not inventory)")
 	worker := flags.String("worker", "", "provisioned worker identity")
@@ -85,7 +87,7 @@ func runFiniteCommand(command string, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if command == "register" {
-		if *kaggleProfile != "" {
+		if *kaggleProfile != "" || *bundleMetadata != "" || *publicationRoot != "" {
 			return errors.New("provisioned Kaggle sessions do not register observed worker inventory")
 		}
 		client, e := agent.NewClient(*url, *ca, *cert, *key)
@@ -103,8 +105,15 @@ func runFiniteCommand(command string, args []string) error {
 		return errors.New("absolute input bundle directory required")
 	}
 	var envelope contracts.FiniteBundleEnvelope
-	if e := decodeFiniteFile(filepath.Join(*bundle, "bundle.json"), &envelope); e != nil {
+	metadataPath := *bundleMetadata
+	if metadataPath == "" {
+		metadataPath = filepath.Join(*bundle, "bundle.json")
+	}
+	if e := decodeFiniteFile(metadataPath, &envelope); e != nil {
 		return e
+	}
+	if envelope.Bundle.KaggleCPU == nil && (*bundleMetadata != "" || *publicationRoot != "") {
+		return errors.New("explicit compact publication/metadata paths require Kaggle CPU profile mode")
 	}
 	var bindings []agent.FiniteRuntimeBinding
 	if e := decodeFiniteFile(*approved, &bindings); e != nil {
@@ -117,5 +126,5 @@ func runFiniteCommand(command string, args []string) error {
 			return e
 		}
 	}
-	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings, KaggleCPUProfile: profile}, envelope)
+	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings, KaggleCPUProfile: profile, PublicationRoot: *publicationRoot, BundleMetadataPath: *bundleMetadata}, envelope)
 }

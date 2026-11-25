@@ -30,6 +30,12 @@ type FiniteConfig struct {
 	BundleDirectory  string
 	Runtimes         []FiniteRuntimeBinding
 	KaggleCPUProfile *contracts.KaggleCPUProfile
+	// Empty preserves exchange/<bundle ID>; explicit roots are dedicated,
+	// physically disjoint directories supported only by fixed Kaggle sessions.
+	PublicationRoot string
+	// Actual envelope source for managed-byte accounting, not a new blob root
+	// or authority. Empty preserves BundleDirectory/bundle.json.
+	BundleMetadataPath string
 }
 type finiteJournal struct {
 	BundleID        string   `json:"bundle_id"`
@@ -117,6 +123,9 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 		return e
 	}
 	b := envelope.Bundle
+	if b.KaggleCPU == nil && (cfg.PublicationRoot != "" || cfg.BundleMetadataPath != "") {
+		return errors.New("explicit publication/metadata paths require provisioned Kaggle CPU mode")
+	}
 	if e := validateKaggleLocalApproval(b, cfg.KaggleCPUProfile); e != nil {
 		return e
 	}
@@ -170,16 +179,27 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	if h.inventory.Pending != nil {
 		return errors.New("unresolved connected poll must be reconciled before finite execution")
 	}
+	if e = h.requirePublicationLedger(); e != nil {
+		return e
+	}
 	if e = h.initializeLocalSpool(); e != nil {
 		return e
 	}
 	if e = h.installBudget(*b.Members[0].Work.Budget); e != nil {
 		return e
 	}
+	var publication *finitePublication
 	if b.KaggleCPU != nil {
 		profile := b.KaggleCPU.Profile
 		h.admission.kaggleCPU = &profile
-		if e = h.bindKaggleFixedSession(envelope); e != nil {
+		publication, e = h.openRunPublication(envelope, cfg.PublicationRoot)
+		if e != nil {
+			return e
+		}
+		if publication != nil {
+			defer publication.Close()
+		}
+		if e = h.bindKaggleFixedSession(envelope, publication); e != nil {
 			return e
 		}
 	}
@@ -250,12 +270,17 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 		runners = append(runners, r)
 	}
 	if len(runners) == 0 {
+		if cfg.BundleMetadataPath != "" {
+			if e = h.trackPublicationSource(b.Members[0].Work.Assignment.AssignmentID, cfg.BundleMetadataPath, publication); e != nil {
+				return e
+			}
+		}
 		return nil
 	}
-	if e = h.trackFiniteSources(cfg, envelope, runners[0].j.Work.Assignment.AssignmentID); e != nil {
+	if e = h.trackFiniteSources(cfg, envelope, runners[0].j.Work.Assignment.AssignmentID, publication); e != nil {
 		return e
 	}
-	output, e := newFiniteOutput(ctx, h, envelope)
+	output, e := newFiniteOutput(ctx, h, envelope, publication)
 	if e != nil {
 		return e
 	}
@@ -325,10 +350,18 @@ func (h *host) trackManagedSource(owner, path string) error {
 	}
 	return h.spool.TrackFile(owner, filepath.Join(h.cfg.Root, relative))
 }
-func (h *host) trackFiniteSources(cfg FiniteConfig, envelope contracts.FiniteBundleEnvelope, owner string) error {
-	track := func(path string) error { return h.trackManagedSource(owner, path) }
+func (h *host) trackFiniteSources(cfg FiniteConfig, envelope contracts.FiniteBundleEnvelope, owner string, publications ...*finitePublication) error {
+	var publication *finitePublication
+	if len(publications) > 0 {
+		publication = publications[0]
+	}
+	track := func(path string) error { return h.trackPublicationSource(owner, path, publication) }
 	var e error
-	if e = track(filepath.Join(cfg.BundleDirectory, "bundle.json")); e != nil {
+	metadata := cfg.BundleMetadataPath
+	if metadata == "" {
+		metadata = filepath.Join(cfg.BundleDirectory, "bundle.json")
+	}
+	if e = track(metadata); e != nil {
 		return e
 	}
 	for _, artifact := range envelope.Bundle.Blobs {
@@ -544,10 +577,26 @@ func ApplyFiniteImportAck(root string, ack contracts.FiniteImportAck, sourcePath
 		return e
 	}
 	defer h.Close()
+	if e = h.requirePublicationLedger(); e != nil {
+		return e
+	}
 	if e = h.initializeLocalSpool(); e != nil {
 		return e
 	}
-	file, e := openRegular(h.spool.fs, filepath.ToSlash(filepath.Join("exchange", ack.BundleID, "bundle.json")))
+	publication, e := h.openAckPublication(ack)
+	if e != nil {
+		return e
+	}
+	if publication != nil {
+		defer publication.Close()
+	}
+	bundleRoot := h.spool.fs
+	bundlePath := filepath.ToSlash(filepath.Join("exchange", ack.BundleID, "bundle.json"))
+	if publication != nil {
+		bundleRoot = publication.fs
+		bundlePath = "bundle.json"
+	}
+	file, e := openRegular(bundleRoot, bundlePath)
 	if e != nil {
 		return e
 	}
@@ -617,11 +666,14 @@ func ApplyFiniteImportAck(root string, ack contracts.FiniteImportAck, sourcePath
 	// Track only exact sources after all malformed-body checks, under this lock.
 	owner := envelope.Bundle.Members[0].Work.Assignment.AssignmentID
 	canonical := filepath.Join(h.cfg.Root, "exchange", ack.BundleID, "ack.json")
-	if e = h.trackManagedSource(owner, canonical); e != nil {
+	if publication != nil {
+		canonical = filepath.Join(publication.path, "ack.json")
+	}
+	if e = h.trackPublicationSource(owner, canonical, publication); e != nil {
 		return e
 	}
 	for _, path := range sourcePaths {
-		if e = h.trackManagedSource(owner, path); e != nil {
+		if e = h.trackPublicationSource(owner, path, publication); e != nil {
 			return e
 		}
 	}

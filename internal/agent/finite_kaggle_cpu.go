@@ -104,25 +104,51 @@ func (r *runner) checkKaggleCPUEnvironment(ctx context.Context) error {
 }
 
 type kaggleFixedSession struct {
-	SchemaVersion int    `json:"schema_version"`
-	OwnerID       string `json:"owner_id"`
-	BundleID      string `json:"bundle_id"`
-	BundleDigest  string `json:"bundle_digest"`
-	ProfileDigest string `json:"profile_digest"`
+	SchemaVersion          int    `json:"schema_version"`
+	OwnerID                string `json:"owner_id"`
+	BundleID               string `json:"bundle_id"`
+	BundleDigest           string `json:"bundle_digest"`
+	ProfileDigest          string `json:"profile_digest"`
+	PublicationRoot        string `json:"publication_root,omitempty"`
+	PublicationDevice      uint64 `json:"publication_device,omitempty"`
+	PublicationInode       uint64 `json:"publication_inode,omitempty"`
+	PublicationGuardDevice uint64 `json:"publication_guard_device,omitempty"`
+	PublicationGuardInode  uint64 `json:"publication_guard_inode,omitempty"`
 }
 
 // This one local session/bundle binding prevents refill after archival. It is
 // neither a registry nor a distributed fence against copying a provisioned root.
-func (h *host) bindKaggleFixedSession(envelope contracts.FiniteBundleEnvelope) error {
+func kaggleFixedBinding(envelope contracts.FiniteBundleEnvelope, publication *finitePublication) (kaggleFixedSession, error) {
+	session := envelope.Bundle.KaggleCPU
+	if session == nil {
+		return kaggleFixedSession{}, errors.New("missing fixed Kaggle session")
+	}
+	digest, e := contracts.Digest(session.Profile)
+	if e != nil {
+		return kaggleFixedSession{}, e
+	}
+	binding := kaggleFixedSession{SchemaVersion: 1, OwnerID: session.OwnerID, BundleID: envelope.Bundle.BundleID, BundleDigest: envelope.BundleDigest, ProfileDigest: digest}
+	if publication != nil {
+		binding.PublicationRoot = publication.path
+		binding.PublicationDevice = publication.device
+		binding.PublicationInode = publication.inode
+		binding.PublicationGuardDevice = publication.guardDevice
+		binding.PublicationGuardInode = publication.guardInode
+	}
+	return binding, nil
+}
+func (h *host) bindKaggleFixedSession(envelope contracts.FiniteBundleEnvelope, publications ...*finitePublication) error {
 	if envelope.Bundle.KaggleCPU == nil {
 		return nil
 	}
-	session := envelope.Bundle.KaggleCPU
-	profileDigest, e := contracts.Digest(session.Profile)
+	var publication *finitePublication
+	if len(publications) > 0 {
+		publication = publications[0]
+	}
+	expected, e := kaggleFixedBinding(envelope, publication)
 	if e != nil {
 		return e
 	}
-	expected := kaggleFixedSession{SchemaVersion: 1, OwnerID: session.OwnerID, BundleID: envelope.Bundle.BundleID, BundleDigest: envelope.BundleDigest, ProfileDigest: profileDigest}
 	const name = "kaggle-cpu-session.json"
 	file, e := openRegular(h.spool.fs, name)
 	if e == nil {

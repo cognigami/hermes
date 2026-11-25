@@ -399,7 +399,7 @@ All global operator mTLS flags precede its subcommand. Agent finite subcommands 
 
 The input directory contains `bundle.json` (the sealed envelope) and `blobs/<sha256>`. Operator `finite-export ... DESTINATION` is local **input/transport staging**, possibly on a different CLI host; it is not SDK-managed output. The controller does not charge that directory to its host budget, and the CLI supplies no local filesystem quota/admission guarantee. The destination must be a dedicated, exclusively owned operator transport cache: no concurrent publishers or manual/foreign replacement while the CLI uses it. The existing artifact-store open may clean only its reserved unacknowledged ingress scratch under that exclusive ownership; an arbitrary mixed-use directory is not safe. The bounded metadata inventory and regular artifact files are verified; files are made complete atomically and the manifest is written last. A reused destination must contain that same sealed bundle and verified bytes, not an unrelated export or silently overwritten foreign bytes. A copy/ENOSPC failure must retry the **same sealed bundle and request IDs**; it never releases its owners or authorizes a duplicate export. Preserve original deadlines through retry and transfer; delayed receipt never grants fresh time.
 
-The agent's private output is `<hostRoot>/exchange/<bundle_id>/`, distinct from its provisioned input directory. It contains `bundle.json`, incremental `candidates/<candidateDigest>.json` (`CandidateReport`), referenced `blobs/<sha256>` and, when available, `finals/<assignmentDigest>.json` (`FiniteFinalInventory`). There is no all-or-nothing global completion marker. Import may retain already published candidates while another member, transfer or final inventory remains incomplete.
+By default the agent's private output is `<hostRoot>/exchange/<bundle_id>/`, distinct from its provisioned input directory. The fixed-profile-only bound compact publication root described below is an explicit exception; registered native-Darwin defaults are unchanged. It contains `bundle.json`, incremental `candidates/<candidateDigest>.json` (`CandidateReport`), referenced `blobs/<sha256>` and, when available, `finals/<assignmentDigest>.json` (`FiniteFinalInventory`). There is no all-or-nothing global completion marker. Import may retain already published candidates while another member, transfer or final inventory remains incomplete.
 
 The operator importer uploads result bytes through the finite-specific bound ingress `PUT /v1/finite/artifacts/<sha256>?bundle=<bundleDigest>&member=<assignmentDigest>&assignment=<originalAssignmentID>`. The server validates durable sealed membership before delegating ordinary artifact publication, retaining the original assignment output credit and approved transport minimum. This is not a generic operator artifact-PUT assignment-credit override; ordinary `artifact-put` behavior is unchanged.
 
@@ -413,9 +413,9 @@ Registration is real, authenticated inventory registration under the provisioned
 
 `RunFinite` executes one sealed graph with original finite bounds and no connected client: there is no live remote refill or drain channel. A retained started execution without positively observed leaf exit remains uncertain and blocks new starts; it may still publish retained candidates. Restart does not replay a completed/accepted prefix. Deadline expiry, missing PID, process-parent death or controller silence is not proof of termination and never releases ownership by itself. Later retry/rollover requires ordinary terminal evidence and retained-result reconciliation, not another run of the copied bundle.
 
-The current SDK accepts a read-only input `--bundle` directory outside the host root, and independently approved absolute executable/support paths may also be external. Those external, operator-provisioned read-only source/deployment files are **outside the SDK spool quota**, under deployment/source-storage responsibility. Exact approved bindings, targets, sizes and digests are still verified, and the operator must protect runtime/support immutability throughout issued work. This is not a whole-machine or external-source quota guarantee. A source already inside the host root remains subject to normal owned-file accounting; copying an external source into SDK-private storage creates a separately charged managed copy. No SDK-owned external output location is supported. Fresh filesystem free-space observations restrict SDK writes, but are not an approved entitlement or accounting reservation for external directories.
+The current SDK accepts a read-only input `--bundle` directory outside the host root, and independently approved absolute executable/support paths may also be external. Those external, operator-provisioned read-only source/deployment files are **outside the SDK spool quota**, under deployment/source-storage responsibility. Exact approved bindings, targets, sizes and digests are still verified, and the operator must protect runtime/support immutability throughout issued work. This is not a whole-machine or external-source quota guarantee. A source already inside the host root remains subject to normal owned-file accounting; copying an external source into SDK-private storage creates a separately charged managed copy. No arbitrary SDK-owned external output location is supported: only the fixed-profile, explicitly bound compact publication root described below is available. Fresh filesystem free-space observations restrict SDK writes, but are not an approved entitlement or accounting reservation for external directories.
 
-Every SDK-created/retained cache, staging, work, blob and exchange copy/intent inside the host root is charged before writing its bytes, including transient-copy reservations; digest equality is not permission to hide a second physical copy. Output originals and the copies under `exchange/<bundle_id>/` remain charged after acknowledgment. The operator-local input staging directory described above has no CLI quota promise and is not a second SDK output store. Deployment must provide room for source/input bytes as well as the managed copies; an explicit artifact-size option never approves that space by itself. Ordinary recovery/status uses indexed metadata, not a scan or rehash of historical accepted payloads.
+Every SDK-created/retained cache, staging, work, blob and exchange copy/intent inside the host root—or its fixed-profile bound compact publication root—is charged before writing its bytes, including transient-copy reservations; digest equality is not permission to hide a second physical copy. Output originals and the copies under `exchange/<bundle_id>/` remain charged after acknowledgment. The operator-local input staging directory described above has no CLI quota promise and is not a second SDK output store. Deployment must provide room for source/input bytes as well as the managed copies; an explicit artifact-size option never approves that space by itself. Ordinary recovery/status uses indexed metadata, not a scan or rehash of historical accepted payloads.
 
 ## Fixed-profile Kaggle CPU planning
 
@@ -523,6 +523,130 @@ over inert Linux artifacts, plus Linux compile-only checks, have passed. New pla
 integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
 enforcement, service behavior or permission for a cloud run. The registered native-Darwin S6 path
 and fake-provider prerequisite remain separate and unchanged.
+
+### Compact publication and separate bundle metadata
+
+**Tested source interfaces, not a qualified notebook layout:** in the explicit Kaggle CPU profile
+mode only, `finite-run --publication-root ABS_DIR` (`FiniteConfig.PublicationRoot`) publishes
+directly into one dedicated compact directory. It must already exist, be real and canonical,
+physically disjoint from the private SDK root in both directions, and initially empty except for
+a recoverable empty guard-only startup prefix. No mirror or arbitrary additional output root is
+created. Leaving the flag empty preserves `<hostRoot>/exchange/<bundle_id>/`.
+
+The root directly contains `bundle.json`, `blobs/`, `candidates/`, `finals/`, reserved `pending/`
+and the guard `.hermes-publication.lock`; `ack.json` may subsequently be present. There is no
+cache/log dump or global completion marker. The zero-size, non-followed regular guard is held
+exclusively without truncation. The fixed-session marker binds the canonical root path, root
+device/inode and guard device/inode; the guard's ledger row precedes the marker, and the marker
+precedes publication payload bytes. Resume must explicitly supply that same bound root and never
+recreates a missing guard. Operator serialization excludes concurrent manual rename/replacement;
+this is not a cryptographic copied-root or distributed fencing mechanism.
+
+The existing private SQLite ledger charges publication paths in the
+`publication/<bundleDigest>/<relative>` domain. Original verified blobs and publication copies
+count separately. Before writing, each path reserves the maximum of its old charge, exact actual
+bytes and new intent; only durable replacement proves shrinkage. Charges survive ACK and archive.
+Existing aggregate/private-filesystem checks and real destination-filesystem free-space checks
+both apply. This is one ledger/budget, not a second store, mirror or filesystem quota.
+
+`finite-run --bundle-metadata FILE` (`FiniteConfig.BundleMetadataPath`) is also profile-only.
+The default remains `<--bundle>/bundle.json`; `--bundle` continues to select the read-only
+`blobs/<digest>` source root. The override changes only the sealed-envelope file. It is read with
+bounded strict decoding, nonblocking/no-follow open and same-handle regular-file checking.
+Original bundle/profile/runtime/identity/deadline validation still applies: a metadata file adds
+no authority. An actual metadata source inside the private or bound publication root is charged;
+protected read-only deployment configuration outside both remains deployment-storage responsibility.
+There is no input-mount write, payload copying or symlink fallback.
+
+`finite-ack --root PRIVATE --ack FILE` resolves the original bundle and canonical ACK path from
+the persisted publication binding; it needs no publication-root flag. Whole-ACK/member validation
+precedes new tracking, journal or index mutation. Canonical publication `ack.json` and managed
+source copies are charged; read-only sources outside both owned roots are not SDK copies.
+
+Missing/nonregular ledger, a fresh/reinitialized ledger without its bound publication domain or
+guard row, a missing/moved/replaced bound root, or a changed named/held guard fails closed while
+preserving ownership and charges. Deliberate restoration/replacement of an older **coherent,
+populated SQLite backup**, or in-place rollback, is outside the trusted exclusive SQLite
+transaction/authority contract. There is no generic rollback detection or inode-forensics claim.
+
+### Pure notebook source and explicit HTTP protocol components
+
+These are separate tested components, **not a wired real-provider launcher**. The pure Go
+`GenerateNotebook(StagePlan, TrustedBootstrapSpec)` returns the shared `PreparedSource` through
+`CPUInputBinding` and `BindCPUPreparedSource`. The single source stamp/SHA binds the submission
+key, exact private input reference, bundle/profile and permitted input-manifest identities.
+The **entire rendered UTF-8 source**, including stamp and all JSON/base64 layers, is limited to
+1 MiB; over-bound input is unsupported, never silently truncated or uploaded elsewhere.
+
+One nonempty canonical `PublicationPrefix` is derived from the validated SavedWorking/publication
+root pair and included in that immutable binding/stamp/full-source SHA. HTTP has no independently
+chosen mapping configuration. Under the configured saved-root-relative naming contract, listing
+strips **only** that exact prefix plus `/`, ignoring adjacent/outside names; opening accepts logical
+finite-relative names and prepends the prefix exactly once. For prefix `blobs`, logical
+`blobs/<sha>` correctly maps to raw `blobs/blobs/<sha>`—leading-substring guessing is not used.
+Normalized bundle/candidate/final/blob names reach the ordinary collector, including on-demand
+final dependencies. Only the exact zero-byte `.hermes-publication.lock` and
+`pending/<64 lowercase SHA256 hex>` paths are skipped as SDK housekeeping without opening them;
+retained pending files may contain bounded interrupted bytes. Unknown/log/foreign paths inside
+the prefix still fail, preserving prior usable entries/cursor; outside-prefix files are ignored.
+Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures, not an actual
+Kaggle saved-output naming or filesystem-layout qualification.
+
+The source uses explicitly prequalified agent/runtime/support paths and verifies named mounted
+bytes, sizes, executable permissions, agent build/target/protocol and profile/input identities
+before application execution. It invokes the existing `finite-run` **once**, retaining original
+bounds and `WorkersPerSession`, a private root outside SavedWorking, and one compact publication
+root inside SavedWorking. No controller client, registration, refill, network/bootstrap install,
+credential forwarding, chmod, runtime copy, mirror or cached-output dump is introduced. A clean
+environment allowlist is supplied rather than inherited credentials. Mount/version attachment,
+permissions and whether a chosen root is actually unsaved are **not** established by rendering
+or matching hashes; those paths/layouts still require qualification.
+
+Exactly four bounded deployment files—`sealed-bundle.json`, `approved-profile.json`,
+`approved-runtimes.json` and `input-manifest.json`—use an explicitly provisioned, dedicated and
+exclusive metadata directory outside private/publication roots, input mounts and SavedWorking.
+The runtime bindings contain only already approved application argv, not request-selected code
+or account/controller credentials. Exact serialized physical file bytes must fit
+`MetadataBudgetBytes`, an explicit **portion of the existing sealed baseline spool budget**, not
+new capacity or proof the rest of that baseline is free. The operator remains responsible for
+other baseline uses. Known files are exclusively created or accepted only with identical bytes;
+foreign/symlink files are not overwritten. Filesystem failure stops bootstrap without inventing
+an SDK final or permission to resubmit. No payload/runtime files are copied by this mechanism.
+
+`NewCPUHTTP(CPUHTTPConfig)` requires an explicit HTTPS origin, client, in-memory authorizer
+and source/output bounds. Additional signed-download origins must be explicitly allowlisted. There is no default endpoint, credential
+lookup, installed CLI/account discovery, managed-driver/main wiring or automatic invocation.
+`QualifiedInput` is a typed **upfront local qualification**, not an API readiness observation:
+when absent, stage readiness stays false with `ErrAttachmentUnverified`. A configured exact
+private reference/profile/bundle/inventory binding may satisfy local readiness; it still proves
+neither an atomic provider-ready version nor the notebook's mounted attachment.
+
+The protocol issues one `SaveKernel`, then checks an exact positive returned version/source/key/
+profile/input/private CPU correlation. Missing optional version or correlation metadata, dropped
+inputs, ambiguous responses and rate limiting remain `Unknown`. Unsupported omitted false-valued
+or numeric-string metadata also remains unknown; this does not claim those response forms are
+impossible. Recovery requires a caller-durable exact `KnownExecution` candidate for versioned
+correlation. There is no latest lookup, blind repush, idempotency-key or qualified
+`NotDispatched` guarantee. Raw complete/error/cancel statuses never establish terminal SDK or
+whole-environment exit.
+
+Exact-version file listing is bounded; usable prefixes survive 429/corrupt later metadata.
+Cursor expiry is explicitly recoverable without discarding verified ACK/data, but durable remote
+snapshot/token stability is unproven. Even pagination EOF does not assert a complete output
+snapshot. Every output open requests a fresh exact-version signed download location; only the
+implemented 301/302 handoff and approved HTTPS download origins are accepted. Normal redirects
+are denied, and API authorization/cookies are not forwarded to signed downloads. The implemented
+301/302 handoff and redirect correction have passed scoped source review and loopback checks,
+not real-provider qualification. Streams are bounded and cancellation closes/joins them. No provider SHA guarantee or private payload store is
+assumed; ordinary ingress still verifies bytes.
+
+Evidence is pure Go rendering/source inspection, native SDK/fault fixtures, Linux **compile-only**
+checks and loopback HTTPS protocol tests with fake in-memory authorization. The emitted Python,
+Linux/Kaggle execution, real input attachment/readiness, saved-output layout/permissions, cloud
+termination, hard quotas, descendants and target-service behavior are unqualified. Scoped correctness
+and assembled source/fixture reviews and repository checks pass; they do not qualify a live managed
+provider. No live-provider command or credential setup is supplied here.
+The separate fake-provider guarantees below must not be transferred to this protocol.
 
 ## Local fake managed-session library (S7 prerequisite)
 

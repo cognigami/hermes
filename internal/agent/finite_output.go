@@ -17,23 +17,35 @@ import (
 	"sync"
 )
 
-// finiteOutput has exactly one private root inside the host spool. It is not a
-// second artifact store: original verified blobs remain in the shared store.
+// finiteOutput writes one compact namespace: the unchanged private default or
+// the session-bound publication directory. Original verified blobs remain in
+// the same private store; both physical copies share its retained-byte ledger.
 type finiteOutput struct {
-	ctx      context.Context
-	h        *host
-	envelope contracts.FiniteBundleEnvelope
-	fs       *os.Root
-	relative string
-	mu       sync.Mutex
+	ctx         context.Context
+	h           *host
+	envelope    contracts.FiniteBundleEnvelope
+	fs          *os.Root
+	relative    string
+	publication *finitePublication
+	mu          sync.Mutex
 }
 
-func newFiniteOutput(ctx context.Context, h *host, e contracts.FiniteBundleEnvelope) (*finiteOutput, error) {
+func newFiniteOutput(ctx context.Context, h *host, e contracts.FiniteBundleEnvelope, publications ...*finitePublication) (*finiteOutput, error) {
 	relative := filepath.Join("exchange", e.Bundle.BundleID)
-	if err := h.spool.fs.MkdirAll(relative, 0700); err != nil {
-		return nil, err
+	var publication *finitePublication
+	if len(publications) > 0 {
+		publication = publications[0]
 	}
-	fs, err := h.spool.fs.OpenRoot(relative)
+	var fs *os.Root
+	var err error
+	if publication != nil {
+		fs, err = publication.fs.OpenRoot(".")
+	} else {
+		if err = h.spool.fs.MkdirAll(relative, 0700); err != nil {
+			return nil, err
+		}
+		fs, err = h.spool.fs.OpenRoot(relative)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +55,21 @@ func newFiniteOutput(ctx context.Context, h *host, e contracts.FiniteBundleEnvel
 			return nil, err
 		}
 	}
-	return &finiteOutput{ctx: ctx, h: h, envelope: e, fs: fs, relative: relative}, nil
+	return &finiteOutput{ctx: ctx, h: h, envelope: e, fs: fs, relative: relative, publication: publication}, nil
 }
 func (o *finiteOutput) Close() error { return o.fs.Close() }
+func (o *finiteOutput) ledgerKey(path string) (string, error) {
+	if o.publication != nil {
+		return publicationLedgerKey(o.envelope.BundleDigest, path)
+	}
+	return spoolKey(filepath.Join(o.relative, filepath.FromSlash(path))), nil
+}
 func (o *finiteOutput) record(r *runner, path string, size int64) error {
-	return o.h.spool.record(o.ctx, spoolKey(filepath.Join(o.relative, filepath.FromSlash(path))), size, r.j.Work.Assignment.AssignmentID, false)
+	key, e := o.ledgerKey(path)
+	if e != nil {
+		return e
+	}
+	return o.h.spool.record(o.ctx, key, size, r.j.Work.Assignment.AssignmentID, false)
 }
 
 // Only the finite output writer changes these exact file keys. Retain a
@@ -62,7 +84,11 @@ func (o *finiteOutput) reserve(r *runner, path string, size int64) error {
 		return e
 	}
 	var prior int64
-	e := o.h.spool.db.QueryRow("SELECT size FROM spool_files WHERE key=?", spoolKey(filepath.Join(o.relative, filepath.FromSlash(path)))).Scan(&prior)
+	key, e := o.ledgerKey(path)
+	if e != nil {
+		return e
+	}
+	e = o.h.spool.db.QueryRow("SELECT size FROM spool_files WHERE key=?", key).Scan(&prior)
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		return e
 	}
@@ -86,6 +112,11 @@ func (o *finiteOutput) bundle(r *runner) error {
 func (o *finiteOutput) candidate(r *runner, candidate contracts.Candidate) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.publication != nil {
+		if e := o.publication.checkPath(); e != nil {
+			return e
+		}
+	}
 	digest, e := contracts.Digest(candidate)
 	if e != nil {
 		return e
@@ -154,6 +185,11 @@ func (o *finiteOutput) final(r *runner) error {
 // Reserve BOTH pending-copy intent and eventual retained path before writing.
 // Failed intents remain charged. No root/history scan or cleanup-as-proof.
 func (o *finiteOutput) write(r *runner, path string, size int64, source io.Reader, digest string) error {
+	if o.publication != nil {
+		if e := o.publication.checkPath(); e != nil {
+			return e
+		}
+	}
 	if !contracts.ValidPath(path) || size < 0 || size == math.MaxInt64 {
 		return errors.New("invalid finite output path/size")
 	}
@@ -171,8 +207,21 @@ func (o *finiteOutput) write(r *runner, path string, size int64, source io.Reade
 	if e != nil {
 		return e
 	}
-	if size > capacity.AvailableSpoolBytes {
-		return errors.New("finite output lacks native free space")
+	if o.publication == nil {
+		if size > capacity.AvailableSpoolBytes {
+			return errors.New("finite output lacks native free space")
+		}
+	} else {
+		if capacity.AvailableSpoolBytes == 0 {
+			return errors.New("private metadata filesystem has no free space")
+		}
+		available, e := o.publication.availableBytes()
+		if e != nil {
+			return e
+		}
+		if size > available {
+			return errors.New("compact publication filesystem lacks free space")
+		}
 	}
 	ok, e := r.admission.try(r.j.Work.Assignment.AssignmentID)
 	if e != nil {

@@ -34,11 +34,17 @@ type StagePlan struct {
 	WorkersPerSession int                            `json:"workers_per_session"`
 }
 
-func (p StagePlan) Validate() error {
+func (p StagePlan) ValidateShape() error {
 	if p.Key == "" || len(p.Key) > 256 || p.WorkersPerSession < 1 || p.WorkersPerSession > contracts.MaxFiniteMembers {
 		return errors.New("invalid managed stage plan")
 	}
 	if e := p.Bundle.Validate(); e != nil {
+		return e
+	}
+	return nil
+}
+func (p StagePlan) Validate() error {
+	if e := p.ValidateShape(); e != nil {
 		return e
 	}
 	for _, r := range p.Bundle.Bundle.RuntimeRefs {
@@ -78,14 +84,20 @@ type SubmissionIntent struct {
 	Input Ref       `json:"input"`
 }
 
-func (i SubmissionIntent) Validate() error {
+func (i SubmissionIntent) ValidateShape() error {
 	if i.Key == "" || len(i.Key) > 256 {
 		return errors.New("invalid submission key")
 	}
-	if e := i.Stage.Validate(); e != nil {
+	if e := i.Stage.ValidateShape(); e != nil {
 		return e
 	}
 	return i.Input.Validate()
+}
+func (i SubmissionIntent) Validate() error {
+	if e := i.ValidateShape(); e != nil {
+		return e
+	}
+	return i.Stage.Validate()
 }
 
 type Disposition string

@@ -4,10 +4,11 @@ Hermes is a standalone Go execution system for application-defined computations 
 
 The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows and GPU execution are outside the first release.
 
-**Status:** connected execution, durable acceptance, leaf recovery, resource admission and local
-workflow continuation are implemented and reviewed within synthetic scope. Finite exchange/Kaggle
-execution and service/target qualification remain pending; no general process-tree or hard resource
-enforcement is claimed. See the task ledger for reviewed slice status.
+**Status:** connected execution, durable acceptance, leaf recovery, resource admission, native finite
+exchange and local workflow continuation are implemented and reviewed within supplied-input scope.
+Fixed-profile CPU planning and local compact-publication, notebook-source and HTTP protocol components
+are implemented; real Kaggle dispatch/execution and service/target qualification remain pending.
+No general process-tree or hard resource enforcement is claimed. See the task ledger for reviewed scope.
 
 ## Working documents
 
