@@ -571,7 +571,9 @@ transaction/authority contract. There is no generic rollback detection or inode-
 
 ### Pure notebook source and explicit HTTP protocol components
 
-These are separate tested components, **not a wired real-provider launcher**. The pure Go
+These source/protocol components have a compiled bounded local managed-library composition
+below, **not a main/service launcher or authorization for real-provider dispatch**. Its new
+composition fixtures and scoped correctness/engineering reviews pass. The pure Go
 `GenerateNotebook(StagePlan, TrustedBootstrapSpec)` returns the shared `PreparedSource` through
 `CPUInputBinding` and `BindCPUPreparedSource`. The single source stamp/SHA binds the submission
 key, exact private input reference, bundle/profile and permitted input-manifest identities.
@@ -615,18 +617,28 @@ an SDK final or permission to resubmit. No payload/runtime files are copied by t
 
 `NewCPUHTTP(CPUHTTPConfig)` requires an explicit HTTPS origin, client, in-memory authorizer
 and source/output bounds. Additional signed-download origins must be explicitly allowlisted. There is no default endpoint, credential
-lookup, installed CLI/account discovery, managed-driver/main wiring or automatic invocation.
+lookup, installed CLI/account discovery, main/service cadence or automatic invocation.
 `QualifiedInput` is a typed **upfront local qualification**, not an API readiness observation:
 when absent, stage readiness stays false with `ErrAttachmentUnverified`. A configured exact
 private reference/profile/bundle/inventory binding may satisfy local readiness; it still proves
 neither an atomic provider-ready version nor the notebook's mounted attachment.
 
 The protocol issues one `SaveKernel`, then checks an exact positive returned version/source/key/
-profile/input/private CPU correlation. Missing optional version or correlation metadata, dropped
+profile/input/private CPU correlation. The configured raw-source bound is validated before Save.
+Private exact `GetKernel` correlation has one narrow encoded-envelope allowance: at most checked
+`6 * MaxSourceBytes + 1 MiB`, while decoded raw source independently remains at most
+`MaxSourceBytes`. Only its source string literal is blanked in the **original JSON** before ordinary
+strict decoding, preserving the existing 1-MiB source-free metadata, duplicate/unknown-field,
+depth and EOF limits. Other RPC metadata limits are unchanged; this does not enlarge source or
+resource budgets. Focused source/JSON-boundary fixtures, scoped review and the corrected combined
+controller/provider validation pass; this is not a real-service response guarantee.
+
+Missing optional version or correlation metadata, dropped
 inputs, ambiguous responses and rate limiting remain `Unknown`. Unsupported omitted false-valued
 or numeric-string metadata also remains unknown; this does not claim those response forms are
-impossible. Recovery requires a caller-durable exact `KnownExecution` candidate for versioned
-correlation. There is no latest lookup, blind repush, idempotency-key or qualified
+impossible. Recovery requires a durable exact `KnownExecution` candidate for versioned
+correlation; the managed wrapper below supplies it only from the original owner's retained hint
+or verified execution, not a new caller guess. There is no latest lookup, blind repush, idempotency-key or qualified
 `NotDispatched` guarantee. Raw complete/error/cancel statuses never establish terminal SDK or
 whole-environment exit.
 
@@ -647,6 +659,61 @@ termination, hard quotas, descendants and target-service behavior are unqualifie
 and assembled source/fixture reviews and repository checks pass; they do not qualify a live managed
 provider. No live-provider command or credential setup is supplied here.
 The separate fake-provider guarantees below must not be transferred to this protocol.
+
+### Local CPU-managed composition (library only)
+
+`ManagedCPUSetup` is trusted local deployment configuration with the exact callback signature
+`func(context.Context, ManagedSession, kaggle.StagePlan, *kaggle.PreparedSource)
+(kaggle.CPUHTTPConfig, error)`. `AdvanceKaggleCPUSession(ctx, setup, collect)` performs **one**
+existing due CPU-family operation. It installs no cadence, main/CLI path, account discovery,
+provisioning or provider registry. The original owner kind stays `kaggle_cpu4_planned`, preserving
+its existing session-cap counting. Only the explicit static planned-owner/`CPUHTTPProtocol` pair
+is admitted; the native-Darwin fake-provider entry point and defaults are unchanged.
+
+Before submission, the checked complete source text is published through ordinary artifact ingress
+with an empty assignment identity—**no assignment output credit**—and pinned in the existing
+verified, charged catalog. `ManagedSession.PreparedSource` is an optional `*contracts.Artifact`
+pointing to that raw text (at most 1 MiB), not a second source store or the mutable current setup.
+The outer managed lifetime protects preparation/publication and the pin's operation-CAS commit;
+publication precedes the provider transfer-slot claim, so one transfer slot cannot self-deadlock.
+An orphan after publication but before pinning remains an ordinary charged verified artifact.
+The source pin precedes durable `submit_intent`, which precedes `Submit` IO.
+
+Setup receives a read-only **copy** of the original checked pinned `PreparedSource` on recovery;
+its source is not regenerated from changed bootstrap paths/configuration. The wrapper overrides
+setup's source with the pinned artifact and derives `KnownExecution` only from durable owner
+state. Existing source stamp, SHA, profile/input inventory and publication-prefix validation still
+apply. Endpoint/client/auth/qualified-input configuration remains trusted and explicit, not a
+request-controlled way to change sealed authority.
+
+`ManagedSession.CandidateExecution` is a separate optional `*kaggle.Ref`: a durable **unverified
+exact-version hint**, not `Execution`. An observed positive Save version may be retained even
+when later source/privacy/input correlation fails or the outcome remains ambiguous. `Unknown`
+still has no verified execution and retains the external slot. A hint's `Private` shape reflects
+the requested private execution, **not observed privacy**. It enables only exact-version resolve
+against the original pinned source; it is never promoted into observe/collection authority until
+normal correlation succeeds. Missing versions remain unknown: no latest discovery, blind repush
+or noncreation proof is invented. CPU `NotDispatched` and `Terminal=true` claims are rejected.
+
+For this exact static CPU pair, typed `ErrCursorExpired` durably checkpoints an empty cursor before
+returning an empty-page error. Ordinary raw/final ACKs and verified blobs are untouched. Restarting
+the listing replays bounded metadata and skips already raw-ACKed payloads; the old error result
+cannot overwrite the saved reset. Generic empty pages, 429s or unrelated errors are not authority
+to discard a verified prefix. This reuses the existing owner cursor and operation token, not a
+new per-entry ledger or durable remote snapshot guarantee.
+
+Genuine finite SDK finals can release the corresponding ordinary member ownership/live resource
+reservation, while immutable issued history and retained-byte charges remain. They do **not**
+release the external notebook session slot. Raw complete/error status and pagination EOF still
+supply no whole-environment exit or complete-output proof; even all member-final ACKs cannot
+manufacture external terminal evidence. The CPU source/profile planning model is already explicit
+upfront authority, not a per-notebook inventory or approval handshake. Actual input attachment,
+provider termination and real execution qualification remain separate unresolved technical
+boundaries, not permissions granted by calling this compiled library API.
+
+This composition passes local TLS/restart/source-pin/candidate/cursor fixtures, scoped correctness
+and assembled engineering review, and repository checks. No actual account/API, notebook source, Python, Linux or Kaggle
+job is executed by this documentation or inferred from the source-level integration.
 
 ## Local fake managed-session library (S7 prerequisite)
 

@@ -61,6 +61,98 @@ func cpuCorrelated(source PreparedSource, version int64) cpuKernelResponse {
 	yes, no := true, false
 	return cpuKernelResponse{Metadata: &cpuMetadata{ID: 99, Ref: "owner/planned-private", CurrentVersionNumber: &version, IsPrivate: &yes, EnableGPU: &no, EnableTPU: &no, EnableInternet: &no, DatasetDataSources: []string{"inputs/private-data"}}, Blob: &cpuKernelBlob{Source: source.Text, Language: "python", KernelType: "script"}}
 }
+func TestCPUHTTPExactSourceCapFitsStrictKernelEnvelope(t *testing.T) {
+	for _, escaped := range []bool{false, true} {
+		t.Run(map[bool]string{false: "plain", true: "JSON-escaped-controls"}[escaped], func(t *testing.T) {
+			intent, input, base := cpuFixture(t)
+			stamp, e := BindCPUPreparedSource(base.Binding, "")
+			if e != nil {
+				t.Fatal(e)
+			}
+			remaining := MaxPreparedSourceBytes - len(stamp.Text)
+			body := strings.Repeat("x", remaining)
+			if escaped {
+				pattern := "\x00\"\\\n"
+				body = strings.Repeat(pattern, remaining/len(pattern)) + strings.Repeat("x", remaining%len(pattern))
+			}
+			source, e := BindCPUPreparedSource(base.Binding, body)
+			if e != nil || len(source.Text) != MaxPreparedSourceBytes {
+				t.Fatal("fixture raw bound", len(source.Text), e)
+			}
+			response := cpuCorrelated(source, 7)
+			encoded, _ := json.Marshal(response)
+			if len(encoded) <= contracts.MaxMetadataBytes {
+				t.Fatal("fixture failed to cross old envelope bound")
+			}
+			var saves atomic.Int64
+			var mode atomic.Int64
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/SaveKernel"):
+					saves.Add(1)
+					cpuJSON(t, w, map[string]any{"ref": "owner/planned-private", "versionNumber": 7, "kernelId": 99})
+				case strings.HasSuffix(r.URL.Path, "/GetKernel"):
+					copy := response
+					blob := *response.Blob
+					metadata := *response.Metadata
+					copy.Blob = &blob
+					copy.Metadata = &metadata
+					if mode.Load() == 1 {
+						copy.Blob.Source += "x"
+					}
+					if mode.Load() == 2 {
+						copy.Metadata.Title = strings.Repeat("m", contracts.MaxMetadataBytes)
+					}
+					cpuJSON(t, w, copy)
+				case strings.HasSuffix(r.URL.Path, "/GetKernelSessionStatus"):
+					cpuJSON(t, w, map[string]any{"status": "COMPLETE", "failureMessage": strings.Repeat("m", contracts.MaxMetadataBytes)})
+				default:
+					http.Error(w, "unexpected", 500)
+				}
+			}))
+			defer server.Close()
+			cfg := cpuConfig(server, &input, source)
+			provider, e := NewCPUHTTP(cfg)
+			if e != nil {
+				t.Fatal(e)
+			}
+			result, e := provider.Submit(context.Background(), intent)
+			if e != nil || result.Disposition != Found || result.Execution == nil || saves.Load() != 1 {
+				t.Fatal("accepted source could not correlate", result, e)
+			}
+			cfg.KnownExecution = result.Execution
+			provider, e = NewCPUHTTP(cfg)
+			if e != nil {
+				t.Fatal(e)
+			}
+			result, e = provider.ResolveSubmission(context.Background(), intent)
+			if e != nil || result.Disposition != Found || saves.Load() != 1 {
+				t.Fatal("bounded exact resolve failed", result, e)
+			}
+			for _, invalid := range []int64{1, 2} {
+				mode.Store(invalid)
+				result, e = provider.ResolveSubmission(context.Background(), intent)
+				if e == nil || result.Disposition != Unknown || result.Execution != nil || saves.Load() != 1 {
+					t.Fatal("oversized raw source/metadata accepted", result, e)
+				}
+			}
+			if _, e = provider.Observe(context.Background(), *cfg.KnownExecution); e == nil {
+				t.Fatal("unrelated status metadata cap relaxed")
+			}
+			cfg.Source.Text += "x"
+			cfg.Source.SHA256 = contracts.Hash([]byte(cfg.Source.Text))
+			if _, e = NewCPUHTTP(cfg); e == nil {
+				t.Fatal("over-cap raw source admitted before Save")
+			}
+		})
+	}
+	for _, raw := range []string{`{"blob":{"source":"x","source":"y"}}`, `{"blob":{"source":"x","unknown":true}}`, `{"blob":{"source":"x"}} {}`, `{"blob":{"source":null}}`, strings.Repeat(" ", 6*MaxPreparedSourceBytes+contracts.MaxMetadataBytes+1)} {
+		var response cpuKernelResponse
+		if e := decodeCPUKernel(strings.NewReader(raw), &response, MaxPreparedSourceBytes); e == nil {
+			t.Fatal("malformed/duplicate/unknown/trailing/oversized envelope accepted")
+		}
+	}
+}
 func TestCPUHTTPExplicitConfigAndStageAuthorityNotAPIFacts(t *testing.T) {
 	if _, e := NewCPUHTTP(CPUHTTPConfig{}); e == nil {
 		t.Fatal("real endpoint/client/credentials defaulted")

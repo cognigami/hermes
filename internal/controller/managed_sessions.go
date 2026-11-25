@@ -49,24 +49,49 @@ const (
 // Membership/attempts/resources/deadlines remain solely in the finite and
 // ordinary assignment tables. Provider identity NEVER replaces agent sessionID.
 type ManagedSession struct {
-	ID                 string       `json:"id"`
-	BundleID           string       `json:"bundle_id"`
-	BundleDigest       string       `json:"bundle_digest"`
-	ProviderKind       string       `json:"provider_kind"`
-	StageKey           string       `json:"stage_key"`
-	SubmissionKey      string       `json:"submission_key"`
-	WorkersPerSession  int          `json:"workers_per_session"`
-	Phase              ManagedPhase `json:"phase"`
-	Input              *kaggle.Ref  `json:"input,omitempty"`
-	Execution          *kaggle.Ref  `json:"execution,omitempty"`
-	ExecutionTerminal  bool         `json:"execution_terminal"`
-	SlotHeld           bool         `json:"slot_held"`
-	Cursor             string       `json:"cursor"`
-	CollectionComplete bool         `json:"collection_complete"`
-	NextDue            time.Time    `json:"next_due"`
-	LastError          string       `json:"last_error,omitempty"`
-	ActiveInstance     string       `json:"active_instance,omitempty"`
-	OperationRevision  int64        `json:"operation_revision"`
+	ID                 string              `json:"id"`
+	BundleID           string              `json:"bundle_id"`
+	BundleDigest       string              `json:"bundle_digest"`
+	ProviderKind       string              `json:"provider_kind"`
+	StageKey           string              `json:"stage_key"`
+	SubmissionKey      string              `json:"submission_key"`
+	WorkersPerSession  int                 `json:"workers_per_session"`
+	Phase              ManagedPhase        `json:"phase"`
+	Input              *kaggle.Ref         `json:"input,omitempty"`
+	Execution          *kaggle.Ref         `json:"execution,omitempty"`
+	CandidateExecution *kaggle.Ref         `json:"candidate_execution,omitempty"`
+	PreparedSource     *contracts.Artifact `json:"prepared_source,omitempty"`
+	ExecutionTerminal  bool                `json:"execution_terminal"`
+	SlotHeld           bool                `json:"slot_held"`
+	Cursor             string              `json:"cursor"`
+	CollectionComplete bool                `json:"collection_complete"`
+	NextDue            time.Time           `json:"next_due"`
+	LastError          string              `json:"last_error,omitempty"`
+	ActiveInstance     string              `json:"active_instance,omitempty"`
+	OperationRevision  int64               `json:"operation_revision"`
+}
+
+// managedOwnerCopy isolates the four known pointer-valued metadata fields when
+// giving callbacks a view or validating a proposed state transition.
+func managedOwnerCopy(owner ManagedSession) ManagedSession {
+	copy := owner
+	if owner.Input != nil {
+		value := *owner.Input
+		copy.Input = &value
+	}
+	if owner.Execution != nil {
+		value := *owner.Execution
+		copy.Execution = &value
+	}
+	if owner.CandidateExecution != nil {
+		value := *owner.CandidateExecution
+		copy.CandidateExecution = &value
+	}
+	if owner.PreparedSource != nil {
+		value := *owner.PreparedSource
+		copy.PreparedSource = &value
+	}
+	return copy
 }
 
 // Collection code is separately owned. It streams via ordinary bound ingress /

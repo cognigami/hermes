@@ -19,7 +19,7 @@ import (
 // stream through ordinary bound ingress, never a second local collection store.
 func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSession, provider kaggle.Provider) (ManagedCollectionProgress, error) {
 	progress := ManagedCollectionProgress{Cursor: owner.Cursor}
-	if provider == nil || provider.Kind() != kaggle.FakeNativeDarwin || owner.ProviderKind != provider.Kind() || owner.Execution == nil {
+	if !managedProviderPair(owner, provider) || owner.Execution == nil {
 		return progress, fmt.Errorf("%w: exact managed execution required", ErrManagedInvalid)
 	}
 	if err := owner.Execution.Validate(); err != nil {
@@ -36,6 +36,9 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 	if err != nil {
 		return progress, err
 	}
+	if owner.ProviderKind == fixedCPUPlannedKind && envelope.Bundle.KaggleCPU == nil {
+		return progress, fmt.Errorf("%w: CPU owner lacks sealed profile", ErrManagedInvalid)
+	}
 	if envelope.BundleDigest != owner.BundleDigest {
 		return progress, fmt.Errorf("%w: original bundle mismatch", ErrManagedInvalid)
 	}
@@ -44,9 +47,6 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 		return progress, errors.Join(pageErr, err)
 	}
 	progress.RetryAfter = page.RetryAfter
-	if pageErr != nil && len(page.Entries) == 0 {
-		return progress, pageErr
-	}
 	ack, err := c.FiniteAcknowledgment(ctx, owner.BundleDigest)
 	if err != nil {
 		return progress, errors.Join(pageErr, err)
@@ -56,6 +56,16 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 		defer cancel()
 		_, err := c.SaveManagedCollectionProgress(metadata, owner.ID, owner.OperationRevision, p)
 		return err
+	}
+	if owner.ProviderKind == fixedCPUPlannedKind && errors.Is(pageErr, kaggle.ErrCursorExpired) {
+		progress.Cursor = ""
+		if err = checkpoint(progress); err != nil {
+			return progress, errors.Join(pageErr, err)
+		}
+		return progress, pageErr
+	}
+	if pageErr != nil && len(page.Entries) == 0 {
+		return progress, pageErr
 	}
 	var entryErrors error
 	for _, entry := range page.Entries {

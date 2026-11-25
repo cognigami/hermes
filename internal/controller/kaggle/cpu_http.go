@@ -112,6 +112,31 @@ func cpuHousekeeping(name string, size int64) bool {
 	return name == ".hermes-publication.lock" && size == 0 || strings.HasPrefix(name, "pending/") && cpuDigest(strings.TrimPrefix(name, "pending/"))
 }
 
+// ParseCPUPreparedSource recovers the exact immutable stamped source retained
+// in the existing artifact catalog; it never re-renders changed deployment data.
+func ParseCPUPreparedSource(text string) (PreparedSource, error) {
+	if len(text) > MaxPreparedSourceBytes || !utf8.ValidString(text) {
+		return PreparedSource{}, errors.New("invalid retained prepared source")
+	}
+	line, _, ok := strings.Cut(text, "\n")
+	const prefix = "# hermes-cpu-source "
+	if !ok || !strings.HasPrefix(line, prefix) {
+		return PreparedSource{}, errors.New("missing source stamp")
+	}
+	b, e := base64.StdEncoding.DecodeString(strings.TrimPrefix(line, prefix))
+	if e != nil {
+		return PreparedSource{}, e
+	}
+	var binding CPUSourceBinding
+	if e = contracts.Decode(bytes.NewReader(b), &binding); e != nil {
+		return PreparedSource{}, e
+	}
+	if !cpuCanonicalPrefix(binding.PublicationPrefix) {
+		return PreparedSource{}, errors.New("invalid retained publication prefix")
+	}
+	return PreparedSource{Text: text, SHA256: contracts.Hash([]byte(text)), Binding: binding}, nil
+}
+func (p *CPUHTTP) ValidatePreparedIntent(intent SubmissionIntent) error { return p.source(intent) }
 func CPUInputBinding(plan StagePlan, input ProvisionedCPUInput, key string) (CPUSourceBinding, error) {
 	var b CPUSourceBinding
 	if e := ValidateCPUStagePlan(plan); e != nil {
@@ -311,7 +336,15 @@ func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) err
 	if response.StatusCode != http.StatusOK {
 		status = &CPUHTTPError{response.StatusCode, cpuRetry(response.Header)}
 	}
-	e = contracts.Decode(response.Body, output)
+	if method == "GetKernel" {
+		target, ok := output.(*cpuKernelResponse)
+		if !ok {
+			return errors.New("invalid kernel response target")
+		}
+		e = decodeCPUKernel(response.Body, target, p.cfg.MaxSourceBytes)
+	} else {
+		e = contracts.Decode(response.Body, output)
+	}
 	if status != nil {
 		return errors.Join(status, e)
 	}
@@ -327,13 +360,21 @@ func (p *CPUHTTP) Submit(ctx context.Context, intent SubmissionIntent) (Submissi
 	}
 	request := cpuSaveRequest{Slug: p.cfg.Owner + "/" + p.cfg.Slug, NewTitle: p.cfg.Slug, Text: p.cfg.Source.Text, Language: "python", KernelType: "script", DatasetDataSources: []string{intent.Input.Owner + "/" + intent.Input.Slug}, KernelDataSources: []string{}, CompetitionDataSources: []string{}, ModelDataSources: []string{}, IsPrivate: true, EnableInternet: p.cfg.Internet, SessionTimeoutSeconds: intent.Stage.Bundle.Bundle.KaggleCPU.Profile.MaxSessionSeconds}
 	var saved cpuSaveResponse
-	if e := p.rpc(ctx, "SaveKernel", request, &saved); e != nil {
-		return result, errors.Join(ErrSubmissionUnresolved, e)
+	saveError := p.rpc(ctx, "SaveKernel", request, &saved)
+	if saved.VersionNumber != nil && *saved.VersionNumber > 0 && saved.Ref == request.Slug && saved.KernelID > 0 {
+		candidate := Ref{Owner: p.cfg.Owner, Slug: p.cfg.Slug, Version: *saved.VersionNumber, Private: true}
+		result.CandidateExecution = &candidate
 	}
-	if saved.Error != "" || saved.VersionNumber == nil || *saved.VersionNumber < 1 || saved.Ref != request.Slug || saved.KernelID < 1 || len(saved.InvalidDatasetSources)+len(saved.InvalidKernelSources)+len(saved.InvalidCompetitionSources)+len(saved.InvalidModelSources) > 0 {
+	if saveError != nil {
+		return result, errors.Join(ErrSubmissionUnresolved, saveError)
+	}
+	if result.CandidateExecution == nil {
 		return result, ErrSubmissionUnresolved
 	}
-	ref := Ref{Owner: p.cfg.Owner, Slug: p.cfg.Slug, Version: *saved.VersionNumber, Private: true}
+	ref := *result.CandidateExecution
+	if saved.Error != "" || len(saved.InvalidDatasetSources)+len(saved.InvalidKernelSources)+len(saved.InvalidCompetitionSources)+len(saved.InvalidModelSources) > 0 {
+		return result, ErrSubmissionUnresolved
+	}
 	if e := p.correlate(ctx, intent, ref); e != nil {
 		return result, errors.Join(ErrSubmissionUnresolved, e)
 	}

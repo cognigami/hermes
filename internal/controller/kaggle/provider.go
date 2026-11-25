@@ -111,17 +111,23 @@ const (
 // NotDispatched is an explicit qualified guarantee that this intent cannot
 // materialize an execution. A 429/404/timeout or empty listing is NOT that proof.
 type SubmissionResult struct {
-	Key              string
-	BundleDigest     string
-	Disposition      Disposition
-	Execution        *Ref
-	NoDispatchReason string
-	RetryAfter       time.Duration
+	Key                string
+	BundleDigest       string
+	Disposition        Disposition
+	Execution          *Ref
+	CandidateExecution *Ref // unverified exact hint ONLY; never running/terminal proof
+	NoDispatchReason   string
+	RetryAfter         time.Duration
 }
 
 func (r SubmissionResult) Validate(i SubmissionIntent) error {
 	if r.Key != i.Key || r.BundleDigest != i.Stage.Bundle.BundleDigest || r.RetryAfter < 0 {
 		return errors.New("submission identity mismatch")
+	}
+	if r.CandidateExecution != nil {
+		if e := r.CandidateExecution.Validate(); e != nil {
+			return e
+		}
 	}
 	switch r.Disposition {
 	case Found:
@@ -134,6 +140,9 @@ func (r SubmissionResult) Validate(i SubmissionIntent) error {
 			return errors.New("ambiguous submission contradicts evidence")
 		}
 	case NotDispatched:
+		if r.CandidateExecution != nil {
+			return errors.New("non-dispatch contradicts exact execution candidate")
+		}
 		if r.Execution != nil || r.NoDispatchReason == "" || len(r.NoDispatchReason) > 1024 {
 			return errors.New("unqualified non-dispatch claim")
 		}

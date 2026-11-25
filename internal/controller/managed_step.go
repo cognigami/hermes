@@ -10,6 +10,9 @@ import (
 )
 
 func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, error) {
+	return c.managedClaimKind(ctx, "fake-native-darwin")
+}
+func (c *Controller) managedClaimKind(ctx context.Context, kind string) (ManagedSession, string, error) {
 	var empty ManagedSession
 	tx, e := c.db.BeginTx(ctx, nil)
 	if e != nil {
@@ -19,7 +22,7 @@ func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, 
 	// Only local IO ownership is recovered. A persisted submission intent remains
 	// ambiguous even when the previous controller process is positively gone.
 	var recovered string
-	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE provider_kind='fake-native-darwin' AND active_instance!='' AND active_instance!=? LIMIT 1", c.instance).Scan(&recovered)
+	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE provider_kind=? AND active_instance!='' AND active_instance!=? LIMIT 1", kind, c.instance).Scan(&recovered)
 	if e == nil {
 		owner, e := managedLoad(tx, recovered)
 		if e != nil {
@@ -34,7 +37,7 @@ func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, 
 		return empty, "", e
 	}
 	var id string
-	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind='fake-native-darwin' AND active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", time.Now().UnixMilli()).Scan(&id)
+	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind=? AND active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", kind, time.Now().UnixMilli()).Scan(&id)
 	if errors.Is(e, sql.ErrNoRows) {
 		return empty, "", ErrManagedUnavailable
 	}
@@ -52,7 +55,9 @@ func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, 
 		owner.Phase = ManagedStaging
 	case ManagedStaged:
 		action = "submit"
-		owner.Phase = ManagedSubmitting
+		if kind == kaggle.FakeNativeDarwin {
+			owner.Phase = ManagedSubmitting
+		}
 	case ManagedSubmitting:
 		action = "resolve"
 	case ManagedRunning:
@@ -85,7 +90,7 @@ func (c *Controller) managedFinish(ctx context.Context, claimed ManagedSession, 
 		return owner, errors.Join(operationError, fmt.Errorf("%w: stale operation", ErrManagedInvalid))
 	}
 	if change != nil {
-		proposed := owner
+		proposed := managedOwnerCopy(owner)
 		if e = change(&proposed); e != nil {
 			operationError = errors.Join(operationError, e)
 		} else {
@@ -117,6 +122,9 @@ func (c *Controller) managedPlan(ctx context.Context, owner ManagedSession) (kag
 		return kaggle.StagePlan{}, fmt.Errorf("%w: immutable bundle mismatch", ErrManagedInvalid)
 	}
 	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
+	if owner.ProviderKind == fixedCPUPlannedKind {
+		return plan, kaggle.ValidateCPUStagePlan(plan)
+	}
 	return plan, plan.Validate()
 }
 
@@ -129,17 +137,31 @@ func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.
 	if provider == nil || provider.Kind() != kaggle.FakeNativeDarwin {
 		return ManagedSession{}, fmt.Errorf("%w: only local fake native-Darwin provider admitted", ErrManagedInvalid)
 	}
+	return c.advanceManagedWithProvider(ctx, kaggle.FakeNativeDarwin, func(context.Context, ManagedSession, kaggle.StagePlan) (kaggle.Provider, error) { return provider, nil }, collect)
+}
+func (c *Controller) advanceManagedWithProvider(ctx context.Context, kind string, setup func(context.Context, ManagedSession, kaggle.StagePlan) (kaggle.Provider, error), collect ManagedCollectionFunc) (ManagedSession, error) {
 	lifetime, finish, e := c.beginArtifactTransfer(ctx)
 	if e != nil {
 		return ManagedSession{}, e
 	}
 	defer finish()
-	owner, action, e := c.managedClaim(lifetime)
+	owner, action, e := c.managedClaimKind(lifetime, kind)
 	if e != nil {
 		return owner, e
 	}
 	finishOwner := func(change func(*ManagedSession) error, err error) (ManagedSession, error) {
 		return c.managedFinish(lifetime, owner, change, err)
+	}
+	plan, err := c.managedPlan(lifetime, owner)
+	if err != nil {
+		return finishOwner(nil, err)
+	}
+	provider, err := setup(lifetime, owner, plan)
+	if err != nil {
+		return finishOwner(nil, err)
+	}
+	if !managedProviderPair(owner, provider) {
+		return finishOwner(nil, fmt.Errorf("%w: owner/provider mismatch", ErrManagedInvalid))
 	}
 	if action == "collect" {
 		if collect == nil {
@@ -231,7 +253,12 @@ func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.
 			return finishOwner(nil, fmt.Errorf("%w: submission without ready exact input", ErrManagedInvalid))
 		}
 		intent := kaggle.SubmissionIntent{Key: owner.SubmissionKey, Stage: plan, Input: *owner.Input}
-		if e = intent.Validate(); e != nil {
+		if kind == fixedCPUPlannedKind {
+			e = kaggle.ValidateCPUSubmission(intent)
+		} else {
+			e = intent.Validate()
+		}
+		if e != nil {
 			return finishOwner(nil, e)
 		}
 		if action == "submit" {
@@ -243,6 +270,11 @@ func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.
 		}
 		var result kaggle.SubmissionResult
 		var err error
+		if action == "submit" && kind == fixedCPUPlannedKind {
+			if e = c.markCPUSubmitIntent(lifetime, owner); e != nil {
+				return finishOwner(nil, e)
+			}
+		}
 		if action == "submit" {
 			result, err = provider.Submit(ioCtx, intent)
 		} else {
@@ -255,8 +287,21 @@ func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.
 				}
 				return e
 			}
+			if kind == fixedCPUPlannedKind && result.Disposition == kaggle.NotDispatched {
+				return fmt.Errorf("%w: CPU provider cannot assert non-dispatch", ErrManagedInvalid)
+			}
+			if result.CandidateExecution != nil {
+				if current.CandidateExecution != nil && *current.CandidateExecution != *result.CandidateExecution {
+					return fmt.Errorf("%w: exact candidate changed", ErrManagedInvalid)
+				}
+				candidate := *result.CandidateExecution
+				current.CandidateExecution = &candidate
+			}
 			switch result.Disposition {
 			case kaggle.Found:
+				if kind == fixedCPUPlannedKind && current.CandidateExecution != nil && *current.CandidateExecution != *result.Execution {
+					return fmt.Errorf("%w: verified ref differs from retained candidate", ErrManagedInvalid)
+				}
 				ref := *result.Execution
 				current.Execution = &ref
 				current.Phase = ManagedRunning
@@ -279,6 +324,9 @@ func (c *Controller) AdvanceManagedSession(ctx context.Context, provider kaggle.
 					return nil
 				}
 				return e
+			}
+			if kind == fixedCPUPlannedKind && result.Terminal {
+				return fmt.Errorf("%w: CPU raw status is not terminal proof", ErrManagedInvalid)
 			}
 			if current.ExecutionTerminal && !result.Terminal {
 				return fmt.Errorf("%w: terminal provider execution regressed", ErrManagedInvalid)
