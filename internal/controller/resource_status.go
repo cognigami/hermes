@@ -17,16 +17,17 @@ type ResourceChildStatus struct {
 	State     string                   `json:"state"`
 }
 type ResourceHostStatus struct {
-	SchemaVersion       int                        `json:"schema_version"`
-	PolicyRevision      int64                      `json:"policy_revision"`
-	Approval            contracts.HostApproval     `json:"approval"`
-	Observed            *contracts.HostObservation `json:"observed,omitempty"`
-	KnownReserved       contracts.ResourceVector   `json:"known_reserved"`
-	EffectiveLimit      contracts.ResourceVector   `json:"effective_limit"`
-	CapacityKnown       bool                       `json:"capacity_known"`
-	WaitingReason       string                     `json:"waiting_reason,omitempty"`
-	ControllerChildren  []ResourceChildStatus      `json:"controller_children,omitempty"`
-	RetainedCopiesBytes int64                      `json:"retained_copies_bytes"`
+	SchemaVersion       int                         `json:"schema_version"`
+	PolicyRevision      int64                       `json:"policy_revision"`
+	Approval            contracts.HostApproval      `json:"approval"`
+	Observed            *contracts.HostObservation  `json:"observed,omitempty"`
+	KaggleCPU           *contracts.KaggleCPUSession `json:"kaggle_cpu,omitempty"`
+	KnownReserved       contracts.ResourceVector    `json:"known_reserved"`
+	EffectiveLimit      contracts.ResourceVector    `json:"effective_limit"`
+	CapacityKnown       bool                        `json:"capacity_known"`
+	WaitingReason       string                      `json:"waiting_reason,omitempty"`
+	ControllerChildren  []ResourceChildStatus       `json:"controller_children,omitempty"`
+	RetainedCopiesBytes int64                       `json:"retained_copies_bytes"`
 }
 
 func (c *Controller) ResourceStatus(ctx context.Context, hostID string) (ResourceHostStatus, error) {
@@ -46,6 +47,13 @@ func (c *Controller) ResourceStatus(ctx context.Context, hostID string) (Resourc
 	}
 	h, ok := approvalForHost(p, hostID)
 	if !ok {
+		fixed, known, err := c.fixedCPUResourceStatus(tx, hostID)
+		if err != nil {
+			return result, err
+		}
+		if known {
+			return fixed, nil
+		}
 		return result, errors.New("unknown approved host")
 	}
 	result.Approval = h

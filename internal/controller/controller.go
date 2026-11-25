@@ -159,6 +159,9 @@ func Open(cfg Config) (*Controller, error) {
 	if _, e = c.db.Exec(managedSchema); e != nil {
 		return nil, e
 	}
+	if e = c.initFixedCPUSchema(); e != nil {
+		return nil, e
+	}
 	if _, e = c.db.Exec(ingressSchema); e != nil {
 		return nil, e
 	}
@@ -395,6 +398,16 @@ func (c *Controller) submit(tx *sql.Tx, s contracts.Submission) (any, error) {
 	return contracts.Acknowledgment{SchemaVersion: 1, RunID: s.RunID}, nil
 }
 func (c *Controller) work(tx *sql.Tx, a contracts.Assignment) (contracts.Work, error) {
+	authority, e := fixedCPUForAssignment(tx, a.AssignmentID)
+	if e != nil {
+		return contracts.Work{}, e
+	}
+	if authority != nil {
+		return c.workWithBudget(tx, a, &authority.Budget)
+	}
+	return c.workWithBudget(tx, a, nil)
+}
+func (c *Controller) workWithBudget(tx *sql.Tx, a contracts.Assignment, issued *contracts.HostBudget) (contracts.Work, error) {
 	w := contracts.Work{SchemaVersion: 1, Assignment: &a}
 	var packageBytes []byte
 	if e := tx.QueryRow("SELECT manifest FROM packages WHERE run_id=? AND digest=?", a.RunID, a.PackageDigest).Scan(&packageBytes); e != nil {
@@ -405,7 +418,10 @@ func (c *Controller) work(tx *sql.Tx, a contracts.Assignment) (contracts.Work, e
 		return w, e
 	}
 	w.Package = &p
-	if a.Allocation.Resources != (contracts.ResourceVector{}) {
+	if issued != nil {
+		copy := *issued
+		w.Budget = &copy
+	} else if a.Allocation.Resources != (contracts.ResourceVector{}) {
 		policy, e := c.policyAt(tx, a.PolicyRevision)
 		if e != nil {
 			return w, e

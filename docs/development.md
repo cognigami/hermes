@@ -279,7 +279,7 @@ for an unknown container limit. Hard tree-memory enforcement remains unknown.
 
 A zero available-byte value means a full filesystem, not permission to substitute total capacity.
 Facts can restrict but never enlarge approved budgets or qualify an execution backend. Controller
-startup remains explicitly Darwin-only; connected registration rejects `linux_cgroup_v2`, and finite
+startup remains explicitly Darwin-only; connected registration rejects `linux_cgroup_v2`, and registered-host finite
 execution/export retain their Darwin qualification gates. Supplied native parser fixtures and the
 compile-only Linux check above are not actual Linux/container execution, containment or quota evidence.
 
@@ -338,7 +338,7 @@ is bounded admission accounting, not a hard filesystem quota or a garbage collec
 
 ## Registered-host finite exchange (S6)
 
-**Scope:** this implementation has passed scoped correctness and assembled engineering review plus local synthetic checks. The usage below is not a record of a dispatched workload, a native service trial, a fresh numerical multi-stage demonstration or a cloud-ready deployment. Finite execution currently requires registered native Darwin observations and matching `darwin/amd64` `v1` or `darwin/arm64` `v8.0` runtime identity. Linux/unknown effective capacity fails closed; a compiled Linux binary or a notebook label is not qualification. Managed Kaggle lifecycle/rollover is not supplied by this slice.
+**Scope:** this implementation has passed scoped correctness and assembled engineering review plus local synthetic checks. The usage below is not a record of a dispatched workload, a native service trial, a fresh numerical multi-stage demonstration or a cloud-ready deployment. The registered-host mode requires native Darwin observations and matching `darwin/amd64` `v1` or `darwin/arm64` `v8.0` runtime identity. Linux/unknown effective capacity fails closed; a compiled Linux binary or a notebook label is not qualification. Managed Kaggle lifecycle/rollover is not supplied by this slice.
 
 Local synthetic real-mTLS SDK/controller tests exercise registered native-Darwin owned-leaf RAW/FINAL exchange. That combined exercise deliberately runs no domain validator: it is not evidence of scientific acceptance, a numerical workflow, target-service behavior, provider cold start or hard resource quotas.
 
@@ -416,6 +416,46 @@ Registration is real, authenticated inventory registration under the provisioned
 The current SDK accepts a read-only input `--bundle` directory outside the host root, and independently approved absolute executable/support paths may also be external. Those external, operator-provisioned read-only source/deployment files are **outside the SDK spool quota**, under deployment/source-storage responsibility. Exact approved bindings, targets, sizes and digests are still verified, and the operator must protect runtime/support immutability throughout issued work. This is not a whole-machine or external-source quota guarantee. A source already inside the host root remains subject to normal owned-file accounting; copying an external source into SDK-private storage creates a separately charged managed copy. No SDK-owned external output location is supported. Fresh filesystem free-space observations restrict SDK writes, but are not an approved entitlement or accounting reservation for external directories.
 
 Every SDK-created/retained cache, staging, work, blob and exchange copy/intent inside the host root is charged before writing its bytes, including transient-copy reservations; digest equality is not permission to hide a second physical copy. Output originals and the copies under `exchange/<bundle_id>/` remain charged after acknowledgment. The operator-local input staging directory described above has no CLI quota promise and is not a second SDK output store. Deployment must provide room for source/input bytes as well as the managed copies; an explicit artifact-size option never approves that space by itself. Ordinary recovery/status uses indexed metadata, not a scan or rehash of historical accepted payloads.
+
+## Fixed-profile Kaggle CPU planning
+
+The separate fixed-profile path uses known upfront CPU capacity, not a newly registered notebook or
+live capacity/refill service. `contracts.KaggleCPUProfile` fixes CPU at **4000 milliCPU**; memory,
+provisioned storage, target/ISA and maximum session lifetime are explicit upfront configuration,
+not values inferred from core count. GPU is deferred. The existing issued `HostBudget` remains the
+sole owner of approved limits, baseline and assignment/process bounds; all members share that
+budget snapshot, and aggregate reservations must fit both approval and environment capacity.
+
+The local controller-library API is
+`ConfigureKaggleCPUPlanning(ctx, profile, policyHostTemplateID, approvedLinuxRuntimeRefs)` followed by
+`CreateKaggleCPUSession(ctx, ManagedConfig, KaggleCPUPlanRequest)`. The policy template has no worker
+identity: it supplies an upfront approved budget, not an observation or registered machine. Runtime
+references must already exist in the verified catalog and match the explicit Linux target. The plan
+request supplies stable request/bundle IDs, member limit and absolute finite bounds, not executable
+argv, an observed host or a runtime approval. Group worker/session/host identities derive from its
+single owner. No registration, poll or receipt is fabricated. Each group is an independent capacity
+domain; current configuration does not rewrite an earlier sealed profile, budget or deadline.
+
+A sealed bundle's optional `kaggle_cpu` snapshot binds profile, owner and original issuance time.
+With it, SDK `finite-run` also requires `--approved-kaggle-cpu-profile <file>` containing the exact
+independently provisioned profile object, plus the existing independent runtime bindings. This mode
+requires Linux; the flag cannot convert a native bundle and is rejected by `register`. Startup uses
+lightweight runtime/input/build and obvious CPU-mismatch checks plus actual writable filesystem
+space—not a global cgroup proof, resource-reporting handshake or controller approval round trip.
+Provisioned capacity is explicit authority, never a `HostObservation`. Existing admission, grants,
+issued rights and retained-copy accounting remain shared, including real disk-space checks. A charged
+local session-to-bundle/profile/owner binding survives archival and prevents refill with another
+batch under the same execution identity. Original time bounds never restart at notebook launch.
+
+These are planning and SDK source interfaces, not an available real-provider launcher. Planned
+owners are partitioned from the local fake provider and cannot be dispatched by its advancement
+loop. There is no new controller-main cadence, planning HTTP/CLI endpoint, provider transport or
+credential handling. Scoped correctness and assembled engineering reviews, supplied contract/pure SDK checks,
+unchanged native tests, controller migration/resource tests, real operator mTLS/CLI import/status
+checks over inert Linux artifacts and Linux compile-only checks pass. None establishes actual
+Linux/Kaggle execution, process enforcement,
+service behavior or authorization for a cloud run. The registered native-Darwin path remains
+separate and unchanged.
 
 ## Local fake managed-session library (S7 prerequisite)
 

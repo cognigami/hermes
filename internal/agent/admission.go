@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
-	"hermes/internal/platform"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,6 +23,8 @@ type admission struct {
 	spool   *spool
 	root    string
 	failure error
+	// Immutable upfront session authority, never a measured HostObservation.
+	kaggleCPU *contracts.KaggleCPUProfile
 	// Only tests replace this native metadata observation; not an approval source.
 	observe func(string) (contracts.HostObservation, error)
 }
@@ -123,11 +124,7 @@ func (m *admission) update(b contracts.HostBudget) error {
 	return nil
 }
 func (m *admission) try(id string) (bool, error) {
-	observer := m.observe
-	if observer == nil {
-		observer = platform.ObserveResources
-	}
-	observed, e := observer(m.root)
+	capacity, e := m.capacity()
 	if e != nil {
 		return false, e
 	}
@@ -143,7 +140,7 @@ func (m *admission) try(id string) (bool, error) {
 	if e = target.allocation.Validate(); e != nil {
 		return false, e
 	}
-	if target.allocation.RequiresHardTreeMemory && observed.HardTreeMemory != "supported" {
+	if target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
 		return false, nil
 	}
 	var active []string
@@ -205,7 +202,7 @@ func (m *admission) try(id string) (bool, error) {
 			futureSpool += headroom
 		}
 	}
-	if !used.Fits(rights.Approval.Limits) || !used.Fits(observed.Resources) || futureSpool > observed.AvailableSpoolBytes {
+	if !used.Fits(rights.Approval.Limits) || !used.Fits(capacity.Resources) || futureSpool > capacity.AvailableSpoolBytes {
 		return false, nil
 	}
 	target.admitted = true

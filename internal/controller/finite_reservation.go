@@ -15,6 +15,7 @@ type reservationInventory struct {
 	RetainedSpoolBytes   int64
 	Covered              []contracts.RetainedAssignment
 	Bounds               *reservationBounds
+	Fixed                *fixedCPUAdmission
 }
 type reservationBounds struct{ Stop, Terminate, Handoff time.Time }
 
@@ -28,6 +29,10 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		return empty, e
 	}
 	host, ok := approvalForWorker(policy, request.Worker)
+	if request.Fixed != nil {
+		host = request.Fixed.Budget.Approval
+		ok = host.WorkerID == request.Worker
+	}
 	if !ok {
 		return empty, nil
 	}
@@ -78,7 +83,13 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		if !eligible {
 			continue
 		}
-		chosen, rev, e := c.profileForInventory(tx, request.Worker, request.Session, request.RetainedSpoolBytes, request.Covered, x.RunID, []contracts.UnitRef{ref})
+		var chosen contracts.ResourceProfile
+		var rev int64
+		if request.Fixed != nil {
+			chosen, rev, e = c.profileForEnvironment(tx, policy, host, request.Fixed.target(), 0, &request.Fixed.Session.Profile.Capacity, x.RunID, []contracts.UnitRef{ref})
+		} else {
+			chosen, rev, e = c.profileForInventory(tx, request.Worker, request.Session, request.RetainedSpoolBytes, request.Covered, x.RunID, []contracts.UnitRef{ref})
+		}
 		if e != nil {
 			return empty, e
 		}
@@ -102,7 +113,9 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 	}
 	now := time.Now().UTC()
 	bounds := reservationBounds{now.Add(c.cfg.StopAfter), now.Add(c.cfg.TerminateAfter), now.Add(c.cfg.HandoffAfter)}
-	if request.Bounds != nil {
+	if request.Fixed != nil && request.Bounds != nil {
+		bounds = *request.Bounds
+	} else if request.Bounds != nil {
 		if request.Bounds.Stop.Before(bounds.Stop) {
 			bounds.Stop = request.Bounds.Stop
 		}
@@ -133,6 +146,9 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		if _, e = tx.Exec("INSERT INTO owners VALUES(?,?,?)", a.RunID, ref.UnitID, a.AssignmentID); e != nil {
 			return empty, e
 		}
+	}
+	if request.Fixed != nil {
+		return c.workWithBudget(tx, a, &request.Fixed.Budget)
 	}
 	return c.work(tx, a)
 }

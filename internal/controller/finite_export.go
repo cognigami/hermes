@@ -16,7 +16,7 @@ var ErrFiniteUnavailable = errors.New("finite exchange unavailable")
 
 const finiteSchema = `
 CREATE TABLE IF NOT EXISTS finite_runtime_config(id INTEGER PRIMARY KEY CHECK(id=1),instance TEXT NOT NULL,manifest BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS finite_exports(revision INTEGER PRIMARY KEY AUTOINCREMENT,bundle_id TEXT NOT NULL UNIQUE,worker_id TEXT NOT NULL,session_id TEXT NOT NULL,registration_id TEXT NOT NULL,digest TEXT UNIQUE,manifest BLOB NOT NULL,UNIQUE(worker_id,session_id,registration_id));
+CREATE TABLE IF NOT EXISTS finite_exports(revision INTEGER PRIMARY KEY AUTOINCREMENT,bundle_id TEXT NOT NULL UNIQUE,worker_id TEXT NOT NULL,session_id TEXT NOT NULL,admission_key TEXT NOT NULL,digest TEXT UNIQUE,manifest BLOB NOT NULL,admission_kind TEXT NOT NULL DEFAULT 'registered_native',UNIQUE(worker_id,session_id,admission_key));
 CREATE TABLE IF NOT EXISTS finite_members(assignment_id TEXT PRIMARY KEY REFERENCES assignments(id),export_revision INTEGER NOT NULL REFERENCES finite_exports(revision),assignment_digest TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS finite_member_ack(assignment_id TEXT PRIMARY KEY REFERENCES finite_members(assignment_id),reconciliation_revision INTEGER NOT NULL DEFAULT 0,final_digest TEXT NOT NULL DEFAULT '',resource_stop_ack INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS finite_raw_ack(assignment_id TEXT NOT NULL REFERENCES finite_members(assignment_id),candidate_digest TEXT NOT NULL REFERENCES candidates(digest),PRIMARY KEY(assignment_id,candidate_digest));
@@ -164,13 +164,13 @@ func (c *Controller) sealFinite(tx *sql.Tx, r contracts.FiniteExportRequest) (co
 		return empty, e
 	}
 	var existing int
-	if e = tx.QueryRow("SELECT count(*) FROM finite_exports WHERE bundle_id=? OR (worker_id=? AND session_id=? AND registration_id=?)", r.BundleID, r.WorkerID, r.SessionID, observation.RequestID).Scan(&existing); e != nil {
+	if e = tx.QueryRow("SELECT count(*) FROM finite_exports WHERE bundle_id=? OR (worker_id=? AND session_id=? AND admission_key=?)", r.BundleID, r.WorkerID, r.SessionID, observation.RequestID).Scan(&existing); e != nil {
 		return empty, e
 	}
 	if existing != 0 {
 		return empty, fmt.Errorf("%w: immutable bundle/registration already consumed; retry original request", ErrFiniteInvalid)
 	}
-	inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,registration_id,manifest) VALUES(?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, observation.RequestID, []byte("{}"))
+	inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,admission_key,manifest) VALUES(?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, observation.RequestID, []byte("{}"))
 	if e != nil {
 		return empty, e
 	}
@@ -220,6 +220,11 @@ func (c *Controller) sealFinite(tx *sql.Tx, r contracts.FiniteExportRequest) (co
 	if len(bundle.Members) == 0 {
 		return empty, fmt.Errorf("%w: no ready/admissible finite members", ErrFiniteUnavailable)
 	}
+	return c.completeFiniteBundle(tx, bundle, nil, bounds.Stop, policy, revision)
+}
+func (c *Controller) completeFiniteBundle(tx *sql.Tx, bundle contracts.FiniteBundle, issued *contracts.HostBudget, stop time.Time, policy contracts.ResourcePolicy, revision int64) (contracts.FiniteBundleEnvelope, error) {
+	var empty contracts.FiniteBundleEnvelope
+	var e error
 	// Refresh all HostBudget snapshots after ALL reservations, not successively
 	// smaller prefixes of the batch. Assignment bounds/profiles never change.
 	inventory := map[string]contracts.Artifact{}
@@ -233,13 +238,15 @@ func (c *Controller) sealFinite(tx *sql.Tx, r contracts.FiniteExportRequest) (co
 		inventory[a.Digest] = a
 		return nil
 	}
-	for _, a := range append([]contracts.Artifact{ref.Executable}, ref.Support...) {
-		if e = add(a); e != nil {
-			return empty, e
+	for _, runtime := range bundle.RuntimeRefs {
+		for _, a := range append([]contracts.Artifact{runtime.Executable}, runtime.Support...) {
+			if e = add(a); e != nil {
+				return empty, e
+			}
 		}
 	}
 	for i, m := range bundle.Members {
-		work, e := c.work(tx, *m.Work.Assignment)
+		work, e := c.workWithBudget(tx, *m.Work.Assignment, issued)
 		if e != nil {
 			return empty, e
 		}
@@ -269,7 +276,7 @@ func (c *Controller) sealFinite(tx *sql.Tx, r contracts.FiniteExportRequest) (co
 	if e = envelope.Validate(); e != nil {
 		return empty, fmt.Errorf("%w: %v", ErrFiniteInvalid, e)
 	}
-	if !bounds.Stop.After(time.Now()) {
+	if !stop.After(time.Now()) {
 		return empty, fmt.Errorf("%w: start bound expired during sealing", ErrFiniteUnavailable)
 	}
 	if _, e = tx.Exec("UPDATE finite_exports SET digest=?,manifest=? WHERE revision=?", digest, encoded(envelope), revision); e != nil {

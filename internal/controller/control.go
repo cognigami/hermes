@@ -32,7 +32,13 @@ func (c *Controller) control(tx *sql.Tx, r contracts.ControlRequest) (any, error
 	}
 	if r.TargetKind == "worker" {
 		if !c.allowedWorker(r.TargetID) {
-			return nil, errors.New("unknown worker")
+			known, e := fixedCPUKnownWorker(tx, r.TargetID)
+			if e != nil {
+				return nil, e
+			}
+			if !known {
+				return nil, errors.New("unknown worker")
+			}
 		}
 	} else {
 		var n int
@@ -179,7 +185,18 @@ func (c *Controller) ControlStatus(ctx context.Context, kind, target string) (co
 	switch kind {
 	case "worker":
 		if !c.allowedWorker(target) {
-			return s, errors.New("unknown worker")
+			tx, e := c.db.BeginTx(ctx, nil)
+			if e != nil {
+				return s, e
+			}
+			known, e := fixedCPUKnownWorker(tx, target)
+			tx.Rollback()
+			if e != nil {
+				return s, e
+			}
+			if !known {
+				return s, errors.New("unknown worker")
+			}
 		}
 	case "run":
 		var count int

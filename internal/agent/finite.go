@@ -26,9 +26,10 @@ type FiniteRuntimeBinding struct {
 	SupportPaths map[string]string          `json:"support_paths,omitempty"`
 }
 type FiniteConfig struct {
-	Config          Config
-	BundleDirectory string
-	Runtimes        []FiniteRuntimeBinding
+	Config           Config
+	BundleDirectory  string
+	Runtimes         []FiniteRuntimeBinding
+	KaggleCPUProfile *contracts.KaggleCPUProfile
 }
 type finiteJournal struct {
 	BundleID        string   `json:"bundle_id"`
@@ -116,6 +117,12 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 		return e
 	}
 	b := envelope.Bundle
+	if e := validateKaggleLocalApproval(b, cfg.KaggleCPUProfile); e != nil {
+		return e
+	}
+	if b.KaggleCPU != nil && time.Now().Before(b.KaggleCPU.IssuedAt) {
+		return errors.New("local clock precedes original Kaggle session issuance")
+	}
 	var handoff time.Time
 	for _, member := range b.Members {
 		if member.Work.Assignment.HandoffDeadline.After(handoff) {
@@ -127,7 +134,11 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	if cfg.Config.Client != nil {
 		return errors.New("finite execution must not have a connected client")
 	}
-	if runtime.GOOS != "darwin" {
+	if b.KaggleCPU != nil {
+		if runtime.GOOS != "linux" {
+			return errors.New("provisioned Kaggle CPU execution requires its explicit Linux target")
+		}
+	} else if runtime.GOOS != "darwin" {
 		return errors.New("finite execution requires qualified native Darwin observations")
 	}
 	if cfg.Config.WorkerID != b.WorkerID || cfg.Config.SessionID != b.SessionID || cfg.Config.HostID != b.HostID {
@@ -164,6 +175,13 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	}
 	if e = h.installBudget(*b.Members[0].Work.Budget); e != nil {
 		return e
+	}
+	if b.KaggleCPU != nil {
+		profile := b.KaggleCPU.Profile
+		h.admission.kaggleCPU = &profile
+		if e = h.bindKaggleFixedSession(envelope); e != nil {
+			return e
+		}
 	}
 	members := map[string]contracts.FiniteMember{}
 	for _, m := range b.Members {
@@ -340,6 +358,9 @@ func (h *host) trackFiniteSources(cfg FiniteConfig, envelope contracts.FiniteBun
 	return nil
 }
 func (r *runner) checkFiniteEnvironment(ctx context.Context) error {
+	if r.admission != nil && r.admission.kaggleCPU != nil {
+		return r.checkKaggleCPUEnvironment(ctx)
+	}
 	if r.finiteRuntime == nil {
 		return errors.New("missing local finite runtime approval")
 	}

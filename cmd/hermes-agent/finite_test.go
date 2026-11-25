@@ -15,6 +15,17 @@ func TestFiniteCLIRejectsUnscopedArgumentsBeforeHostMutation(t *testing.T) {
 		}
 	}
 }
+func TestKaggleCPUProfileCLIHasNoInventoryRegistrationHandshake(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "state")
+	e := runFiniteCommand("register", []string{"--root", root, "--worker", "w", "--session", "s", "--approved-kaggle-cpu-profile", "not-read.json"})
+	if e == nil || !strings.Contains(e.Error(), "do not register") {
+		t.Fatal("profile mode attempted observed registration", e)
+	}
+	if _, e = os.Stat(root); !os.IsNotExist(e) {
+		t.Fatal("profile registration rejection created local host", e)
+	}
+}
+
 func TestFiniteCLIMetadataRejectsFIFOAndUnknownAckFields(t *testing.T) {
 	root := t.TempDir()
 	fifo := filepath.Join(root, "fifo")

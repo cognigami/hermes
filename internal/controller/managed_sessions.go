@@ -15,7 +15,7 @@ var ErrManagedUnavailable = errors.New("managed fake session unavailable")
 var ErrManagedInvalid = errors.New("invalid managed session")
 
 const managedSchema = `
-CREATE TABLE IF NOT EXISTS managed_sessions(id TEXT PRIMARY KEY,bundle_digest TEXT NOT NULL UNIQUE REFERENCES finite_exports(digest),phase TEXT NOT NULL,next_due INTEGER NOT NULL,slot_held INTEGER NOT NULL,active_instance TEXT NOT NULL,operation_revision INTEGER NOT NULL,manifest BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS managed_sessions(id TEXT PRIMARY KEY,bundle_digest TEXT NOT NULL UNIQUE REFERENCES finite_exports(digest),phase TEXT NOT NULL,next_due INTEGER NOT NULL,slot_held INTEGER NOT NULL,active_instance TEXT NOT NULL,operation_revision INTEGER NOT NULL,manifest BLOB NOT NULL,provider_kind TEXT NOT NULL DEFAULT 'fake-native-darwin');
 CREATE INDEX IF NOT EXISTS managed_due ON managed_sessions(active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
 CREATE INDEX IF NOT EXISTS managed_slots ON managed_sessions(slot_held);
 CREATE INDEX IF NOT EXISTS managed_active ON managed_sessions(active_instance,id) WHERE active_instance!='';
@@ -93,7 +93,7 @@ func (c *Controller) CreateManagedSession(ctx context.Context, cfg ManagedConfig
 	}{request, cfg.WorkersPerSession}
 	b, e := c.mutate(ctx, "managed-fake", request.RequestID, input, func(tx *sql.Tx) (any, error) {
 		var held int
-		if e := tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1").Scan(&held); e != nil {
+		if e := tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1 AND provider_kind='fake-native-darwin'").Scan(&held); e != nil {
 			return nil, e
 		}
 		if held >= cfg.MaxSessions {
@@ -105,7 +105,7 @@ func (c *Controller) CreateManagedSession(ctx context.Context, cfg ManagedConfig
 		}
 		id := "managed-" + contracts.Hash([]byte(request.BundleID))
 		owner := ManagedSession{ID: id, BundleID: request.BundleID, BundleDigest: envelope.BundleDigest, ProviderKind: kaggle.FakeNativeDarwin, StageKey: id + "-input", SubmissionKey: id + "-execution", WorkersPerSession: cfg.WorkersPerSession, Phase: ManagedSealed, SlotHeld: true, NextDue: time.Now().UTC()}
-		_, e = tx.Exec("INSERT INTO managed_sessions VALUES(?,?,?,?,?,?,?,?)", owner.ID, owner.BundleDigest, owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner))
+		e = managedInsert(tx, owner)
 		return owner, e
 	})
 	if e != nil {
@@ -113,6 +113,10 @@ func (c *Controller) CreateManagedSession(ctx context.Context, cfg ManagedConfig
 	}
 	e = contracts.Decode(bytes.NewReader(b), &owner)
 	return owner, e
+}
+func managedInsert(tx *sql.Tx, owner ManagedSession) error {
+	_, e := tx.Exec("INSERT INTO managed_sessions(id,bundle_digest,phase,next_due,slot_held,active_instance,operation_revision,manifest,provider_kind) VALUES(?,?,?,?,?,?,?,?,?)", owner.ID, owner.BundleDigest, owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.ProviderKind)
+	return e
 }
 func managedLoad(tx *sql.Tx, id string) (ManagedSession, error) {
 	var owner ManagedSession

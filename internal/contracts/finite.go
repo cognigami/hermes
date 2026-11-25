@@ -33,6 +33,7 @@ type FiniteBundle struct {
 	Members        []FiniteMember     `json:"members"`
 	RuntimeRefs    []FiniteRuntimeRef `json:"runtime_refs"`
 	Blobs          []Artifact         `json:"blobs"`
+	KaggleCPU      *KaggleCPUSession  `json:"kaggle_cpu,omitempty"`
 }
 
 // The payload has no digest field: its canonical Digest is not self-referential.
@@ -236,6 +237,11 @@ func (b FiniteBundle) Validate() error {
 			if e := check(input); e != nil {
 				return e
 			}
+		}
+	}
+	if b.KaggleCPU != nil {
+		if e := b.KaggleCPU.ValidateForBundle(b); e != nil {
+			return e
 		}
 	}
 	return finiteMetadata(b)

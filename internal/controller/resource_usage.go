@@ -197,8 +197,17 @@ func (c *Controller) controllerFootprint(tx *sql.Tx, p contracts.ResourcePolicy)
 	return fixed, nil
 }
 func (c *Controller) hostUsage(tx *sql.Tx, p contracts.ResourcePolicy, h contracts.HostApproval, reportedSpool int64) (contracts.ResourceVector, contracts.ResourceVector, error) {
+	return c.hostUsageForCapacity(tx, p, h, reportedSpool, nil)
+}
+func (c *Controller) hostUsageForCapacity(tx *sql.Tx, p contracts.ResourcePolicy, h contracts.HostApproval, reportedSpool int64, capacity *contracts.ResourceVector) (contracts.ResourceVector, contracts.ResourceVector, error) {
 	used := h.Baseline
 	limit := h.Limits
+	if capacity != nil {
+		if h.HostID == p.ControllerHostID {
+			return used, limit, errors.New("fixed authority cannot replace controller observation")
+		}
+		limit = minimumVector(limit, *capacity)
+	}
 	if h.HostID == p.ControllerHostID {
 		limit = minimumVector(limit, c.controllerObserved.Resources)
 		overhead, e := c.controllerFootprint(tx, p)
@@ -210,7 +219,7 @@ func (c *Controller) hostUsage(tx *sql.Tx, p contracts.ResourcePolicy, h contrac
 			return used, limit, e
 		}
 	}
-	if h.WorkerID != "" {
+	if h.WorkerID != "" && capacity == nil {
 		r, e := c.workerObservation(tx, h)
 		if errors.Is(e, sql.ErrNoRows) && h.HostID == p.ControllerHostID {
 			r.Observed = c.controllerObserved
@@ -254,7 +263,7 @@ func (c *Controller) addOutputReservations(tx *sql.Tx, used *contracts.ResourceV
 	}
 	return e
 }
-func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitRef, profile contracts.ResourceProfile, h contracts.HostApproval, r contracts.WorkerRegistration) (bool, error) {
+func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitRef, profile contracts.ResourceProfile, h contracts.HostApproval, target admissionTarget) (bool, error) {
 	var b []byte
 	if e := tx.QueryRow("SELECT definition FROM definitions WHERE unit_id=?", ref.UnitID).Scan(&b); e != nil {
 		return false, e
@@ -263,7 +272,7 @@ func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitR
 	if e := json.Unmarshal(b, &unit); e != nil {
 		return false, e
 	}
-	if !contracts.SupportsCapabilities(unit.RequiredCapabilities, r.GOOS, r.GOARCH, r.Observed.HardTreeMemory, profile.Allocation) {
+	if !contracts.SupportsCapabilities(unit.RequiredCapabilities, target.GOOS, target.GOARCH, target.HardTreeMemory, profile.Allocation) {
 		return false, nil
 	}
 	var requirement contracts.UnitResourceRequirement
@@ -309,7 +318,11 @@ func (c *Controller) profileForInventory(tx *sql.Tx, worker, session string, ret
 	if e != nil {
 		return none, 0, e
 	}
-	used, limit, e := c.hostUsage(tx, p, h, spool)
+	return c.profileForEnvironment(tx, p, h, admissionTarget{r.GOOS, r.GOARCH, r.Observed.HardTreeMemory}, spool, nil, run, refs)
+}
+func (c *Controller) profileForEnvironment(tx *sql.Tx, p contracts.ResourcePolicy, h contracts.HostApproval, target admissionTarget, spool int64, capacity *contracts.ResourceVector, run string, refs []contracts.UnitRef) (contracts.ResourceProfile, int64, error) {
+	var none contracts.ResourceProfile
+	used, limit, e := c.hostUsageForCapacity(tx, p, h, spool, capacity)
 	if errors.Is(e, errUnknownHostResources) {
 		return none, 0, nil
 	}
@@ -343,12 +356,12 @@ func (c *Controller) profileForInventory(tx *sql.Tx, worker, session string, ret
 		return none, 0, e
 	}
 	for _, profile := range p.Profiles {
-		if profile.Allocation.Exclusive && computing > 0 || profile.Allocation.RequiresHardTreeMemory && r.Observed.HardTreeMemory != "supported" {
+		if profile.Allocation.Exclusive && computing > 0 || profile.Allocation.RequiresHardTreeMemory && target.HardTreeMemory != "supported" {
 			continue
 		}
 		eligible := true
 		for _, ref := range refs {
-			fit, e := c.unitFitsProfile(tx, run, ref, profile, h, r)
+			fit, e := c.unitFitsProfile(tx, run, ref, profile, h, target)
 			if e != nil {
 				return none, 0, e
 			}

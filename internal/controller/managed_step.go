@@ -19,7 +19,7 @@ func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, 
 	// Only local IO ownership is recovered. A persisted submission intent remains
 	// ambiguous even when the previous controller process is positively gone.
 	var recovered string
-	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE active_instance!='' AND active_instance!=? LIMIT 1", c.instance).Scan(&recovered)
+	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE provider_kind='fake-native-darwin' AND active_instance!='' AND active_instance!=? LIMIT 1", c.instance).Scan(&recovered)
 	if e == nil {
 		owner, e := managedLoad(tx, recovered)
 		if e != nil {
@@ -34,7 +34,7 @@ func (c *Controller) managedClaim(ctx context.Context) (ManagedSession, string, 
 		return empty, "", e
 	}
 	var id string
-	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_due WHERE active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", time.Now().UnixMilli()).Scan(&id)
+	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind='fake-native-darwin' AND active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", time.Now().UnixMilli()).Scan(&id)
 	if errors.Is(e, sql.ErrNoRows) {
 		return empty, "", ErrManagedUnavailable
 	}

@@ -43,6 +43,7 @@ func runFiniteCommand(command string, args []string) error {
 	ackPath := flags.String("ack", "", "genuine controller import acknowledgment JSON")
 	bundle := flags.String("bundle", "", "immutable input bundle directory")
 	approved := flags.String("approved-runtimes", "", "local deployment-approved runtime bindings JSON")
+	kaggleProfile := flags.String("approved-kaggle-cpu-profile", "", "upfront provisioned Kaggle CPU environment profile JSON (not inventory)")
 	worker := flags.String("worker", "", "provisioned worker identity")
 	session := flags.String("session", "", "provisioned execution session")
 	host := flags.String("host-id", "", "approved host identity (defaults to worker)")
@@ -84,6 +85,9 @@ func runFiniteCommand(command string, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if command == "register" {
+		if *kaggleProfile != "" {
+			return errors.New("provisioned Kaggle sessions do not register observed worker inventory")
+		}
 		client, e := agent.NewClient(*url, *ca, *cert, *key)
 		if e != nil {
 			return e
@@ -106,5 +110,12 @@ func runFiniteCommand(command string, args []string) error {
 	if e := decodeFiniteFile(*approved, &bindings); e != nil {
 		return e
 	}
-	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings}, envelope)
+	var profile *contracts.KaggleCPUProfile
+	if *kaggleProfile != "" {
+		profile = &contracts.KaggleCPUProfile{}
+		if e := decodeFiniteFile(*kaggleProfile, profile); e != nil {
+			return e
+		}
+	}
+	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings, KaggleCPUProfile: profile}, envelope)
 }

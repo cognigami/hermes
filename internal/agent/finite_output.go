@@ -167,11 +167,11 @@ func (o *finiteOutput) write(r *runner, path string, size int64, source io.Reade
 	if e := o.ctx.Err(); e != nil {
 		return e
 	}
-	observed, e := r.admission.observeResources()
+	capacity, e := r.admission.capacity()
 	if e != nil {
 		return e
 	}
-	if size > observed.AvailableSpoolBytes {
+	if size > capacity.AvailableSpoolBytes {
 		return errors.New("finite output lacks native free space")
 	}
 	ok, e := r.admission.try(r.j.Work.Assignment.AssignmentID)
