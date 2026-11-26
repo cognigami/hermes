@@ -490,6 +490,42 @@ independent qualification of the current Perry deployment or Hermes.
   This transcript does not establish precise cold-host inventory-before-execution ordering, resolve
   the pending Hermes offline-admission decision, or qualify Linux/container enforcement.
 
+## 16. First authorized private Kaggle environment probe — November 27
+
+One private CPU-only, internet-disabled synthetic script ran as
+`standingtiger/hermes-probe-19ab81457e9a/1`, using isolated official CLI 2.2.5
+with its missing `six` dependency supplied through uv. No study data, application workload,
+finite bundle or controller service was used. The provider timeout request was 120 seconds;
+the script's 60-second work cutoff allowed child joining/finalization afterward, not a
+hard whole-process or notebook-exit guarantee.
+
+- Input preparation eventually created private dataset
+  `standingtiger/hermes-env-19ab81457e9a` with only the agent and synthetic marker. Interrupted
+  uploads were reconciled through this invocation's incomplete resumable state before resuming.
+  The server rejected `copyright-authors`; `other`, preserving existing software/dependency
+  licenses without a new grant, was accepted. It also rejected a notebook title already used
+  by the dataset; a distinct notebook title/slug succeeded.
+- The script failed at opening the assumed pre-existing `/kaggle/temp` (`FileNotFoundError`,
+  errno 2), before mounted-input verification or agent execution. This does not establish
+  whether explicitly creating that directory is supported. Saved `/kaggle/working` output
+  worked: the exact-version 40-byte canary was checked against its expected bytes/hash, and
+  the 356-byte `FAIL` diagnostic was retrieved. The diagnostic reported owned cleanup released.
+- The SDK-decoded representations of the two output RPCs differed: `ListKernelFiles`
+  reported basename-only entries with sizes 891/908; `ListKernelSessionOutput` retained
+  nested saved names and signed URLs at `https://www.kaggleusercontent.com`, without sizes.
+  Actual downloaded payloads were 40/356 bytes. These are SDK-normalized observations, not
+  captures of the literal HTTP response bodies. They do not qualify the current adapter's
+  path/exact-byte inventory or its separate `DownloadKernelOutput` redirect operation. Do not
+  join by basename, invent sizes or assume SDK normalization matches the strict wire decoder.
+- Kaggle acknowledged deletion of both owned notebook and dataset. All local synthetic input
+  copies, source, metadata, downloaded outputs and temporary launcher/logs were removed; the
+  two owned SDK resumable-state files were absent. Only this short result summary is retained.
+  Logical deletion is not evidence of physical backing-store erasure or external-slot release.
+
+Mounted input/version binding, Linux agent execution, finite SDK/application behavior, resource
+limits, whole-environment termination and reusable capacity remain unqualified. Saved-output
+retrieval from this one failed script does not guarantee survival for every failure mode.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

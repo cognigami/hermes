@@ -34,6 +34,15 @@ Use the following bounded progression after the operator releases the correspond
 
 Keep the existing staged bundle and supplied settings immutable. If current-source or another-target packaging/trial evidence is required, propose a **new** assembly using the existing package/trial recipes and separately supplied approved settings; do not overwrite the historical trial or treat compilation as host execution. No new readiness tracker, daemon or deployment command is required.
 
+## Kaggle qualification boundary
+
+The [first separately authorized private environment probe](distributed-execution-discovery.md#16-first-authorized-private-kaggle-environment-probe--november-27)
+confirmed saved-output writing and exact-version retrieval, but failed on an assumed existing
+`/kaggle/temp` before input verification or agent execution. Its disposable resources were
+cleaned up. Linux agent/finite execution, real output-wire compatibility, hard limits,
+whole-notebook termination and reusable capacity remain unqualified. This does not block
+independently authorized native-Mac qualification or authorize study workloads.
+
 ## Installation contract
 
 All lifecycle commands below are explicit **privileged operator operations**, not commands run during ordinary development/tests. Use an already provisioned non-root account (for example `_hermes`). Account creation is outside the installer. Controller and agent use distinct fixed system-domain labels:
