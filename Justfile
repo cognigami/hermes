@@ -25,6 +25,11 @@ lint *paths:
     done
     go vet ./...
 
+# Compile only the application-neutral Linux fixture; preserve the approved agent.
+check-linux-synthetic:
+    mkdir -p dist/checks/linux-amd64
+    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOAMD64=v1 go build -trimpath -o dist/checks/linux-amd64/hermes-synthetic ./cmd/hermes-synthetic
+
 # Explicit Darwin packages; compilation is not target/service qualification.
 build-agent goos goarch:
     #!/bin/sh

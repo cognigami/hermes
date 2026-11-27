@@ -51,6 +51,13 @@ runtime or service qualification. Target/lifecycle evidence stays in [deployment
 `dist/checks/linux-amd64/hermes-agent` and `dist/checks/linux-amd64/platform.test`;
 `go test -c` compiles tests without executing them. Both targets have passed this
 compile check; neither foreign binary is run.
+
+`just check-linux-synthetic` separately cross-compiles the application-neutral
+`./cmd/hermes-synthetic` fixture with the same target/toolchain settings to
+`dist/checks/linux-amd64/hermes-synthetic`. It does not replace the already verified
+agent or execute either foreign binary. This prepares a runtime artifact for later
+explicit approval and qualification; compilation grants neither runtime nor cloud authority.
+
 The native build/lint/test defaults and Darwin package recipes are unchanged; this
 check does not modify packaged agent/controller or staged service-trial directories.
 
