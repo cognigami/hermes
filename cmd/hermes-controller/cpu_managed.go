@@ -36,17 +36,17 @@ type cpuServiceHTTP struct {
 	Internet          *bool    `json:"internet"`
 }
 type cpuServiceBootstrap struct {
-	InputRoot           string                       `json:"input_root"`
-	AgentPath           string                       `json:"agent_path"`
-	AgentArtifact       contracts.Artifact           `json:"agent_artifact"`
-	AgentVersion        string                       `json:"agent_version"`
-	Runtimes            []agent.FiniteRuntimeBinding `json:"runtimes"`
-	PrivateRoot         string                       `json:"private_root"`
-	SavedWorkingRoot    string                       `json:"saved_working_root"`
-	PublicationRoot     string                       `json:"publication_root"`
-	MetadataDirectory   string                       `json:"metadata_directory"`
-	MetadataBudgetBytes int64                        `json:"metadata_budget_bytes"`
-	MaxArtifactBytes    int64                        `json:"max_artifact_bytes"`
+	InputRoot             string                       `json:"input_root"`
+	AgentPath             string                       `json:"agent_path"`
+	AgentArtifact         contracts.Artifact           `json:"agent_artifact"`
+	AgentVersion          string                       `json:"agent_version"`
+	Runtimes              []agent.FiniteRuntimeBinding `json:"runtimes"`
+	PrivateRoot           string                       `json:"private_root"`
+	SavedWorkingRoot      string                       `json:"saved_working_root"`
+	PublicationRoot       string                       `json:"publication_root"`
+	MetadataDirectory     string                       `json:"metadata_directory"`
+	DeploymentBudgetBytes int64                        `json:"deployment_budget_bytes"`
+	MaxArtifactBytes      int64                        `json:"max_artifact_bytes"`
 }
 type cpuServiceInput struct {
 	Ref           kaggle.Ref           `json:"ref"`
@@ -135,7 +135,7 @@ func (input *cpuServiceInput) value() kaggle.ProvisionedCPUInput {
 }
 func cpuBootstrapSpec(cfg cpuServiceConfig, key string) kaggle.TrustedBootstrapSpec {
 	b := cfg.Bootstrap
-	return kaggle.TrustedBootstrapSpec{Input: cfg.Input.value(), SubmissionKey: key, InputRoot: b.InputRoot, AgentPath: b.AgentPath, AgentArtifact: b.AgentArtifact, AgentVersion: b.AgentVersion, Runtimes: b.Runtimes, PrivateRoot: b.PrivateRoot, SavedWorkingRoot: b.SavedWorkingRoot, PublicationRoot: b.PublicationRoot, MetadataDirectory: b.MetadataDirectory, MetadataBudgetBytes: b.MetadataBudgetBytes, MaxArtifactBytes: b.MaxArtifactBytes}
+	return kaggle.TrustedBootstrapSpec{Input: cfg.Input.value(), SubmissionKey: key, InputRoot: b.InputRoot, AgentPath: b.AgentPath, AgentArtifact: b.AgentArtifact, AgentVersion: b.AgentVersion, Runtimes: b.Runtimes, PrivateRoot: b.PrivateRoot, SavedWorkingRoot: b.SavedWorkingRoot, PublicationRoot: b.PublicationRoot, MetadataDirectory: b.MetadataDirectory, DeploymentBudgetBytes: b.DeploymentBudgetBytes, MaxArtifactBytes: b.MaxArtifactBytes}
 }
 func loadCPUManagedService(ctx context.Context, c *controller.Controller, file string) (*cpuManagedService, error) {
 	if file == "" {
@@ -191,7 +191,7 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if err = b.AgentArtifact.Validate(); err != nil {
 		return nil, err
 	}
-	if b.AgentArtifact.Size < 1 || b.AgentVersion == "" || len(b.AgentVersion) > 256 || strings.ContainsRune(b.AgentVersion, 0) || len(b.Runtimes) == 0 || b.MetadataBudgetBytes <= 0 || b.MaxArtifactBytes <= 0 || b.MaxArtifactBytes == math.MaxInt64 {
+	if b.AgentArtifact.Size < 1 || b.AgentVersion == "" || len(b.AgentVersion) > 256 || strings.ContainsRune(b.AgentVersion, 0) || len(b.Runtimes) == 0 || b.DeploymentBudgetBytes <= 0 || b.MaxArtifactBytes <= 0 || b.MaxArtifactBytes == math.MaxInt64 {
 		return nil, errors.New("explicit bootstrap build/storage/artifact limits required")
 	}
 	var fresh kaggle.PreparedSource

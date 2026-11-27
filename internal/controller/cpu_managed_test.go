@@ -43,7 +43,7 @@ func cmNew(t *testing.T) *cmFixture {
 	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: env, WorkersPerSession: owner.WorkersPerSession}
 	digest, _ := contracts.Digest(env.Bundle.KaggleCPU.Profile)
 	input := kaggle.ProvisionedCPUInput{Ref: kaggle.Ref{Owner: "inputs", Slug: "qualified-private", Version: 3, Private: true}, BundleDigest: env.BundleDigest, ProfileDigest: digest, Inventory: env.Bundle.Blobs}
-	source, e := kaggle.GenerateNotebook(plan, kaggle.TrustedBootstrapSpec{Input: input, SubmissionKey: owner.SubmissionKey, InputRoot: "/input", AgentPath: "/input/agent", AgentArtifact: f.runtime.Executable, AgentVersion: "fixture", Runtimes: []agent.FiniteRuntimeBinding{{Reference: f.runtime, Argv: []string{"/input/runtime"}}}, PrivateRoot: "/private", SavedWorkingRoot: "/working", PublicationRoot: "/working/compact", MetadataDirectory: "/metadata", MetadataBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20})
+	source, e := kaggle.GenerateNotebook(plan, kaggle.TrustedBootstrapSpec{Input: input, SubmissionKey: owner.SubmissionKey, InputRoot: "/input", AgentPath: "/input/agent", AgentArtifact: f.runtime.Executable, AgentVersion: "fixture", Runtimes: []agent.FiniteRuntimeBinding{{Reference: f.runtime, Argv: []string{"/input/runtime"}}}, PrivateRoot: "/private", SavedWorkingRoot: "/working", PublicationRoot: "/working/compact", MetadataDirectory: "/metadata", DeploymentBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20})
 	if e != nil {
 		t.Fatal(e)
 	}

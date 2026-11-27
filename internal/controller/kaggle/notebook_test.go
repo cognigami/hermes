@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func nbFixture(t *testing.T) (StagePlan, TrustedBootstrapSpec) {
 	}
 	profileDigest, _ := contracts.Digest(profile)
 	plan := StagePlan{Key: identity.OwnerID + "-input", Bundle: envelope, WorkersPerSession: 1}
-	spec := TrustedBootstrapSpec{Input: ProvisionedCPUInput{Ref: Ref{Owner: "authorized", Slug: "supplied-private", Version: 7, Private: true}, BundleDigest: digest, ProfileDigest: profileDigest, Inventory: append([]contracts.Artifact(nil), bundle.Blobs...)}, SubmissionKey: identity.OwnerID + "-execution", InputRoot: "/mounted/input", AgentPath: "/mounted/input/bin/hermes-agent", AgentArtifact: artifact("prequalified infrastructure agent bytes"), AgentVersion: "dev", Runtimes: []agent.FiniteRuntimeBinding{{Reference: ref, Argv: []string{"/mounted/input/bin/application"}, SupportPaths: map[string]string{support.Digest: "/mounted/input/support/data"}}}, PrivateRoot: "/private/sdk", SavedWorkingRoot: "/saved/working", PublicationRoot: "/saved/working/compact", MetadataDirectory: "/deployment/metadata", MetadataBudgetBytes: 1 << 20, MaxArtifactBytes: 32 << 20}
+	spec := TrustedBootstrapSpec{Input: ProvisionedCPUInput{Ref: Ref{Owner: "authorized", Slug: "supplied-private", Version: 7, Private: true}, BundleDigest: digest, ProfileDigest: profileDigest, Inventory: append([]contracts.Artifact(nil), bundle.Blobs...)}, SubmissionKey: identity.OwnerID + "-execution", InputRoot: "/mounted/input", AgentPath: "/mounted/input/bin/hermes-agent", AgentArtifact: artifact("prequalified infrastructure agent bytes"), AgentVersion: "dev", Runtimes: []agent.FiniteRuntimeBinding{{Reference: ref, Argv: []string{"/mounted/input/bin/application"}, SupportPaths: map[string]string{support.Digest: "/mounted/input/support/data"}}}, PrivateRoot: "/private/sdk", SavedWorkingRoot: "/saved/working", PublicationRoot: "/saved/working/compact", MetadataDirectory: "/deployment/metadata", DeploymentBudgetBytes: 1 << 20, MaxArtifactBytes: 32 << 20}
 	return plan, spec
 }
 func nbConfiguration(t *testing.T, source PreparedSource) notebookConfiguration {
@@ -85,7 +86,7 @@ func TestNotebookPureDeterministicBindingAndSingleFiniteInvocation(t *testing.T)
 		t.Fatalf("shared source stamp/hash/bound: %+v %v", first.Binding, err)
 	}
 	cfg := nbConfiguration(t, first)
-	if cfg.Input != spec.Input.Ref || cfg.PrivateRoot != spec.PrivateRoot || cfg.PublicationRoot != spec.PublicationRoot || cfg.Worker != plan.Bundle.Bundle.WorkerID || cfg.Session != plan.Bundle.Bundle.SessionID || cfg.Host != plan.Bundle.Bundle.HostID || cfg.WorkersPerSession != plan.WorkersPerSession {
+	if cfg.Input != spec.Input.Ref || cfg.AgentPath != path.Join(spec.MetadataDirectory, "exec-"+spec.AgentArtifact.Digest) || cfg.PrivateRoot != spec.PrivateRoot || cfg.PublicationRoot != spec.PublicationRoot || cfg.Worker != plan.Bundle.Bundle.WorkerID || cfg.Session != plan.Bundle.Bundle.SessionID || cfg.Host != plan.Bundle.Bundle.HostID || cfg.WorkersPerSession != plan.WorkersPerSession {
 		t.Fatal("bootstrap rebound approved paths or issued identities")
 	}
 	if len(cfg.Metadata) != 4 {
@@ -116,7 +117,7 @@ func TestNotebookPureDeterministicBindingAndSingleFiniteInvocation(t *testing.T)
 			}
 		case "approved-runtimes.json":
 			var refs []agent.FiniteRuntimeBinding
-			if err = json.Unmarshal(body, &refs); err != nil || len(refs) != 1 || refs[0].Argv[0] != spec.Runtimes[0].Argv[0] {
+			if err = json.Unmarshal(body, &refs); err != nil || len(refs) != 1 || refs[0].Argv[0] != path.Join(spec.MetadataDirectory, "exec-"+spec.Runtimes[0].Reference.Executable.Digest) {
 				t.Fatal("runtime approval changed", err)
 			}
 		default:
@@ -126,7 +127,7 @@ func TestNotebookPureDeterministicBindingAndSingleFiniteInvocation(t *testing.T)
 	if strings.Count(first.Text, `"finite-run"`) != 1 {
 		t.Fatal("not exactly one existing finite-run command")
 	}
-	for _, required := range []string{`"--bundle-metadata"`, `"--publication-root"`, `"--approved-kaggle-cpu-profile"`, `os.environ.clear()`, `env=ENV`, `os.O_NONBLOCK | os.O_NOFOLLOW`, `prequalified executable permission unavailable`, `agent build metadata mismatch`, `hashlib.sha256`} {
+	for _, required := range []string{`"--bundle-metadata"`, `"--publication-root"`, `"--approved-kaggle-cpu-profile"`, `os.environ.clear()`, `env=ENV`, `os.O_NONBLOCK | os.O_NOFOLLOW`, `deployed executable mode mismatch`, `agent build metadata mismatch`, `hashlib.sha256`} {
 		if !strings.Contains(first.Text, required) {
 			t.Fatal("missing fixed bootstrap guard", required)
 		}
@@ -223,7 +224,7 @@ func TestNotebookRejectsUnqualifiedBindingsAndLayouts(t *testing.T) {
 		})
 	}
 }
-func TestNotebookExactMetadataPortionAndWholeSourceBound(t *testing.T) {
+func TestNotebookExactDeploymentPortionAndWholeSourceBound(t *testing.T) {
 	plan, spec := nbFixture(t)
 	source, err := GenerateNotebook(plan, spec)
 	if err != nil {
@@ -238,19 +239,22 @@ func TestNotebookExactMetadataPortionAndWholeSourceBound(t *testing.T) {
 		}
 		physical += int64(len(b))
 	}
-	spec.MetadataBudgetBytes = physical
+	for _, executable := range cfg.Executables {
+		physical += executable.Artifact.Size
+	}
+	spec.DeploymentBudgetBytes = physical
 	if _, err = GenerateNotebook(plan, spec); err != nil {
 		t.Fatal("exact serialized file byte budget rejected", err)
 	}
-	spec.MetadataBudgetBytes--
+	spec.DeploymentBudgetBytes--
 	if _, err = GenerateNotebook(plan, spec); err == nil {
-		t.Fatal("metadata silently exceeds baseline portion")
+		t.Fatal("deployment silently exceeds baseline portion")
 	}
-	spec.MetadataBudgetBytes = plan.Bundle.Bundle.Members[0].Work.Budget.Approval.Baseline.SpoolBytes + 1
+	spec.DeploymentBudgetBytes = plan.Bundle.Bundle.Members[0].Work.Budget.Approval.Baseline.SpoolBytes + 1
 	if _, err = GenerateNotebook(plan, spec); err == nil {
 		t.Fatal("new capacity invented beyond sealed baseline")
 	}
-	spec.MetadataBudgetBytes = 1 << 20
+	spec.DeploymentBudgetBytes = 1 << 20
 	spec.Runtimes[0].Argv = append(spec.Runtimes[0].Argv, strings.Repeat("x", 700<<10))
 	if source, err = GenerateNotebook(plan, spec); err == nil || source.Text != "" {
 		t.Fatal("whole encoded source/stamp bound ignored")

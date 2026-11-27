@@ -48,8 +48,10 @@ path/optional-length adapter correction passes local integration tests. Actual L
 finite/managed execution, hard limits, whole-notebook termination and reusable capacity
 remain unqualified. A later input probe verified the exact agent/marker bytes at its mounted
 input path, but the agent had mode `0666` and was rejected before launch. Uploaded artifacts
-therefore cannot be assumed executable: explicit, byte-accounted deployment is the current
-bootstrap prerequisite, not an ad-hoc chmod/copy fallback. This does not block independently
+therefore cannot be assumed executable. The bootstrap now explicitly deploys approved
+executables within its declared sealed-baseline portion; that mechanism passes local checks,
+but real deployment-filesystem execution still needs qualification. It is not an ad-hoc
+chmod/copy fallback. This does not block independently
 authorized native-Mac qualification or authorize study workloads.
 
 ## Installation contract

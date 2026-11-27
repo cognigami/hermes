@@ -596,33 +596,50 @@ strips **only** that exact prefix plus `/`, ignoring adjacent/outside names; ope
 finite-relative names and prepends the prefix exactly once. For prefix `blobs`, logical
 `blobs/<sha>` correctly maps to raw `blobs/blobs/<sha>`—leading-substring guessing is not used.
 Normalized bundle/candidate/final/blob names reach the ordinary collector, including on-demand
-final dependencies. Only the exact zero-byte `.hermes-publication.lock` and
-`pending/<64 lowercase SHA256 hex>` paths are skipped as SDK housekeeping without opening them;
-retained pending files may contain bounded interrupted bytes. Unknown/log/foreign paths inside
+final dependencies. Only the exact `.hermes-publication.lock` and
+`pending/<64 lowercase SHA256 hex>` paths are skipped as SDK housekeeping without opening them.
+A supplied lock length must be zero; an absent length remains unknown, not proof of an empty
+file. Retained pending files may contain bounded interrupted bytes. Unknown/log/foreign paths inside
 the prefix still fail, preserving prior usable entries/cursor; outside-prefix files are ignored.
 Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures, not an actual
 Kaggle saved-output naming or filesystem-layout qualification.
 
-The source uses explicitly prequalified agent/runtime/support paths and verifies named mounted
-bytes, sizes, executable permissions, agent build/target/protocol and profile/input identities
-before application execution. It invokes the existing `finite-run` **once**, retaining original
-bounds and `WorkersPerSession`, a private root outside SavedWorking, and one compact publication
-root inside SavedWorking. No controller client, registration, refill, network/bootstrap install,
-credential forwarding, chmod, runtime copy, mirror or cached-output dump is introduced. A clean
-environment allowlist is supplied rather than inherited credentials. Mount/version attachment,
-permissions and whether a chosen root is actually unsaved are **not** established by rendering
-or matching hashes; those paths/layouts still require qualification.
+The source uses explicit approved mounted agent/runtime/support source paths and verifies their
+named bytes and sizes. Mounted executable permission is not assumed: the agent and runtime
+executables are always deployed upfront to deterministic `exec-<digest>` targets in the existing
+`MetadataDirectory`. The agent command and cloned approved runtime argv[0] use those targets;
+reference identities, other argv elements and read-only support/input paths remain unchanged.
+The approved runtime must support that deployment location; relative-loaded libraries or support
+are not inferred relocatable or copied automatically. No caller argv slice is mutated. This is
+explicit deployment, not a mode/error-triggered fallback.
 
-Exactly four bounded deployment files—`sealed-bundle.json`, `approved-profile.json`,
-`approved-runtimes.json` and `input-manifest.json`—use an explicitly provisioned, dedicated and
-exclusive metadata directory outside private/publication roots, input mounts and SavedWorking.
-The runtime bindings contain only already approved application argv, not request-selected code
-or account/controller credentials. Exact serialized physical file bytes must fit
-`MetadataBudgetBytes`, an explicit **portion of the existing sealed baseline spool budget**, not
-new capacity or proof the rest of that baseline is free. The operator remains responsible for
-other baseline uses. Known files are exclusively created or accepted only with identical bytes;
-foreign/symlink files are not overwritten. Filesystem failure stops bootstrap without inventing
-an SDK final or permission to resubmit. No payload/runtime files are copied by this mechanism.
+That dedicated directory remains outside SDK private/publication roots, input mounts and
+SavedWorking. It also contains exactly four bounded metadata files: `sealed-bundle.json`,
+`approved-profile.json`, `approved-runtimes.json` and `input-manifest.json`. Their final serialized
+bytes **after argv rewriting**, plus every distinct physical executable target, must fit
+`DeploymentBudgetBytes`, one explicit **portion of the original sealed baseline spool budget**.
+It adds no capacity and does not imply other baseline uses are free. The complete checked sum is
+validated before writes; readonly mounted bytes do not pay for new copies. SDK cache/work/output
+copies retain their independent reservations.
+
+Deployment streams from held nonblocking `O_NOFOLLOW` regular source descriptors, checks exact
+size/SHA, creates exclusive mode-0500 targets and syncs them before execution. Exact original
+existing targets may be reused; wrong bytes, size, mode, symlinks, partial targets or foreign
+names fail without overwrite, chmod, alternate names or additional pending/mirror copies. Partial
+deployment remains within its full allocated portion until positively removed. Support/data files
+are not copied without an explicit executable role. All copies and four metadata files must verify
+before the agent's build/target/protocol check and the existing `finite-run` **once**, retaining
+original bounds and `WorkersPerSession`. Private state stays outside SavedWorking and compact
+publication inside it. There is no controller client, registration, refill, network installer,
+credential forwarding or cached-output dump. The child environment is allowlisted. Mounted
+version binding, deployment-filesystem executability and unsaved layout still require qualification.
+
+The local config field `metadata_budget_bytes` is replaced by `deployment_budget_bytes`; old or
+simultaneous aliases are rejected rather than silently selecting an authority. Existing local
+configurations must explicitly rename the field. If the original sealed baseline is insufficient,
+new deployment requires a fresh approved plan, not an enlarged allowance on an issued owner.
+Existing pinned source remains byte-identical and is never rerendered or retrofitted
+with executable deployment; this change cannot renew an issued owner or its allowances.
 
 `NewCPUHTTP(CPUHTTPConfig)` requires an explicit HTTPS origin, client, in-memory authorizer
 and source/output bounds. Additional signed-download origins must be explicitly allowlisted. There is no default endpoint, credential
@@ -652,22 +669,28 @@ or verified execution, not a new caller guess. There is no latest lookup, blind 
 `NotDispatched` guarantee. Raw complete/error/cancel statuses never establish terminal SDK or
 whole-environment exit.
 
-Exact-version file listing is bounded; usable prefixes survive 429/corrupt later metadata.
+Exact-version `ListKernelSessionOutput` supplies the full saved-relative path inventory, not the
+basename/size UI listing. `OutputEntry.Size` is optional: nil stays unknown, known zero stays zero,
+and any supplied metadata length must match the actual bounded read. The existing metadata cap
+and canonical candidate blob digest/size verification still apply; no guessed length, HEAD lookup
+or basename join is used. Listing is bounded; usable prefixes survive 429/corrupt later metadata.
 Cursor expiry is explicitly recoverable without discarding verified ACK/data, but durable remote
 snapshot/token stability is unproven. Even pagination EOF does not assert a complete output
 snapshot. Every output open requests a fresh exact-version signed download location; only the
 implemented 301/302 handoff and approved HTTPS download origins are accepted. Normal redirects
 are denied, and API authorization/cookies are not forwarded to signed downloads. The implemented
-301/302 handoff and redirect correction have passed scoped source review and loopback checks,
-not real-provider qualification. Streams are bounded and cancellation closes/joins them. No provider SHA guarantee or private payload store is
-assumed; ordinary ingress still verifies bytes.
+301/302 handoff has scoped source/loopback checks plus one separately authorized exact-version
+real-provider 302/unsigned-GET canary observation. Streams remain bounded and cancellation
+closes/joins them. No provider SHA guarantee or private payload store is assumed; ordinary
+ingress still verifies bytes.
 
-Evidence is pure Go rendering/source inspection, native SDK/fault fixtures, Linux **compile-only**
-checks and loopback HTTPS protocol tests with fake in-memory authorization. The emitted Python,
-Linux/Kaggle execution, real input attachment/readiness, saved-output layout/permissions, cloud
-termination, hard quotas, descendants and target-service behavior are unqualified. Scoped correctness
-and assembled source/fixture reviews and repository checks pass; they do not qualify a live managed
-provider. No live-provider command or credential setup is supplied here.
+Evidence includes pure rendering, local native SDK/fault and HTTPS fixtures, Linux **compile-only**
+checks, and the bounded [real filesystem/input/output probes](distributed-execution-discovery.md#16-first-authorized-private-kaggle-environment-probe--november-27).
+Those probes do not qualify generated finite execution or a live managed provider. The exact
+uploaded agent bytes were verified but lacked executable mode bits and were never started.
+Executable deployment, Linux agent/application behavior, mounted-version guarantees, whole-cloud
+termination, hard quotas, descendants and target services remain unqualified. No live-provider
+command or credential setup is supplied here.
 The separate fake-provider guarantees below must not be transferred to this protocol.
 
 ### Local CPU-managed composition (library only)
@@ -749,7 +772,7 @@ file through the same opened descriptor. Unknown/duplicate fields and trailing J
 - `bootstrap`: `input_root`, `agent_path`, `agent_artifact`, `agent_version`, `runtimes` (existing
   `FiniteRuntimeBinding` objects: `reference`, trusted upfront `argv`, exact `support_paths`),
   `private_root`, `saved_working_root`, `publication_root`, `metadata_directory`,
-  `metadata_budget_bytes`, `max_artifact_bytes`. These are the existing `TrustedBootstrapSpec`
+  `deployment_budget_bytes`, `max_artifact_bytes`. These are the existing `TrustedBootstrapSpec`
   deployment fields, **not** source text or request-selected commands. `Input` comes from the
   single declaration above; `SubmissionKey` comes only from durable owner metadata.
 

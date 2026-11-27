@@ -152,7 +152,7 @@ func cmsNew(t *testing.T) *cmsFixture {
 			AgentArtifact: contracts.Artifact{Digest: contracts.Hash(agentData), Size: int64(len(agentData)), MediaType: "application/octet-stream"},
 			AgentVersion:  "inert-fixture", Runtimes: []agent.FiniteRuntimeBinding{{Reference: ref, Argv: []string{"/input/runtime"}}},
 			PrivateRoot: "/private", SavedWorkingRoot: "/working", PublicationRoot: "/working/compact",
-			MetadataDirectory: "/metadata", MetadataBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20,
+			MetadataDirectory: "/metadata", DeploymentBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20,
 		},
 	}
 	file := filepath.Join(root, "service.json")
@@ -254,7 +254,15 @@ func TestCPUManagedStrictConfigAndLocalAuthority(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		edit func(map[string]any)
-	}{{"version", func(m map[string]any) { m["schema_version"] = 2 }}, {"null-input", func(m map[string]any) { m["input"] = nil }}, {"request-source", func(m map[string]any) { m["source"] = "unapproved" }}, {"unknown-owner", func(m map[string]any) { m["owner_id"] = "not-sealed" }}, {"interval-overflow", func(m map[string]any) { m["interval_millis"] = int64(math.MaxInt64) }}, {"timeout-zero", func(m map[string]any) { m["http"].(map[string]any)["timeout_millis"] = 0 }}, {"internet-missing", func(m map[string]any) { delete(m["http"].(map[string]any), "internet") }}, {"internet-null", func(m map[string]any) { m["http"].(map[string]any)["internet"] = nil }}, {"destination-owner", func(m map[string]any) { delete(m["http"].(map[string]any), "owner") }}, {"destination-slug", func(m map[string]any) { delete(m["http"].(map[string]any), "slug") }}, {"source-bound", func(m map[string]any) { m["http"].(map[string]any)["max_source_bytes"] = 1 }}, {"private-input", func(m map[string]any) { m["input"].(map[string]any)["ref"].(map[string]any)["private"] = false }}, {"input-bundle", func(m map[string]any) { m["input"].(map[string]any)["bundle_digest"] = contracts.Hash([]byte("wrong")) }}, {"agent-missing", func(m map[string]any) { delete(m["bootstrap"].(map[string]any), "agent_artifact") }}} {
+	}{{"version", func(m map[string]any) { m["schema_version"] = 2 }}, {"null-input", func(m map[string]any) { m["input"] = nil }}, {"request-source", func(m map[string]any) { m["source"] = "unapproved" }}, {"unknown-owner", func(m map[string]any) { m["owner_id"] = "not-sealed" }}, {"interval-overflow", func(m map[string]any) { m["interval_millis"] = int64(math.MaxInt64) }}, {"timeout-zero", func(m map[string]any) { m["http"].(map[string]any)["timeout_millis"] = 0 }}, {"internet-missing", func(m map[string]any) { delete(m["http"].(map[string]any), "internet") }}, {"internet-null", func(m map[string]any) { m["http"].(map[string]any)["internet"] = nil }}, {"destination-owner", func(m map[string]any) { delete(m["http"].(map[string]any), "owner") }}, {"destination-slug", func(m map[string]any) { delete(m["http"].(map[string]any), "slug") }}, {"source-bound", func(m map[string]any) { m["http"].(map[string]any)["max_source_bytes"] = 1 }}, {"private-input", func(m map[string]any) { m["input"].(map[string]any)["ref"].(map[string]any)["private"] = false }}, {"input-bundle", func(m map[string]any) { m["input"].(map[string]any)["bundle_digest"] = contracts.Hash([]byte("wrong")) }}, {"agent-missing", func(m map[string]any) { delete(m["bootstrap"].(map[string]any), "agent_artifact") }},
+		{"deployment-budget-missing", func(m map[string]any) { delete(m["bootstrap"].(map[string]any), "deployment_budget_bytes") }},
+		{"deployment-budget-zero", func(m map[string]any) { m["bootstrap"].(map[string]any)["deployment_budget_bytes"] = 0 }},
+		{"legacy-metadata-budget", func(m map[string]any) {
+			bootstrap := m["bootstrap"].(map[string]any)
+			bootstrap["metadata_budget_bytes"] = bootstrap["deployment_budget_bytes"]
+			delete(bootstrap, "deployment_budget_bytes")
+		}},
+		{"competing-budget-fields", func(m map[string]any) { m["bootstrap"].(map[string]any)["metadata_budget_bytes"] = 1 }}} {
 		t.Run(tc.name, func(t *testing.T) {
 			var value map[string]any
 			if err := json.Unmarshal(encodedKPC(t, f.cfg), &value); err != nil {
@@ -338,7 +346,7 @@ func TestCPUManagedSnapshotScopePinAndDestination(t *testing.T) {
 	if err != nil || pinned.PreparedSource == nil || pinned.PreparedSource.Digest != proposed.Source.SHA256 || pinned.CandidateExecution == nil || pinned.CandidateExecution.Version != 7 || pinned.Execution != nil || !pinned.SlotHeld {
 		t.Fatal("source/hint authority not retained", pinned, err)
 	}
-	f.cfg.Bootstrap.MetadataBudgetBytes = 1 // Re-rendering would fail; the old source is authoritative.
+	f.cfg.Bootstrap.DeploymentBudgetBytes = 1 // Re-rendering would fail; the pinned source is authoritative.
 	cmsWrite(t, f.configFile, f.cfg)
 	resumed, err := loadCPUManagedService(ctx, f.c, f.configFile)
 	if err != nil {
