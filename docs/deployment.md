@@ -46,8 +46,11 @@ it reopened those leaves through the shared helper rather than testing that help
 branch. Literal output-RPC and exact-version download facts were also captured, and the
 path/optional-length adapter correction passes local integration tests. Actual Linux agent,
 finite/managed execution, hard limits, whole-notebook termination and reusable capacity
-remain unqualified. This does not block
-independently authorized native-Mac qualification or authorize study workloads.
+remain unqualified. A later input probe verified the exact agent/marker bytes at its mounted
+input path, but the agent had mode `0666` and was rejected before launch. Uploaded artifacts
+therefore cannot be assumed executable: explicit, byte-accounted deployment is the current
+bootstrap prerequisite, not an ad-hoc chmod/copy fallback. This does not block independently
+authorized native-Mac qualification or authorize study workloads.
 
 ## Installation contract
 

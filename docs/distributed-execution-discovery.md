@@ -554,6 +554,27 @@ length adapter contract, not guessing basename joins, treating absence as zero, 
 canonical blob digest/size checks. They do not qualify finite/managed execution, mounted inputs,
 Linux agent/runtime behavior, resource limits, whole-environment exit or reusable capacity.
 
+### Mounted input and executable-mode probe — November 27
+
+The third private CPU-only script (`standingtiger/hermes-agent-6211fcb7a017/1`) attached only
+its fresh synthetic input dataset. A bounded one-off metadata walk found one marker under
+`/kaggle/input/datasets/standingtiger/hermes-input-6211fcb7a017`; this observed path is not a
+universal mount default or a production discovery/approval mechanism. Held-descriptor checks
+verified the exact 112-byte marker and 15,800,293-byte agent SHA256 identities.
+
+The mounted agent had mode `0666`, with no executable bits. The script rejected it at its
+executable-mode guard (`PermissionError`, errno 13), **before attempting to start the agent**.
+No chmod, copy or alternate-execution fallback was used. This establishes neither a filesystem
+`noexec` flag nor whether the mode's writable bits confer write access on the mount. No Go build
+metadata, Linux execution, ISA, finite SDK, application or termination qualification resulted.
+
+The 67-byte canary and 599-byte failure diagnostic were downloaded and verified; owned private
+cleanup reported `PASS`. Kaggle acknowledged deletion of notebook and dataset. All local input
+copies, source, metadata, staging helper, phase-only log and downloads were removed; the two
+owned SDK resumable-state files were absent. The next deployment correction must explicitly
+provide any executable copies and account for their physical bytes before writing them—not
+silently enlarge the metadata allowance or treat a runtime failure as permission for a fallback.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.
