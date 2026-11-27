@@ -201,7 +201,7 @@ func managedOutputKind(name string) (string, error) {
 	return "", fmt.Errorf("%w: undeclared provider output path", ErrManagedInvalid)
 }
 func managedOutputMetadata(ctx context.Context, provider kaggle.Provider, ref kaggle.Ref, entry kaggle.OutputEntry, dst any) error {
-	return managedReadMetadata(ctx, provider, ref, entry.Path, &entry.Size, dst)
+	return managedReadMetadata(ctx, provider, ref, entry.Path, entry.Size, dst)
 }
 func managedReadMetadata(ctx context.Context, provider kaggle.Provider, ref kaggle.Ref, name string, size *int64, dst any) (result error) {
 	if size != nil && (*size < 0 || *size > contracts.MaxMetadataBytes) {

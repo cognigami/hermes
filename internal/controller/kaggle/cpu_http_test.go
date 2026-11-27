@@ -418,23 +418,22 @@ func TestCPUHTTPExactStatusAndPartial429Cursor(t *testing.T) {
 				t.Error("status used latest")
 			}
 			cpuJSON(t, w, cpuStatusResponse{Status: json.RawMessage(`"COMPLETE"`)})
-		case "/v1/kernels.KernelsApiService/ListKernelFiles":
+		case "/v1/kernels.KernelsApiService/ListKernelSessionOutput":
 			var request cpuFilesRequest
 			contracts.Decode(r.Body, &request)
 			if request.VersionLabel != "v7" || request.PageSize != MaxOutputEntries {
 				t.Error("unbounded/latest files")
 			}
-			size := int64(3)
 			switch mode.Load() {
 			case 0:
 				w.Header().Set("Retry-After", "11")
 				w.WriteHeader(429)
-				cpuJSON(t, w, cpuListFilesResponse{Files: []cpuFile{{Name: "compact/candidates/" + contracts.Hash([]byte("candidate")) + ".json", Size: &size}}, NextPageToken: "next"})
+				cpuJSON(t, w, cpuOutputResponse{Files: []cpuOutputFile{{FileName: "compact/candidates/" + contracts.Hash([]byte("candidate")) + ".json"}}, NextPageToken: "next"})
 			case 1:
 				w.WriteHeader(410)
-				cpuJSON(t, w, cpuListFilesResponse{})
+				cpuJSON(t, w, cpuOutputResponse{})
 			case 2:
-				cpuJSON(t, w, cpuListFilesResponse{Files: []cpuFile{{Name: "compact/bundle.json", Size: &size}, {Name: "../escape", Size: &size}}, NextPageToken: "must-not-advance"})
+				cpuJSON(t, w, cpuOutputResponse{Files: []cpuOutputFile{{FileName: "compact/bundle.json"}, {FileName: "../escape"}}, NextPageToken: "must-not-advance"})
 			}
 		default:
 			t.Error("unexpected endpoint", r.URL.Path)
@@ -464,6 +463,119 @@ func TestCPUHTTPExactStatusAndPartial429Cursor(t *testing.T) {
 	page, e = p.ListOutputs(context.Background(), ref, "current")
 	if e == nil || len(page.Entries) != 1 || page.Cursor != "current" {
 		t.Fatal("corrupt later entry lost good prefix", page, e)
+	}
+}
+func TestCPUHTTPLiteralSessionOutputPathsWithoutLengths(t *testing.T) {
+	_, input, source := cpuFixture(t)
+	hash := contracts.Hash([]byte("same basename, distinct logical directories"))
+	var calls atomic.Int64
+	var server *httptest.Server
+	server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path == "/v1/kernels.KernelsApiService/ListKernelFiles" {
+			// Actual UI listing shape: duplicate basenames and sizes that are not
+			// the 51-byte synthetic payloads. It must never be used for transport.
+			w.Write([]byte(`{"files":[
+				{"name":"canary.txt","size":893,"creationDate":"9:42 pm, Friday 27 November 2026 UTC"},
+				{"name":"canary.txt","size":893,"creationDate":"9:42 pm, Friday 27 November 2026 UTC"},
+				{"name":"diagnostic.json","size":906,"creationDate":"9:42 pm, Friday 27 November 2026 UTC"}
+			]}`))
+			t.Error("UI inventory used instead of session output paths")
+			return
+		}
+		if r.URL.Path != "/v1/kernels.KernelsApiService/ListKernelSessionOutput" {
+			t.Error("inventory URL/log fetched", r.URL.Path)
+			http.Error(w, "unexpected", 500)
+			return
+		}
+		var request cpuFilesRequest
+		if e := contracts.Decode(r.Body, &request); e != nil {
+			t.Error(e)
+		}
+		if request.UserName != "owner" || request.KernelSlug != "planned-private" || request.VersionLabel != "v7" || request.PageSize != MaxOutputEntries || request.PageToken != "" {
+			t.Error("session listing not exact/bounded", request)
+		}
+		// Literal HTTP JSON: url/fileName and log; NO size or nextPageToken.
+		// URLs are deliberately not an alternate transport/cache authority.
+		url := server.URL + "/must-not-use?signature=fake"
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"files":[
+			{"url":"` + url + `","fileName":"compact/candidates/` + hash + `.json"},
+			{"url":"` + url + `","fileName":"compact/finals/` + hash + `.json"},
+			{"url":"` + url + `","fileName":"outside/log.txt"}
+		],"log":"provider log is not finite publication"}`))
+	}))
+	defer server.Close()
+	provider, e := NewCPUHTTP(cpuConfig(server, &input, source))
+	if e != nil {
+		t.Fatal(e)
+	}
+	page, e := provider.ListOutputs(context.Background(), Ref{Owner: "owner", Slug: "planned-private", Version: 7, Private: true}, "")
+	if e != nil || len(page.Entries) != 2 || page.Cursor != "" || page.Complete || calls.Load() != 1 {
+		t.Fatal("literal session inventory lost or fabricated completion", page, e)
+	}
+	for i, kind := range []string{"candidates", "finals"} {
+		if page.Entries[i].Path != kind+"/"+hash+".json" || page.Entries[i].Size != nil {
+			t.Fatal("basename conflation or invented payload size", page.Entries)
+		}
+	}
+}
+func TestCPUHTTPReservedHousekeepingUnknownIsNotZero(t *testing.T) {
+	zero, one, negative := int64(0), int64(1), int64(-1)
+	for _, size := range []*int64{nil, &zero} {
+		if !cpuHousekeeping(".hermes-publication.lock", size) {
+			t.Fatal("exact reserved lock rejected", size)
+		}
+	}
+	for _, size := range []*int64{&one, &negative} {
+		if cpuHousekeeping(".hermes-publication.lock", size) {
+			t.Fatal("known invalid/nonzero lock ignored", *size)
+		}
+	}
+	digest := contracts.Hash([]byte("pending logical path"))
+	for _, size := range []*int64{nil, &zero, &one} {
+		if !cpuHousekeeping("pending/"+digest, size) {
+			t.Fatal("exact pending path not ignored")
+		}
+	}
+	for _, name := range []string{".unknown", ".hermes-publication.lock/extra", "pending/not-a-digest", "pending/" + digest + "/extra", "pending/" + strings.ToUpper(digest)} {
+		if cpuHousekeeping(name, nil) {
+			t.Fatal("arbitrary housekeeping path ignored", name)
+		}
+	}
+}
+func TestCPUHTTPSessionInventoryDuplicatesAndBounds(t *testing.T) {
+	_, input, source := cpuFixture(t)
+	for _, mode := range []string{"duplicate", "entry-bound", "cursor-bound"} {
+		t.Run(mode, func(t *testing.T) {
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1/kernels.KernelsApiService/ListKernelSessionOutput" {
+					t.Error("wrong inventory endpoint", r.URL.Path)
+				}
+				result := cpuOutputResponse{Files: []cpuOutputFile{{FileName: "compact/bundle.json"}}, NextPageToken: "must-not-advance"}
+				switch mode {
+				case "duplicate":
+					result.Files = append(result.Files, cpuOutputFile{FileName: "compact/bundle.json"})
+				case "entry-bound":
+					result.Files = make([]cpuOutputFile, MaxOutputEntries+1)
+				case "cursor-bound":
+					result.NextPageToken = strings.Repeat("x", 4097)
+				}
+				cpuJSON(t, w, result)
+			}))
+			defer server.Close()
+			provider, e := NewCPUHTTP(cpuConfig(server, &input, source))
+			if e != nil {
+				t.Fatal(e)
+			}
+			page, e := provider.ListOutputs(context.Background(), Ref{Owner: "owner", Slug: "planned-private", Version: 7, Private: true}, "retained")
+			if e == nil || page.Complete {
+				t.Fatal("invalid inventory accepted", page, e)
+			}
+			if mode == "duplicate" && (len(page.Entries) != 1 || page.Entries[0].Size != nil || page.Cursor != "retained") {
+				t.Fatal("duplicate lost good prefix or advanced cursor", page)
+			}
+		})
 	}
 }
 func TestCPUHTTPFreshSignedURLNoAuthLeakAndCancellation(t *testing.T) {
@@ -604,16 +716,15 @@ func TestCPUHTTPCompactPrefixListsLogicalNamesAndOpensExactSavedPaths(t *testing
 			defer sink.Close()
 			api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
-				case "/v1/kernels.KernelsApiService/ListKernelFiles":
-					size, zero := int64(3), int64(0)
-					files := []cpuFile{}
+				case "/v1/kernels.KernelsApiService/ListKernelSessionOutput":
+					files := []cpuOutputFile{}
 					for _, name := range logical {
-						files = append(files, cpuFile{Name: prefix + "/" + name, Size: &size})
+						files = append(files, cpuOutputFile{FileName: prefix + "/" + name})
 					}
-					files = append(files, cpuFile{Name: prefix + "/.hermes-publication.lock", Size: &zero}, cpuFile{Name: prefix + "/pending/" + contracts.Hash([]byte("finished")), Size: &zero}, cpuFile{Name: prefix + "/pending/" + contracts.Hash([]byte("interrupted")), Size: &size}, cpuFile{Name: prefix + "-other/finals/" + hash + ".json", Size: &size}, cpuFile{Name: "outside/log.txt", Size: &size})
+					files = append(files, cpuOutputFile{FileName: prefix + "/.hermes-publication.lock"}, cpuOutputFile{FileName: prefix + "/pending/" + contracts.Hash([]byte("finished"))}, cpuOutputFile{FileName: prefix + "/pending/" + contracts.Hash([]byte("interrupted"))}, cpuOutputFile{FileName: prefix + "-other/finals/" + hash + ".json"}, cpuOutputFile{FileName: "outside/log.txt"})
 					w.Header().Set("Retry-After", "9")
 					w.WriteHeader(429)
-					cpuJSON(t, w, cpuListFilesResponse{Files: files, NextPageToken: "next-page"})
+					cpuJSON(t, w, cpuOutputResponse{Files: files, NextPageToken: "next-page"})
 				case "/v1/kernels.KernelsApiService/DownloadKernelOutput":
 					var request struct {
 						OwnerSlug     string `json:"ownerSlug"`
@@ -649,7 +760,7 @@ func TestCPUHTTPCompactPrefixListsLogicalNamesAndOpensExactSavedPaths(t *testing
 				t.Fatal("prefix/housekeeping pinned or lost page", page, e)
 			}
 			for i, entry := range page.Entries {
-				if entry.Path != logical[i] {
+				if entry.Path != logical[i] || entry.Size != nil {
 					t.Fatal("raw saved path leaked to collector", entry.Path)
 				}
 				reader, e := p.OpenOutput(context.Background(), ref, entry.Path)
@@ -681,11 +792,10 @@ func TestCPUHTTPCompactPrefixListsLogicalNamesAndOpensExactSavedPaths(t *testing
 func TestCPUHTTPRejectsUnknownInsideCompactAndBindsPrefix(t *testing.T) {
 	intent, input, source := cpuFixture(t)
 	hash := contracts.Hash([]byte("result"))
-	for _, name := range []string{"compact/.hermes-publication.lock", "compact/pending/not-a-hash", "compact/log.txt", "compact/blobs/" + strings.ToUpper(hash), "compact/finals/" + hash + ".json/extra"} {
+	for _, name := range []string{"compact/pending/not-a-hash", "compact/log.txt", "compact/blobs/" + strings.ToUpper(hash), "compact/finals/" + hash + ".json/extra"} {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				size := int64(1)
-				cpuJSON(t, w, cpuListFilesResponse{Files: []cpuFile{{Name: "compact/bundle.json", Size: &size}, {Name: name, Size: &size}}, NextPageToken: "unsafe-advance"})
+				cpuJSON(t, w, cpuOutputResponse{Files: []cpuOutputFile{{FileName: "compact/bundle.json"}, {FileName: name}}, NextPageToken: "unsafe-advance"})
 			}))
 			defer server.Close()
 			p, e := NewCPUHTTP(cpuConfig(server, &input, source))

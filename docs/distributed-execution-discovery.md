@@ -526,6 +526,34 @@ Mounted input/version binding, Linux agent execution, finite SDK/application beh
 limits, whole-environment termination and reusable capacity remain unqualified. Saved-output
 retrieval from this one failed script does not guarantee survival for every failure mode.
 
+### Explicit-leaf and literal-wire follow-up — November 27
+
+A second private CPU-only, internet-disabled script (`standingtiger/hermes-wire-54b1286f52fb/1`)
+used no dataset, agent or application. Exclusive leaf creation beneath existing `/kaggle` and
+`/kaggle/working`, private/metadata write-and-remove checks, and saved output succeeded. The
+unchanged bootstrap helper reopened those exclusively pre-created leaves; this did not exercise
+its creation branch. Two distinct nested `a/canary.txt` and `b/canary.txt` payloads (51 bytes each)
+and the 518-byte `PASS`/cleanup-`PASS` diagnostic were downloaded and verified.
+
+Literal HTTP captures, with only explicit sensitive spans redacted, confirmed:
+
+- Exact-version `ListKernelFiles` returned duplicate basename-only `canary.txt` entries with
+  numeric sizes 893 and a diagnostic size 906, not the downloaded 51/518-byte payload lengths.
+- `ListKernelSessionOutput` returned full saved-root-relative `fileName` paths, signed `url`
+  fields and a string `log`; sizes and `nextPageToken` were absent. Requests used `userName`,
+  `kernelSlug`, `versionLabel: "v1"` and `pageSize`.
+- `DownloadKernelOutput`, with `ownerSlug`, `kernelSlug`, `versionNumber: 1` and the full saved
+  relative `filePath`, returned HTTP302. A fresh same-version request followed by a separate
+  unauthenticated, cookie-free TLS GET to `https://www.kaggleusercontent.com` returned the exact
+  expected 51 bytes, `Content-Length: 51`, without content encoding. Signed URLs were not logged.
+
+Kaggle acknowledged deletion of this notebook; the temporary authorization snapshot, program,
+helper, downloaded files and redacted capture records were removed after minimal regression
+shapes were transcribed. These observations justify correcting the path/optional
+length adapter contract, not guessing basename joins, treating absence as zero, or weakening
+canonical blob digest/size checks. They do not qualify finite/managed execution, mounted inputs,
+Linux agent/runtime behavior, resource limits, whole-environment exit or reusable capacity.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

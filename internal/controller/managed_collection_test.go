@@ -121,10 +121,11 @@ func mcOwner(t *testing.T, f *finiteFixture) (ManagedSession, contracts.FiniteBu
 	}
 	return owner, envelope
 }
+func mcSize(value int64) *int64 { return &value }
 func mcFile(t *testing.T, p *mcProvider, name string, b []byte) kaggle.OutputEntry {
 	t.Helper()
 	p.files[name] = b
-	return kaggle.OutputEntry{Path: name, Size: int64(len(b))}
+	return kaggle.OutputEntry{Path: name, Size: mcSize(int64(len(b)))}
 }
 func mcCandidate(t *testing.T, p *mcProvider, root string, m contracts.FiniteMember) (kaggle.OutputEntry, string) {
 	t.Helper()
@@ -148,7 +149,7 @@ func TestManagedCollectionGoodPrefixRateLimitRestartAndReplay(t *testing.T) {
 	rateLimit := errors.New("fake 429: retry later")
 	p.files[b.Path] = []byte("{")
 	badB := b
-	badB.Size = 1
+	badB.Size = mcSize(1)
 	p.pages = []mcPage{{page: kaggle.OutputPage{Entries: []kaggle.OutputEntry{a, badB}, Cursor: "page-1", RetryAfter: 100 * time.Millisecond}, err: rateLimit}}
 	mcReady(t, f.c, p)
 	after, err := mcStep(t, f.c, p, f.c.CollectManagedOutputs)
@@ -209,7 +210,7 @@ func TestManagedCollectionRejectsUnboundInventoryBeforeOpening(t *testing.T) {
 			case "path":
 				entry.Path = "logs/credentials.json"
 			case "oversize":
-				entry.Size = contracts.MaxMetadataBytes + 1
+				entry.Size = mcSize(contracts.MaxMetadataBytes + 1)
 			}
 			p.pages = []mcPage{{page: kaggle.OutputPage{Entries: []kaggle.OutputEntry{entry}, Cursor: "next"}}}
 			mcReady(t, f.c, p)
@@ -275,7 +276,7 @@ func TestManagedCollectionTruncationAndForeignCandidateHaveNoAck(t *testing.T) {
 			root := finiteTestOutput(t, env)
 			entry, _ := mcCandidate(t, p, root, env.Bundle.Members[0])
 			if kind == "truncated" {
-				entry.Size++
+				(*entry.Size)++
 			}
 			if kind == "foreign" {
 				var report contracts.CandidateReport
@@ -430,8 +431,9 @@ func TestManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T) {
 	blobA, blobB := "blobs/"+candidateA.Candidate.Files[0].Artifact.Digest, "blobs/"+candidateB.Candidate.Files[0].Artifact.Digest
 	missing := p.files[blobA]
 	delete(p.files, blobA)
-	entryA := kaggle.OutputEntry{Path: finalAName, Size: int64(len(p.files[finalAName]))}
-	entryB := kaggle.OutputEntry{Path: candidateBName, Size: int64(len(p.files[candidateBName]))}
+	// Session-output inventory may omit lengths even for genuine SDK metadata.
+	entryA := kaggle.OutputEntry{Path: finalAName}
+	entryB := kaggle.OutputEntry{Path: candidateBName}
 	p.pages = []mcPage{{page: kaggle.OutputPage{Entries: []kaggle.OutputEntry{entryA, entryB}, Cursor: "prefix"}}}
 	after, err := mcStep(t, c, p, c.CollectManagedOutputs)
 	ack, ackErr := c.FiniteAcknowledgment(ctx, envelope.BundleDigest)
@@ -449,7 +451,7 @@ func TestManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T) {
 	if p.opens[blobB] != 1 {
 		t.Fatal("ACKed sibling payload reread")
 	}
-	p.pages = []mcPage{{page: kaggle.OutputPage{Entries: []kaggle.OutputEntry{{Path: finalBName, Size: int64(len(p.files[finalBName]))}}, Cursor: "done", Complete: true}}}
+	p.pages = []mcPage{{page: kaggle.OutputPage{Entries: []kaggle.OutputEntry{{Path: finalBName}}, Cursor: "done", Complete: true}}}
 	after, err = mcStep(t, c, p, c.CollectManagedOutputs)
 	if err != nil || after.Phase != ManagedClosed || after.ID != owner.ID || after.Cursor != "done" || ingressCount(t, c, "owners") != 0 || ingressCount(t, c, "acceptances") != 0 {
 		t.Fatalf("genuine shared-owner final collection: %+v %v", after, err)

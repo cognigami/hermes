@@ -127,7 +127,7 @@ func (f *cmFixture) serve(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]any{"metadata": map[string]any{"id": 99, "ref": "owner/private-managed", "currentVersionNumber": version, "isPrivate": true, "enableGpu": false, "enableTpu": false, "enableInternet": false, "datasetDataSources": []string{"inputs/qualified-private"}}, "blob": map[string]any{"source": source, "language": "python", "kernelType": "script"}})
 	case "GetKernelSessionStatus":
 		reply(map[string]any{"status": "COMPLETE"})
-	case "ListKernelFiles":
+	case "ListKernelSessionOutput":
 		var request map[string]any
 		json.NewDecoder(r.Body).Decode(&request)
 		if request["versionLabel"] != "v7" {
@@ -142,10 +142,10 @@ func (f *cmFixture) serve(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		files := []map[string]any{}
 		for _, name := range f.names {
-			files = append(files, map[string]any{"name": name, "size": len(f.files[name])})
+			files = append(files, map[string]any{"fileName": name, "url": f.server.URL + "/unused-inventory-url"})
 		}
 		f.mu.Unlock()
-		reply(map[string]any{"files": files, "nextPageToken": ""})
+		reply(map[string]any{"files": files, "log": "ignored notebook log"})
 	case "DownloadKernelOutput":
 		var request map[string]any
 		json.NewDecoder(r.Body).Decode(&request)

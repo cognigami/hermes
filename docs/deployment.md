@@ -40,9 +40,13 @@ The [first separately authorized private environment probe](distributed-executio
 confirmed saved-output writing and exact-version retrieval, but failed on an assumed existing
 `/kaggle/temp` before input verification or agent execution. Its disposable resources were
 cleaned up. The bootstrap now supports creating only explicitly configured writable leaf
-roots under existing canonical real parents; local helper fixtures are not proof that any
-particular Kaggle parent is writable. Linux agent/finite execution, real output-wire
-compatibility, hard limits, whole-notebook termination and reusable capacity remain unqualified. This does not block
+roots under existing canonical real parents. A subsequent filesystem-only Kaggle probe
+confirmed exclusive leaf creation and write/remove checks at its explicitly chosen locations;
+it reopened those leaves through the shared helper rather than testing that helper's creation
+branch. Literal output-RPC and exact-version download facts were also captured, and the
+path/optional-length adapter correction passes local integration tests. Actual Linux agent,
+finite/managed execution, hard limits, whole-notebook termination and reusable capacity
+remain unqualified. This does not block
 independently authorized native-Mac qualification or authorize study workloads.
 
 ## Installation contract

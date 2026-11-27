@@ -106,10 +106,14 @@ func cpuLogicalOutput(name string) bool {
 }
 
 // Frozen SDK finite_output.go writes pending/ + Hash(logicalPath), retaining
-// zero/nonzero interrupted copies. Neither pending files nor the zero-byte
-// publication lock is a result dependency.
-func cpuHousekeeping(name string, size int64) bool {
-	return name == ".hermes-publication.lock" && size == 0 || strings.HasPrefix(name, "pending/") && cpuDigest(strings.TrimPrefix(name, "pending/"))
+// zero/nonzero interrupted copies. Neither exact pending names nor the exact
+// publication lock is a result dependency. Unknown length is not zero-byte
+// evidence; a supplied nonzero lock length still fails ordinary path validation.
+func cpuHousekeeping(name string, size *int64) bool {
+	if size != nil && *size < 0 {
+		return false
+	}
+	return name == ".hermes-publication.lock" && (size == nil || *size == 0) || strings.HasPrefix(name, "pending/") && cpuDigest(strings.TrimPrefix(name, "pending/"))
 }
 
 // ParseCPUPreparedSource recovers the exact immutable stamped source retained
@@ -476,8 +480,8 @@ func (p *CPUHTTP) ListOutputs(ctx context.Context, ref Ref, cursor string) (Outp
 		return page, ErrCursorExpired
 	}
 	request := cpuFilesRequest{ref.Owner, ref.Slug, fmt.Sprintf("v%d", ref.Version), MaxOutputEntries, cursor}
-	var result cpuListFilesResponse
-	err := p.rpc(ctx, "ListKernelFiles", request, &result)
+	var result cpuOutputResponse
+	err := p.rpc(ctx, "ListKernelSessionOutput", request, &result)
 	var httpError *CPUHTTPError
 	if errors.As(err, &httpError) {
 		page.RetryAfter = httpError.RetryAfter
@@ -495,19 +499,18 @@ func (p *CPUHTTP) ListOutputs(ctx context.Context, ref Ref, cursor string) (Outp
 	}
 	seen := map[string]bool{}
 	for _, file := range result.Files {
-		if !contracts.ValidPath(file.Name) || path.Clean(file.Name) != file.Name {
+		if !contracts.ValidPath(file.FileName) || path.Clean(file.FileName) != file.FileName {
 			page.Cursor = cursor
 			return page, errors.Join(err, errors.New("unconfined saved output name"))
 		}
-		if !strings.HasPrefix(file.Name, prefix+"/") {
+		if !strings.HasPrefix(file.FileName, prefix+"/") {
 			continue
 		}
-		logical := strings.TrimPrefix(file.Name, prefix+"/")
-		if file.Size == nil || *file.Size < 0 || *file.Size > p.cfg.MaxOutputBytes {
-			page.Cursor = cursor
-			return page, errors.Join(err, errors.New("invalid output file size"))
-		}
-		if cpuHousekeeping(logical, *file.Size) {
+		logical := strings.TrimPrefix(file.FileName, prefix+"/")
+		// Session-output inventory supplies paths, not payload lengths. Its
+		// signed URLs and log are deliberately unused; OpenOutput obtains its
+		// own fresh exact-version redirect and enforces the existing byte cap.
+		if cpuHousekeeping(logical, nil) {
 			continue
 		}
 		if seen[logical] || !cpuLogicalOutput(logical) {
@@ -515,7 +518,7 @@ func (p *CPUHTTP) ListOutputs(ctx context.Context, ref Ref, cursor string) (Outp
 			return page, errors.Join(err, errors.New("unknown compact output path"))
 		}
 		seen[logical] = true
-		page.Entries = append(page.Entries, OutputEntry{Path: logical, Size: *file.Size})
+		page.Entries = append(page.Entries, OutputEntry{Path: logical})
 	}
 	if e := page.Validate(); e != nil {
 		return OutputPage{}, e

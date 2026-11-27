@@ -23,10 +23,17 @@ func TestExactPrivateVersionRequired(t *testing.T) {
 	}
 }
 func TestOutputPageBoundsAndPaths(t *testing.T) {
-	if e := (OutputPage{Entries: []OutputEntry{{Path: "candidates/one.json", Size: 1}}, Cursor: "opaque"}).Validate(); e != nil {
-		t.Fatal(e)
+	one, zero, negative := int64(1), int64(0), int64(-1)
+	for _, size := range []*int64{nil, &zero, &one} {
+		entry := OutputEntry{Path: "candidates/one.json", Size: size}
+		if e := (OutputPage{Entries: []OutputEntry{entry}, Cursor: "opaque"}).Validate(); e != nil {
+			t.Fatal(e)
+		}
+		if entry.Size != size {
+			t.Fatal("unknown length was replaced by a fabricated value")
+		}
 	}
-	for _, page := range []OutputPage{{Entries: []OutputEntry{{Path: "../outside", Size: 1}}}, {Entries: []OutputEntry{{Path: "ok", Size: -1}}}, {Entries: []OutputEntry{{Path: "ok"}, {Path: "ok"}}}, {Entries: make([]OutputEntry, MaxOutputEntries+1)}} {
+	for _, page := range []OutputPage{{Entries: []OutputEntry{{Path: "../outside", Size: &one}}}, {Entries: []OutputEntry{{Path: "ok", Size: &negative}}}, {Entries: []OutputEntry{{Path: "ok"}, {Path: "ok"}}}, {Entries: make([]OutputEntry, MaxOutputEntries+1)}} {
 		if page.Validate() == nil {
 			t.Fatal("invalid page accepted")
 		}

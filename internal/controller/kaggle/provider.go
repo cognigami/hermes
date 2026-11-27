@@ -172,7 +172,9 @@ func (o Observation) Validate(ref Ref, key, digest string) error {
 
 type OutputEntry struct {
 	Path string
-	Size int64
+	// Nil means the provider did not supply a payload length. A pointer to
+	// zero is a known empty file; absence never fabricates a byte count.
+	Size *int64
 }
 type OutputPage struct {
 	Entries    []OutputEntry
@@ -187,7 +189,7 @@ func (p OutputPage) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, e := range p.Entries {
-		if !contracts.ValidPath(e.Path) || e.Size < 0 || seen[e.Path] {
+		if !contracts.ValidPath(e.Path) || (e.Size != nil && *e.Size < 0) || seen[e.Path] {
 			return errors.New("invalid output entry")
 		}
 		seen[e.Path] = true
