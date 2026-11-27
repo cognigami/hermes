@@ -21,6 +21,8 @@ const MaxNotebookSourceBytes = MaxPreparedSourceBytes
 // select these paths, executable bindings or artifact limits. Dataset readiness,
 // mount/version attachment and executable permissions require independent
 // qualification; a rendered source or matching bytes establishes none of them.
+// Input/saved roots and writable-root parents must already exist. The bootstrap
+// may create only the configured private, metadata and publication leaf roots.
 type TrustedBootstrapSpec struct {
 	Input               ProvisionedCPUInput
 	SubmissionKey       string
@@ -232,6 +234,24 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 	return BindCPUPreparedSource(binding, notebookPrefix+base64.StdEncoding.EncodeToString(encoded)+notebookSuffix)
 }
 
+// Shared literally with the bootstrap so directory behavior can be exercised
+// without executing an agent or an application.
+const notebookDirectories = `def directory(name):
+    p = pathlib.Path(name)
+    if not p.is_dir() or p.is_symlink() or str(p.resolve()) != name:
+        raise RuntimeError("prequalified real directory unavailable")
+    return p
+
+def writable_directory(name):
+    p = pathlib.Path(name)
+    directory(str(p.parent))
+    try:
+        p.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    return directory(name)
+`
+
 const notebookPrefix = `# Hermes fixed finite CPU bootstrap. Source only; no attachment/readiness proof.
 import base64, hashlib, json, os, pathlib, stat, subprocess, sys
 CONFIG = json.loads(base64.b64decode("`
@@ -242,18 +262,14 @@ ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 os.environ.clear()
 os.environ.update(ENV)
 
-def directory(name):
-    p = pathlib.Path(name)
-    if not p.is_dir() or p.is_symlink() or str(p.resolve()) != name:
-        raise RuntimeError("prequalified real directory unavailable")
-    return p
-
+` + notebookDirectories + `
 input_root = directory(CONFIG["input_root"])
 saved_root = directory(CONFIG["saved_working_root"])
-metadata_root = directory(CONFIG["metadata_directory"])
-# Private/public roots are explicitly provisioned deployment paths, not mirrors.
-private_root = directory(CONFIG["private_root"])
-publication_root = directory(CONFIG["publication_root"])
+# Only these exact trusted leaf roots may be created. No parent creation,
+# fallback locations, permission changes or private/saved mirroring.
+metadata_root = writable_directory(CONFIG["metadata_directory"])
+private_root = writable_directory(CONFIG["private_root"])
+publication_root = writable_directory(CONFIG["publication_root"])
 
 for item in CONFIG["artifacts"]:
     name, ref = item["path"], item["artifact"]

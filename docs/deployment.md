@@ -39,8 +39,10 @@ Keep the existing staged bundle and supplied settings immutable. If current-sour
 The [first separately authorized private environment probe](distributed-execution-discovery.md#16-first-authorized-private-kaggle-environment-probe--november-27)
 confirmed saved-output writing and exact-version retrieval, but failed on an assumed existing
 `/kaggle/temp` before input verification or agent execution. Its disposable resources were
-cleaned up. Linux agent/finite execution, real output-wire compatibility, hard limits,
-whole-notebook termination and reusable capacity remain unqualified. This does not block
+cleaned up. The bootstrap now supports creating only explicitly configured writable leaf
+roots under existing canonical real parents; local helper fixtures are not proof that any
+particular Kaggle parent is writable. Linux agent/finite execution, real output-wire
+compatibility, hard limits, whole-notebook termination and reusable capacity remain unqualified. This does not block
 independently authorized native-Mac qualification or authorize study workloads.
 
 ## Installation contract
