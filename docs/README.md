@@ -1,6 +1,6 @@
 # Hermes
 
-Hermes is a standalone Go execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions. Perry is the first intended consumer, not the owner of Hermes.
+Hermes is a standalone Go-implemented execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions. Perry is the first intended consumer, not the owner of Hermes.
 
 The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows and GPU execution are outside the first release.
 
@@ -8,9 +8,13 @@ The first-release design covers one macOS coordinator, independently supervised 
 exchange and local workflow continuation are implemented and reviewed within supplied-input scope.
 Fixed-profile CPU planning, compact publication, notebook-source/HTTP components and explicit local
 managed CPU integration and opt-in activation for one supplied-input session are implemented.
-Native Mac rehearsal prerequisites are documented; physical-host, live Kaggle and target qualification
-remain pending.
-No general process-tree or hard resource enforcement is claimed. See the task ledger for reviewed scope.
+One operator-mediated synthetic Kaggle CPU computation ran through the Go agent/application;
+ordinary finite import and native application validation accepted its result. Automatic managed-service
+execution, Python/Perry application support and physical-Mac qualification remain unproven.
+No general process-tree or hard resource enforcement is claimed. Further implementation is paused;
+the Kaggle runner choice remains unresolved. See the task ledger for scope and
+[the trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28)
+for the demonstrated path and its limits.
 
 ## Working documents
 

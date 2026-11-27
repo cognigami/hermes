@@ -36,23 +36,30 @@ Keep the existing staged bundle and supplied settings immutable. If current-sour
 
 ## Kaggle qualification boundary
 
-The [first separately authorized private environment probe](distributed-execution-discovery.md#16-first-authorized-private-kaggle-environment-probe--november-27)
-confirmed saved-output writing and exact-version retrieval, but failed on an assumed existing
-`/kaggle/temp` before input verification or agent execution. Its disposable resources were
-cleaned up. The bootstrap now supports creating only explicitly configured writable leaf
-roots under existing canonical real parents. A subsequent filesystem-only Kaggle probe
-confirmed exclusive leaf creation and write/remove checks at its explicitly chosen locations;
-it reopened those leaves through the shared helper rather than testing that helper's creation
-branch. Literal output-RPC and exact-version download facts were also captured, and the
-path/optional-length adapter correction passes local integration tests. Actual Linux agent,
-finite/managed execution, hard limits, whole-notebook termination and reusable capacity
-remain unqualified. A later input probe verified the exact agent/marker bytes at its mounted
-input path, but the agent had mode `0666` and was rejected before launch. Uploaded artifacts
-therefore cannot be assumed executable. The bootstrap now explicitly deploys approved
-executables within its declared sealed-baseline portion; that mechanism passes local checks,
-but real deployment-filesystem execution still needs qualification. It is not an ad-hoc
-chmod/copy fallback. This does not block independently
-authorized native-Mac qualification or authorize study workloads.
+The current backend runs a generated Python bootstrap, the Go finite agent and an approved
+application runtime. The controller stays on the Mac; an issued batch does not require a live
+controller connection during execution. Uploaded files are not assumed executable: the bootstrap
+creates only configured writable leaves and deploys verified executable copies within the original
+sealed-baseline allowance, not an error-triggered chmod/copy fallback.
+
+One [real synthetic CPU computation](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28)
+exercised that generated bootstrap, Linux agent and Go application, including deployed executable
+copies and compact saved output. Operator-mediated exact-version submission/retrieval followed by
+ordinary finite import and native application validation produced one accepted, quiescent unit.
+Its notebook and dataset were positively delete-acknowledged; disposable local trial material was
+removed. Earlier probes and their limitations remain in the historical investigation, not deployment
+prerequisites to repeat.
+
+This does **not** qualify automatic managed-service operation, Python/Perry applications, universal
+mount layouts or exact mounted-version semantics, hard resource limits, failure recovery, rollover,
+whole-notebook termination or reusable capacity. A genuine member final does not release the external
+notebook slot; raw provider completion and logical deletion are not whole-environment exit proof.
+Physical-Mac qualification remains separate and unperformed.
+
+A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/
+completion files is an unresolved, unimplemented alternative; see [design §12](design.md#managed-finite-sessions).
+No arbitrary Kaggle-language compatibility or Perry integration is claimed. Current authority is
+cleanup/documentation only: neither more agent deployment trials nor a backend rewrite is released.
 
 ## Installation contract
 

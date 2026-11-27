@@ -575,6 +575,69 @@ owned SDK resumable-state files were absent. The next deployment correction must
 provide any executable copies and account for their physical bytes before writing them—not
 silently enlarge the metadata allowance or treat a runtime failure as permission for a fallback.
 
+## 17. First real finite synthetic Kaggle computation — November 28
+
+One separately authorized private CPU-only, internet-disabled notebook ran as
+`standingtiger/hermes-compute-83719c1e101e/1` (kernel `147952736`). It replaced the
+unsubmitted installed-agent-only probe: no separate version-only job was launched.
+The local controller sealed one unit through its ordinary authenticated submission and
+fixed-profile planning APIs. The generated Python bootstrap deployed the Go agent and
+Go synthetic application, then ran the existing finite executor. No controller or
+credentials were shipped to Kaggle; this was not a Python study or a Perry integration.
+
+- Private input dataset `standingtiger/hermes-input-83719c1e101e` contained the verified
+  15,800,293-byte agent, 3,348,218-byte Linux synthetic runtime and 112-byte marker.
+  A single ZIP upload expanded to the expected `blobs/<runtime-digest>` hierarchy;
+  readiness and the listed filenames/sizes were checked before sealing. The generated
+  source was 21,426 bytes, SHA256
+  `d1842593767c84c113fa8e5319662ec06ad062924d1e16423c656b96de105aed`.
+- The synthetic controller configuration declared four CPU cores, 512 MiB RAM and
+  32 MiB spool, including a 24 MiB baseline with a 20 MiB executable/metadata
+  deployment portion and an 8 MiB assignment allocation. Original stop/terminate/
+  handoff offsets were 120/180/300 seconds; the provider timeout request was
+  120 seconds. These test-specific values are not measured quotas, operator
+  production policy, hard-enforcement evidence or production defaults.
+- Unit `tiny-83719c1e` computed SHA256 of `unit_id + ":" + spec_digest`. Its
+  183-byte result contained the precomputed expected value
+  `b84dbb023e2ca978a775fa5e4d42e2c07dda83fea3dd73557e551b1bf72bcb18`.
+  Exact-version official CLI retrieval obtained the result blob, bundle, candidate
+  and genuine SDK final. The final recorded process start, completion of the sole
+  unit and positive member quiescence, with no interrupted or never-started units.
+- Ordinary `ImportFiniteDirectory` durably acknowledged the raw candidate and final;
+  the native application validator then accepted the result. Final status was one
+  unit, one acceptance, quiescent, zero validation failures/conflicts/uncertain
+  assignments. The validator loop was canceled/joined and the local controller closed.
+  The managed notebook slot remained held and execution-terminal false: member
+  completion did not manufacture whole-notebook termination or reusable capacity.
+
+This demonstrates one real agent-backed finite computation and canonical result acceptance.
+Staging, submission and retrieval were operator-mediated; it does **not** qualify the
+assembled automatic managed service, rollover, Python/Perry applications, mounted-version
+semantics, hard limits, failure recovery or whole-environment termination. The observed
+mount and writable paths apply to this fixture, not a general discovery/default policy.
+
+Kaggle positively acknowledged deletion of the owned notebook and dataset before the
+pause. During the subsequent cleanup-only release, the remaining owned local source,
+helpers, configs, controller catalog/database, logs and downloaded output were removed.
+The larger input copies/archive had already been removed. Original `dist` build artifacts,
+historical service trials/settings, shared caches and unrelated files were preserved.
+Discarding this isolated test database is not a session-slot-release mechanism or a
+production-state purge procedure. Only this factual summary remains as trial documentation;
+logical cloud deletion does not prove physical erasure or external capacity release.
+
+### Architecture lesson and pause boundary
+
+Reusing the Mac Go executor on Kaggle was an implementation choice, not a Kaggle
+requirement. The coordinator pursued its deployment problems without first establishing
+why a notebook that runs Python and writes result/completion files was insufficient.
+That added probes, implementation work, time and cost contrary to the explicit simplicity
+instructions. The successful computation proves feasibility, not necessity of that runner.
+A notebook-only backend can be considered without discarding the controller or job/result
+contracts; it is not implemented or selected by this trial. Current behavior and the open
+runner choice are recorded in [design §12](design.md#managed-finite-sessions).
+The operator subsequently limited authority to cleanup/documentation, not more execution
+or implementation. The trial does not authorize another run, a backend rewrite or Perry access.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

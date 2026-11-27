@@ -608,8 +608,10 @@ final dependencies. Only the exact `.hermes-publication.lock` and
 A supplied lock length must be zero; an absent length remains unknown, not proof of an empty
 file. Retained pending files may contain bounded interrupted bytes. Unknown/log/foreign paths inside
 the prefix still fail, preserving prior usable entries/cursor; outside-prefix files are ignored.
-Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures, not an actual
-Kaggle saved-output naming or filesystem-layout qualification.
+Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures. One generated
+notebook also ran with a compact publication prefix and official CLI exact-version retrieval;
+that does not exercise the assembled managed HTTP collector or qualify every mapping/layout.
+See the [deployment boundary](deployment.md#kaggle-qualification-boundary).
 
 The source uses explicit approved mounted agent/runtime/support source paths and verifies their
 named bytes and sizes. Mounted executable permission is not assumed: the agent and runtime
@@ -638,8 +640,11 @@ are not copied without an explicit executable role. All copies and four metadata
 before the agent's build/target/protocol check and the existing `finite-run` **once**, retaining
 original bounds and `WorkersPerSession`. Private state stays outside SavedWorking and compact
 publication inside it. There is no controller client, registration, refill, network installer,
-credential forwarding or cached-output dump. The child environment is allowlisted. Mounted
-version binding, deployment-filesystem executability and unsaved layout still require qualification.
+credential forwarding or cached-output dump. The child environment is allowlisted. One real synthetic
+trial exercised the configured writable layout and deployed agent/Go-runtime execution; this is not
+general application, layout, mounted-version or enforcement qualification. Python/Perry application
+execution remains untested. The Go agent is the current implementation, not a Kaggle requirement;
+the notebook-only alternative remains unresolved and unimplemented (see design §12).
 
 The local config field `metadata_budget_bytes` is replaced by `deployment_budget_bytes`; old or
 simultaneous aliases are rejected rather than silently selecting an authority. Existing local
