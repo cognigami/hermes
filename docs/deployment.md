@@ -58,8 +58,9 @@ Physical-Mac qualification remains separate and unperformed.
 
 A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/
 completion files is an unresolved, unimplemented alternative; see [design §12](design.md#managed-finite-sessions).
-No arbitrary Kaggle-language compatibility or Perry integration is claimed. Current authority is
-cleanup/documentation only: neither more agent deployment trials nor a backend rewrite is released.
+No arbitrary Kaggle-language compatibility or Perry integration is claimed. Local Python-example
+work and runner assessment have resumed; further live trials and a backend rewrite remain unreleased.
+See the implementation plan for the current development slice.
 
 ## Installation contract
 

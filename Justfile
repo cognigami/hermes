@@ -30,6 +30,15 @@ check-linux-synthetic:
     mkdir -p dist/checks/linux-amd64
     GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOAMD64=v1 go build -trimpath -o dist/checks/linux-amd64/hermes-synthetic ./cmd/hermes-synthetic
 
+# Local Python calculation and opt-in native Hermes integration, not Kaggle.
+# Dependency resolution is isolated from the Go project and study environments.
+check-python-study:
+    #!/bin/sh
+    set -eu
+    uv run --no-project --with numpy==2.3.5 python -B -m unittest discover -s examples/python-study -p '*_test.py'
+    # Keep uv's temporary environment alive until its Go-test child finishes.
+    uv run --no-project --with numpy==2.3.5 python -B -c 'import os, subprocess, sys; os.environ["HERMES_TEST_PYTHON_STUDY_INTERPRETER"] = sys.executable; raise SystemExit(subprocess.call(["go", "test", "./internal/controller", "-run", "^TestPythonStudy", "-count=1"]))'
+
 # Explicit Darwin packages; compilation is not target/service qualification.
 build-agent goos goarch:
     #!/bin/sh

@@ -66,6 +66,31 @@ execution, container/effective-resource correctness, a qualified backend, hard
 quotas or Kaggle admission. SDK/controller native-Darwin admission gates remain
 closed to Linux; a successful compile does not authorize deployment or execution.
 
+## Ordinary Python study example
+
+`just check-python-study` checks the small application-neutral example in
+[`examples/python-study`](../examples/python-study/README.md). The recipe uses an isolated
+`uv run --no-project` environment with NumPy 2.3.5 and Python's standard `unittest` runner;
+it does not add Python dependencies to the Go project or install into a study environment.
+The first check tests ordinary Python calculation and CLI output against supplied synthetic
+CSV data. The recipe then passes that environment's `sys.executable` through the explicit
+`HERMES_TEST_PYTHON_STUDY_INTERPRETER` test setting and runs only `TestPythonStudy` in the
+controller package. The uv parent waits for that Go-test child so its temporary Python
+environment survives for the entire check. That local integration uses the existing native
+connected agent with a small example application adapter and independent analytic validator. It does not copy the
+interpreter or reconstruct a Python environment. Default Go tests skip this opt-in check
+when the interpreter setting is absent; a configured but broken environment fails rather
+than silently skipping. The ordinary study function has no Hermes imports or worker protocol.
+The six Python checks and explicit native integration have passed: the controller accepted
+one numerical result and recorded the assignment quiescent. The full Go suite has also
+passed, with the opt-in Python case skipped there and executed separately by this recipe.
+
+These checks are local; they do not qualify Kaggle execution, interpreter relocation,
+dependency deployment, Perry compatibility or a physical multi-Mac setup. Using the existing
+native adapter does not select the Kaggle runner. That decision remains open in
+[design §12](design.md#managed-finite-sessions). Native build/lint/test defaults remain
+unchanged; run this separate recipe when checking the Python example.
+
 ## Metadata and immutable identity
 
 `internal/contracts` is the single Go definition of the implemented wire structs. JSON uses `schema_version: 1`. `Decode` accepts at most 1 MiB, rejects unknown fields, duplicate keys (including case aliases), nesting beyond 64 levels and trailing values. Call the concrete record's `Validate` **after** `Decode`: decoding does not silently apply semantic validation. `ValidateGraph` validates the bounded sealed unit list, duplicate IDs, missing dependencies and cycles before issuance. Graphs/packages/assignments have at most 1024 units; results have at most 1024 declared files. Large data is never embedded in these records.

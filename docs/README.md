@@ -10,9 +10,11 @@ Fixed-profile CPU planning, compact publication, notebook-source/HTTP components
 managed CPU integration and opt-in activation for one supplied-input session are implemented.
 One operator-mediated synthetic Kaggle CPU computation ran through the Go agent/application;
 ordinary finite import and native application validation accepted its result. Automatic managed-service
-execution, Python/Perry application support and physical-Mac qualification remain unproven.
-No general process-tree or hard resource enforcement is claimed. Further implementation is paused;
-the Kaggle runner choice remains unresolved. See the task ledger for scope and
+execution, Kaggle/Perry application support and physical-Mac qualification remain unproven.
+An ordinary NumPy study also passes local native connected-agent execution and independent numerical
+validation through the opt-in Python example check; this does not qualify Python on Kaggle.
+No general process-tree or hard resource enforcement is claimed. Local development has resumed;
+the Kaggle runner choice remains unresolved and further live execution is unreleased. See the task ledger for scope and
 [the trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28)
 for the demonstrated path and its limits.
 

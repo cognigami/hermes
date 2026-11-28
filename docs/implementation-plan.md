@@ -2,26 +2,29 @@
 
 ## Purpose and authority
 
-This is the implementation handoff and temporary task ledger. Implementation is paused;
-the current release is disposable-fixture cleanup and documentation only. Completion of
-this plan does not itself certify a deployment.
+This is the implementation handoff and temporary task ledger. The operator has resumed local
+development. The local Python example, native acceptance check and Kaggle runner-boundary
+assessment are complete within S7-P's scope. Completion of this plan does not certify a deployment.
 [Design](design.md) owns architecture, identities, state transitions and operating contracts;
 [this plan](implementation-plan.md) owns delivery sequence and temporary task status.
 [Coordination](COORDINATION.md) owns delegation, launch, messaging and review rules.
 If implementation exposes a contract problem, resolve it in the design rather than silently changing it here.
 
-**Current authority: cleanup and documentation only.** The operator paused implementation and
-further execution after the separately authorized synthetic Kaggle computation. Remove only owned
-disposable trial material and document verified outcomes, limitations and the unresolved Kaggle runner
-choice. Do not continue implementation, run more probes/workloads, change dependencies, deploy services,
-access Perry or contact sibling projects. The test notebook and dataset already have positive deletion
-acknowledgments; no new provider operation is needed for this cleanup. Existing agents were closed by
-the operator; no fresh agents may be created, and none are needed for this slice. Preserve original build
-artifacts, historical trial settings/packages, user data, shared caches and unrelated working-tree files.
-Any later implementation, backend change or execution requires renewed operator release. Before any
-Perry access, integration or contact, consult the operator; never use a running study as a fixture.
-Sandbox denials remain boundaries: report the exact denied access without another tool/path workaround.
-Neither this plan, a successful trial nor a review expands authority.
+**Current authority: local development, supplied synthetic inputs only.** The operator resumed work
+after the pause. Cleanup and factual documentation of the successful synthetic Kaggle computation are
+already complete; its notebook and dataset have positive deletion acknowledgments. This slice adds
+ordinary Python study code with a real numerical dependency, independent of a particular runner,
+and a source-based assessment of how Hermes should execute it. The opt-in native connected-agent
+check wraps the unchanged study function and has passed real result validation through local mTLS.
+The standalone calculation alone is not Hermes integration; the native check does not choose the
+Kaggle runner or imply that the existing Go agent must stay on Kaggle.
+The notebook-only alternative remains unimplemented and unselected. No new Kaggle submission, provider
+operation, Perry access/contact, deployment, physical-Mac trial or study-data access is released by this
+slice. Reuse existing workers for bounded disjoint tasks; no fresh agent launch is needed. Preserve
+original artifacts, historical trial settings/packages, user data, shared caches and unrelated files.
+Before any Perry access, integration or contact, consult the operator; never use a running study as a
+fixture. Sandbox denials remain boundaries: report exact denied access without another tool/path
+workaround. Neither this plan, a successful trial nor a review expands authority.
 
 Deliver the custom Go controller, agent and CLI: one transactional local SQLite metadata root,
 immutable artifacts, native macOS coordinator and LAN Mac agents, plus managed finite Kaggle CPU sessions.
@@ -69,10 +72,15 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S4 | Aggregate admission and resource recovery | S3 | hermes-foundation (host/resources); hermes-readiness (indexed helpers) | Implemented and reviewed within supplied-input native-Darwin leaf/accounting scope. Agent/controller regressions, aggregate admission, immutable issued rights, both resource-evidence orderings, sufficient bounded retries, retained ingress/spool and child/scratch checks pass; coupled follow-up review clear. No hard quota, arbitrary descendants, real multi-host/service or Linux/Windows/GPU/cloud qualification inferred |
 | S5 | Qualified native build/service packaging | S3; S4 for admission | hermes-integration-review (packaging implementation role) | Both-role uninstall inspectors and trial safety reviewed; four Darwin packages built/checked for the immutable staged snapshot (arm64 compile-only). Native amd64 trial has an explicit resource policy and operator command; privileged service exercise is not yet run. Current-source Darwin arm64 commands also compile in isolated development output without replacing historical packages. Native synthetic compute is rehearsal-ready; physical iMac/Mini, arm64 execution and real LAN/service qualification remain pending |
 | S6 | Finite runner and explicit exchange | S3 | finite worker | Implemented and correctness/engineering reviewed within registered native-Darwin supplied-input leaf scope. Two-member real-mTLS raw/final exchange, partial/repeated import and ACK, no-replay recovery, exact managed-source/ACK accounting and operator HTTP original-rights/tight-budget regressions pass. Repository build/lint/tests pass; controller suite separately passed fresh. Domain validation deliberately not exercised. Linux/cloud/cold-host reservation and service/hard-quota/descendant qualification remain outside this gate; the approved fixed-profile Kaggle CPU planning extension is tracked in S7 |
-| S7 | Managed Kaggle lifecycle | S4, S6 | platform-adapter worker | Implemented and source-reviewed within supplied-input scope: fixed four-core CPU planning, original resource/runtime authority, compact publication, immutable source pins, strict opt-in one-owner service activation, cancellation/join, exact-version path inventory with optional lengths, bounded collection/partial ACK/recovery and baseline-accounted executable deployment. Prior assembled build/lint/tests passed, with fresh coupled suites and cached final reuse reported honestly. One separately authorized real Kaggle CPU computation now passed: a generated Python bootstrap ran the Go agent and Go synthetic application; operator-mediated exact-version retrieval, ordinary finite import and the native application validator produced one accepted/quiescent unit. This is not automatic managed-service, Python/Perry, hard-limit, rollover, whole-environment termination or reusable-capacity qualification. Cloud notebook/dataset deletion was acknowledged; disposable local trial material is cleaned up. See [the factual trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28). The agent-only probe was superseded without submission. The need for a Go agent inside Kaggle is unresolved; a notebook-only alternative is not implemented or approved. Further implementation/execution is paused; do not resume binary deployment probes or treat shared Mac code as a requirement. Automatic dataset staging remains excluded |
+| S7 | Managed Kaggle lifecycle | S4, S6 | platform-adapter worker | Implemented and source-reviewed within supplied-input scope: fixed four-core CPU planning, original resource/runtime authority, compact publication, immutable source pins, strict opt-in one-owner service activation, cancellation/join, exact-version path inventory with optional lengths, bounded collection/partial ACK/recovery and baseline-accounted executable deployment. Prior assembled build/lint/tests passed, with fresh coupled suites and cached final reuse reported honestly. One separately authorized real Kaggle CPU computation now passed: a generated Python bootstrap ran the Go agent and Go synthetic application; operator-mediated exact-version retrieval, ordinary finite import and the native application validator produced one accepted/quiescent unit. This is not automatic managed-service, Python/Perry, hard-limit, rollover, whole-environment termination or reusable-capacity qualification. Cloud notebook/dataset deletion was acknowledged; disposable local trial material is cleaned up. See [the factual trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28). The agent-only probe was superseded without submission. The need for a Go agent inside Kaggle is unresolved; a notebook-only alternative is not implemented or approved. Live execution remains unreleased. Local Python-example work and runner assessment have resumed; do not resume binary deployment probes or treat shared Mac code as a requirement. Automatic dataset staging remains excluded |
+| S7-P | Ordinary Python example and local integration | S2; existing native protocol | existing finite worker; coordinator | Complete within local supplied-synthetic scope: six Python calculation/validator tests and a fresh explicit native connected-agent/mTLS test pass; the independent analytic validator accepts the NumPy regression. Build/lint and one fresh full Go suite pass; source correctness review clear. Interpreter stays in its existing environment; no provider operation, interpreter deployment, physical-host qualification, Perry integration or Kaggle runner selection |
 | S8 | Automatic application successor integration | S3; S7 for rollover integration | hermes-readiness (continuation implementation role) | Core/example, resource bridge and live operator mTLS/CLI/startup integration pass checks and scoped reviews. Production startup/unconfigured restart exercised. Fresh supplied-synthetic three-stage numerical qualification passes independent review and tests through real native-Darwin mTLS/library services, application children, domain validation and automatic 14→55→91 continuation; restart/no-extra-attempt, explicit stop/history and retained allowance-blocked intent checks pass. Not a production CLI/service/cloud/Perry qualification. S7 rollover/usage hooks remain pending |
 | S9 | Operator interface and documentation | S4–S8 | CLI/documentation worker | Incremental controls/docs delivered with prior slices. Fixed-profile CPU planning CLI/operator route and server-owned local approval/configuration are implemented, tested and correctness/engineering reviewed; one operator-mediated finite Kaggle CPU trial passed, but automatic managed operations and final first-release operator qualification remain pending |
 | S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | Not started |
+
+Before further Kaggle Python deployment work, resolve the open execution boundary in design §12:
+use its existing Python environment without assuming interpreter relocation or a Go agent. The native
+Python proof does not make that choice, and another isolated binary/version probe would not resolve it.
 
 Deliver S2 early, then harden its real end-to-end path rather than prebuilding a framework.
 After S3, S4/S5 and S6 can proceed in lanes with disjoint ownership; reserve shared agent/controller
@@ -254,14 +262,13 @@ questions have one home in [design §16](design.md#deferred-follow-ups-dedicated
 
 ## Copyable coordinator start brief
 
-> Hermes is paused. Use `docs/design.md` for current contracts and the unresolved Kaggle runner
-> choice, `docs/implementation-plan.md` for status/authority, and `docs/COORDINATION.md` for workflow.
-> The only current release is owned disposable-fixture cleanup and factual documentation. The real
-> synthetic Kaggle computation passed ordinary result validation; notebook/dataset deletion was
-> acknowledged. Do not run more jobs/probes, resume implementation, redesign a backend, deploy services,
-> access Perry or create fresh agents. Existing agents were closed by the operator and are not needed
-> for cleanup. Preserve original artifacts, historical trials/settings, shared caches and unrelated files.
-> The notebook-only alternative is unimplemented, not an approved rewrite. Any future runner decision
-> must consider omitting the Go agent rather than assuming reuse makes it necessary; the successful
-> synthetic trial proves feasibility, not necessity or Python/Perry compatibility. Report remaining
-> limitations plainly and wait for explicit operator release before continuing work.
+> Hermes local development has resumed. Use `docs/design.md` for current contracts and the unresolved
+> Kaggle runner choice, `docs/implementation-plan.md` for status/authority, and `docs/COORDINATION.md`
+> for workflow. The real synthetic Kaggle computation passed ordinary result validation; cloud deletion,
+> local fixture cleanup and factual documentation are complete. A small application-neutral NumPy
+> study now also passes the explicit local native connected-agent/validator check; its ordinary function
+> remains independent of Hermes. This is not a Kaggle/Perry integration or another cloud trial. Do not submit jobs/probes, operate the provider, deploy
+> services, access Perry or launch fresh agents. Preserve original artifacts, historical trials/settings,
+> shared caches and unrelated files. The notebook-only alternative is unimplemented and unselected;
+> consider omitting the Go agent rather than assuming reuse makes it necessary. Keep claims limited to
+> actual checks and consult the operator before expanding live execution or application scope.
