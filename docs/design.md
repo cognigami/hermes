@@ -484,3 +484,36 @@ The coordinator/implementers resolve routine engineering choices through the [im
 - Define credential/service permissions and supported deployment procedures without turning ordinary scheduling/recovery into operator approval steps.
 
 Escalate actual contract/scope changes, licensing consequences or unavailable required access; do not make optional reuse or routine implementation choices prerequisites for progress. No production run is a smoke-test fixture.
+
+### Deferred follow-ups: dedicated execution and GPU
+
+These are recorded follow-ups, not implemented capabilities or authorization to start work.
+The operator's pre-deployment engineering review will determine which gaps must be closed
+before deployment and which can remain explicitly deferred.
+
+**Adaptive dedicated execution within a finite Kaggle session.** Known application-provided
+memory requirements or thresholds should select dedicated execution upfront, avoiding a
+predictable failure. Beyond that existing resource/exclusivity intent, the proposed local
+runner behavior is to stop admitting competing package processes, wait for active processes
+to finish, run a memory-heavy package alone and resume ordinary concurrency afterward.
+Unrelated notebooks must remain free to run eligible work; dedicating one notebook does
+not mean stopping the fleet. Dedicated execution cannot supply more RAM than that notebook
+has. This proposal is independent of whether the local runner is the Go agent or notebook code.
+
+Autonomously recognizing an unexpected resource shortfall and retrying the package alone
+is an additional, currently unimplemented/unqualified Kaggle capability. It requires a
+specified bounded retry policy and original controller authorization, positive exit of the
+previous attempt, retained per-unit results and ownership, and unchanged unit meaning and
+validation. Do not invent additional memory, attempts, deadlines or work while offline, or
+use arbitrary OOM text as qualified resource evidence. The retry authority/evidence and
+persistence details still need design; existing sealed batches do not implicitly grant them.
+Qualification should include known-heavy work without an initial failure, normal/dedicated/
+normal execution, partial results, failed-attempt reconciliation and insufficient whole-session
+memory. This does not authorize access to the current Perry/WP05D study.
+
+**GPU execution.** GPU remains outside the current first-release boundary and unimplemented/
+unqualified as a Hermes execution path. Follow-up must address explicit device/VRAM budgets,
+application/runtime compatibility and actual target execution/resource/recovery evidence;
+compiling an agent or selecting a GPU notebook does not qualify the application. No account
+quota, GPU availability or study compatibility is assumed. GPU work and adaptive dedicated
+execution are distinct follow-ups, not dependencies automatically requiring a combined release.

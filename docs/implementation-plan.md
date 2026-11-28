@@ -233,10 +233,24 @@ agent restart, acknowledgment loss, retained candidate races, drain, disk-full, 
 finite partial import, shared Kaggle collection/rollover and unattended successor/explicit stop.
 Use application-neutral fixtures; no research dataset, scientific experiment or Perry cutover is implied.
 Independent correctness and engineering/integration reviewers inspect the assembled implementation and evidence.
+Before first deployment, the operator will conduct an engineering review informed by expanding WP05D
+experience. Present the adaptive dedicated-execution gap, GPU deferral and unresolved Kaggle runner
+choice explicitly; do not presume that recorded gaps are accepted for deployment. The review determines
+release-critical versus deferred work and does not authorize accessing a running study.
 **Acceptance:** no unsafe reassignment, lost acknowledged bytes, accepted-prefix replay or payload-heavy status;
 claimed service/process/resource and platform behavior has target evidence. Report missing evidence as a limitation,
 not success. If host/cloud release is absent, finish available engineering and identify the unexercised capabilities;
 do not call mocked integration a certified first release. Resolve concrete findings before relying on the result.
+
+## Recorded follow-ups for pre-deployment engineering review
+
+Recording these items does not resume implementation or authorize trials. Behavioral scope and open
+questions have one home in [design §16](design.md#deferred-follow-ups-dedicated-execution-and-gpu).
+
+| Follow-up | Current status and review question |
+|---|---|
+| Adaptive dedicated package execution in Kaggle | Known demand should select exclusive execution before a predictable failure. Locally switching between shared/dedicated execution, recognizing unexpected resource failure and performing a bounded authorized dedicated retry remain an unimplemented/unqualified Kaggle gap. Determine required first-deployment scope, retry authority and evidence without assuming the Go agent must be retained |
+| GPU execution | Deferred outside the current first release; no implemented/qualified Hermes GPU path. Determine later environment, application/runtime compatibility and device/VRAM admission and recovery scope separately from CPU dedicated execution |
 
 ## Copyable coordinator start brief
 
