@@ -129,8 +129,12 @@ func (s *spool) Close() error {
 		s.db = nil
 	}
 	if s.fs != nil {
-		if err := s.fs.Close(); e == nil {
-			e = err
+		if err := s.fs.Close(); err != nil {
+			if e == nil {
+				e = err
+			} else {
+				e = errors.Join(e, err)
+			}
 		}
 		s.fs = nil
 	}

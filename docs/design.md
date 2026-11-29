@@ -182,6 +182,12 @@ A run moves `active → draining → paused` after confirmed handback, or remain
 
 A package session is an application process, launched by the agent with an explicit executable/argv, runtime artifact reference, working directory, bounded environment and local manifest path. No shell-string interpolation or infrastructure imports of Python/C++ libraries. The application owns compatible builds for each advertised platform.
 
+Controller startup exposes the existing application runtime, validator and resource-profile IDs
+as local operator configuration, with the prior synthetic IDs retained as defaults. Ordered literal
+validator arguments allow an existing interpreter plus application validator script without a shell
+or per-application infrastructure branch. These flags do not grant request-selected argv, register
+new policy/runtime authority or change already issued work.
+
 For reuse without losing unit-boundary control, use a small newline-delimited JSON protocol over stdin/stdout. Stdout is protocol-only; stderr is a separately bounded log stream. Large values go into files, never protocol messages.
 
 - Application emits `ready` after preparation. Preparation itself is cancellable operational work under the assignment budget.
@@ -202,6 +208,13 @@ Application compliance is part of admission: the agent cannot infer safe boundar
 3. A bounded validation queue runs the pinned application validator. Controller scheduling/heartbeats never wait synchronously for it. Validators may inspect large results; this is explicitly measured work.
 4. The first application-valid candidate to commit acceptance atomically establishes the canonical result and dependency changes. Concurrent successful verdicts cannot overwrite that acceptance. Rejecting a candidate preserves the verdict and bytes; further computation follows the recorded retry policy, not an unconditional recomputation.
 5. Agent may discard its transferred copies after raw-publication acknowledgment under retention policy; it need not wait for domain acceptance. It must not delete unpublished results on controller disconnect.
+
+The validator loop checks cancellation before starting a step, then lets each short metadata
+step finish without SQL's automatic context rollback. The external application validator still
+receives the original cancellable context and runs outside either transaction. Callers cancel
+and join the loop before closing controller authority. A completed verdict may be recorded during
+shutdown; this does not issue new work or extend any deadline. Database, cleanup and joined
+fatal errors remain errors rather than being relabeled as cancellation.
 
 Accept the first candidate that passes application validation and commits acceptance; do not pause acceptance or independent work merely because another candidate differs. Validation must establish suitability for downstream use under the pinned unit/spec, including its exact assigned keys, input/history identities and required numerical checks, not just file/envelope correctness. First-valid acceptance chooses a candidate for the same calculation; it must not become model selection based on which scored output wins a race. Arrival order, retry status and worker identity are not reliability scores; Hermes does not invent one.
 
@@ -230,6 +243,18 @@ superseded by terminal/lost-spool resolution must not refund or change a later a
 or blocked reason. Late candidate publication/acceptance remains a separate supported path.
 
 ## 11. Drain, deadlines and interruption
+
+Shutdown cancels and joins owned work before closing the host ledger and root lock. Errors from
+late owned completions, control/delivery loops and handle closure remain structured causes beside
+any primary error. Only an error tree whose every leaf is `context.Canceled` is ordinary explicit
+cancellation; a matching cancellation branch cannot hide an independent failure. This changes
+neither quiescence evidence nor retry/resource authority.
+
+Controller continuation metadata follows the same short-step rule as validation: a step already
+entered may finish its atomic record, while application copying/execution remains cancellable.
+Check the original context before each new reservation or successor step. A completed adapter
+intent retained during shutdown is reused on a later live continuation without rerunning the
+adapter; cancellation does not authorize a fresh logical step or extend issued deadlines.
 
 Every assignment carries `stop_new_units_at`, `terminate_at` and a final `handoff_deadline`, with `stop_new_units_at ≤ terminate_at < handoff_deadline`. These are finite execution/delivery bounds, not a guarantee that a remote collector will be available. Profiles also include a cooperative shutdown interval. Agents use elapsed-time timers after receipt and stop conservatively when deadline/clock validity is uncertain; disconnected/offline deployment must establish usable clocks before execution.
 
@@ -286,16 +311,13 @@ See [development workflows](development.md) for local configuration, commands an
 
 ### Managed finite sessions
 
-**Kaggle runner choice remains unresolved.** The implemented backend generates a Python
-bootstrap that launches the Go finite agent and an approved application runtime. The
-controller stays on the Mac; the issued batch needs no live controller connection while
-running. A Go agent inside Kaggle is an implementation choice, not a Kaggle requirement
-or a requirement that application code be Go. A notebook can instead run Python work
-and write agreed result/completion files for later controller collection and validation.
-That notebook-only alternative is not implemented or selected; shared job/result semantics
-do not by themselves require sharing the Mac executor. The current agent-backed mechanism
-below must not be treated as a settled requirement for future Kaggle execution. No blanket
-support for arbitrary Kaggle-supported languages or ordinary study notebooks is established.
+**The selected Kaggle path retains the Go finite agent.** Its generated Python bootstrap
+launches the agent and an approved application runtime. The controller stays on the Mac;
+the issued batch needs no live controller connection while running. Retaining the agent is
+the current implementation/operator choice, not a Kaggle requirement or a requirement that
+application code be Go. The qualified Python application uses the image's existing interpreter.
+A notebook-only backend is neither implemented nor selected. No blanket support for arbitrary
+Kaggle-supported languages or ordinary study notebooks is established.
 
 The current renderer requires executable sources inside the supplied input root and always
 copies runtime `argv[0]` into the deployment directory. It cannot bind a preinstalled Python
@@ -334,7 +356,7 @@ queue state, completion or capacity release. Invalid/non-object envelopes and re
 errors remain errors. This lets ordinary collection continue while a newly created session
 has not yet emitted a status field.
 
-The CPU HTTP protocol client and deterministic notebook renderer are implemented managed dependencies. The supplied-input library service has passed one real Python/NumPy session with automatic submission, exact-version correlation, collection and ordinary domain acceptance. Earlier interrupted attempts also recovered their original source/execution without resubmission or deadline renewal. This does not qualify installed controller-CLI service operation, automatic dataset staging, arbitrary applications, rollover or unattended capacity replacement. Before submission, the CPU owner pins the exact prepared source in the existing charged, verified artifact catalog. Restart loads that immutable source and binding rather than rerendering old work with changed configuration. A separately retained, unverified exact-version candidate may survive an ambiguous submission; it is not verified execution, observed privacy, readiness or terminal evidence. Only ordinary exact source/version correlation promotes it. Missing candidates remain unknown without latest-version discovery or resubmission. Source preparation remains inside the existing managed-operation lifetime but outside the provider transfer-slot hold, so it uses normal artifact admission without consuming two simultaneous slots. Typed cursor expiry durably resets only the cursor before returning the recoverable error, preserving acknowledged data and partial progress. Genuine SDK finals reconcile member resources, not the external notebook slot; unqualified provider completion or listing EOF leaves that slot held. Input readiness may come only from explicit upfront qualified private-input authority; absent that authority staging is not ready. This does not establish provider attachment or mounted-version guarantees. Submission is single-shot: missing or ambiguous correlation stays unknown, and resolution requires a durably known exact version rather than a latest-version guess or blind resubmission. Raw provider status and listing EOF establish neither environment termination nor output completeness. Credentials remain outside generated source, and signed downloads do not inherit API authorization. Pure source tests, local HTTPS fixtures and cross-compilation do not qualify Python/Linux/Kaggle execution, writable/unsaved layout or permissions.
+The CPU HTTP protocol client and deterministic notebook renderer are implemented managed dependencies. The supplied-input library service has passed one real Python/NumPy session with automatic submission, exact-version correlation, collection and ordinary domain acceptance. Earlier interrupted attempts also recovered their original source/execution without resubmission or deadline renewal. The normal compiled controller/operator commands separately passed artifact upload/submission, planning restart, service-only restart, automatic acceptance, graceful shutdown and offline local-quiescence inspection. This is foreground command proof, not installed service or physical-host qualification; automatic dataset staging, arbitrary applications, rollover and unattended capacity replacement remain unqualified. Before submission, the CPU owner pins the exact prepared source in the existing charged, verified artifact catalog. Restart loads that immutable source and binding rather than rerendering old work with changed configuration. A separately retained, unverified exact-version candidate may survive an ambiguous submission; it is not verified execution, observed privacy, readiness or terminal evidence. Only ordinary exact source/version correlation promotes it. Missing candidates remain unknown without latest-version discovery or resubmission. Source preparation remains inside the existing managed-operation lifetime but outside the provider transfer-slot hold, so it uses normal artifact admission without consuming two simultaneous slots. Typed cursor expiry durably resets only the cursor before returning the recoverable error, preserving acknowledged data and partial progress. Genuine SDK finals reconcile member resources, not the external notebook slot; unqualified provider completion or listing EOF leaves that slot held. Input readiness may come only from explicit upfront qualified private-input authority; absent that authority staging is not ready. This does not establish provider attachment or mounted-version guarantees. Submission is single-shot: missing or ambiguous correlation stays unknown, and resolution requires a durably known exact version rather than a latest-version guess or blind resubmission. Raw provider status and listing EOF establish neither environment termination nor output completeness. Credentials remain outside generated source, and signed downloads do not inherit API authorization. Pure source tests, local HTTPS fixtures and cross-compilation do not qualify Python/Linux/Kaggle execution, writable/unsaved layout or permissions.
 
 **Managed Kaggle execution is the normal first-release path.** The controller's platform adapter stages permitted inputs/runtime, submits private notebook sessions, tracks exact external versions and progress, collects available outputs and routes each member through ordinary publication/validation. Operators approve resource policy and budgets upfront; individual routine submissions and collections do not require manual intervention. A study/application supplies numerical runtimes and validators; the platform adapter does not import Perry scientific logic.
 
@@ -373,7 +395,7 @@ internal/artifacts/        immutable publication and streaming transfer
 internal/platform/         qualified process-tree/resource backends
 ```
 
-Keep SQL/storage code close to controller/agent operations; do not invent repository abstractions for hypothetical alternate databases. The implemented agent-backed finite path reuses agent execution and manifests, not an independent runner. This does not settle the Kaggle runner choice described in §12. Application adapters/runtimes live outside Hermes. Perry integration should implement these contracts explicitly, not move its controller wholesale.
+Keep SQL/storage code close to controller/agent operations; do not invent repository abstractions for hypothetical alternate databases. The implemented agent-backed finite path reuses agent execution and manifests, not an independent runner. The selected agent-backed path and its compatibility limits are described in §12. Application adapters/runtimes live outside Hermes. Perry integration should implement these contracts explicitly, not move its controller wholesale.
 
 ### Optional implementation reuse
 
@@ -435,7 +457,7 @@ requires explicit enable/registration. This selects packaging semantics; scripts
 are still required before qualification. Launchd's default cleanup of the job's process group is not
 proof that descendants in other groups have been contained.
 
-Each `just build-agent <goos> <goarch>` output is a deployment directory containing the target executable and its deployment assets. Persistent-host packages also contain that OS's install/uninstall scripts and required service templates. First-release macOS service packages use `launchd`. The Linux finite/Kaggle package instead contains finite startup assets and does not depend on a persistent Linux service backend.
+Each supported `just build-agent <goos> <goarch>` output is a deployment directory containing the target executable and its deployment assets. Current package targets are Darwin/amd64 and Darwin/arm64; their macOS service assets use `launchd`. Linux finite/Kaggle execution currently uses the separately compiled agent and generated notebook bootstrap, not a persistent Linux service or a qualified Linux deployment package.
 
 - Persistent `darwin` packages include `install.sh` and `uninstall.sh`. Any future persistent Linux target must likewise provide these scripts and qualify its service manager. A future native Windows service target must provide `install.ps1`/`uninstall.ps1` and a service-compatible agent for Service Control Manager. WSL is a Linux deployment, not a Windows service deployment.
 - Scripts run on the target host, require no Go/compiler/`just`, and document required privileges, configuration and installed locations. Package the scripts/templates alongside the binary; do not require the source checkout on the target.
@@ -447,42 +469,16 @@ Keep platform deployment assets under `deploy/agent/<goos>/`; the build copies t
 
 #### Explicit cross-compilation recipe
 
-When the Go module and `cmd/hermes-agent` exist, expose **`just build-agent <goos> <goarch>`**. Both arguments are mandatory, including for a local build, so the build machine's architecture cannot accidentally choose the target. Proposed candidate pairs are `linux/{amd64,arm64}`, `darwin/{amd64,arm64}` and `windows/{amd64,arm64}`; this list identifies targets, **not a claim that their process/resource backends are implemented or admitted**. Build failure on a missing backend must remain a failure, never a no-op enforcement substitute.
+The implemented **`just build-agent <goos> <goarch>`** requires both arguments, including for a local package, so the build machine's architecture cannot accidentally choose the target. Only `darwin/amd64` and `darwin/arm64` are currently accepted; other package targets fail. Development compile-only Linux and Darwin/arm64 checks are documented in [development.md](development.md), and the actual recipes live in `Justfile`. Compilation is not platform admission.
 
 Keep the agent dependency graph buildable with `CGO_ENABLED=0`; use Go/OS-specific backend code rather than introducing a C toolchain requirement into this recipe. This restriction is for the infrastructure agent, not application kernels or the controller's eventual SQLite driver. A dependency requiring cgo would require an explicit revision of this build contract, including target toolchain/ABI requirements.
 
-Proposed `Justfile` recipe (specification only; there is no Go module or runnable recipe in this repository yet):
-
-```just
-# Run on a POSIX build machine with just and the project's pinned Go toolchain.
-build-agent goos goarch:
-    #!/usr/bin/env sh
-    set -eu
-    target_os='{{goos}}'
-    target_arch='{{goarch}}'
-    case "$target_os/$target_arch" in
-        linux/amd64|linux/arm64|darwin/amd64|darwin/arm64|windows/amd64|windows/arm64) ;;
-        *) echo "Unsupported agent target: $target_os/$target_arch" >&2; exit 1 ;;
-    esac
-    suffix=''
-    if [ "$target_os" = windows ]; then suffix='.exe'; fi
-    out="dist/agent/$target_os-$target_arch"
-    mkdir -p "$out"
-    GOOS="$target_os" GOARCH="$target_arch" CGO_ENABLED=0 \
-        GOAMD64=v1 GOARM64=v8.0 \
-        go build -trimpath -o "$out/hermes-agent$suffix" ./cmd/hermes-agent
-    cp -R "deploy/agent/$target_os/." "$out/"
-```
-
-The Go version will be pinned when `go.mod` is introduced, with support for these ISA settings and a documented minimum target OS/kernel matrix. This recipe uses the build machine's Go toolchain; it does not run the cross-compiled program or prove compatibility on the destination. A POSIX builder can produce Windows `.exe` files; Windows build-machine support is not implied by this shell recipe. No compiler/`just` installation on agent hosts is required.
-
-Examples, **after implementation**:
-
-```sh
-just build-agent linux amd64   # dist/agent/linux-amd64/ (binary + finite startup assets)
-just build-agent darwin arm64  # dist/agent/darwin-arm64/ (binary + install/uninstall files)
-just build-agent windows amd64 # dist/agent/windows-amd64/ (binary + install/uninstall files)
-```
+The project pins Go 1.25.5 and cgo-disabled infrastructure builds. Current ISA settings are
+`GOAMD64=v1` and `GOARM64=v8.0`. Recipes use the build machine's toolchain without running
+foreign programs; they do not prove destination compatibility or require a compiler/`just` on
+agent hosts. Persistent Windows and other unimplemented targets remain deferred, not implicit
+package-builder promises. Preserve historical packages until an explicitly selected rebuild and
+qualification; source changes and development compilation do not update those retained packages.
 
 Deploy the selected executable using the existing artifact identity/transport mechanism; do not invent a second binary registry. The release identifies its source/version, target and ISA baseline, Go toolchain version and executable digest. Confirm the agent starts on the actual target and reports the expected platform/protocol before admitting it; then qualify process-tree/resource behavior separately. Matching OS/architecture is necessary, not sufficient. Application Python/C++/CUDA dependencies are neither supplied nor certified by compiling the agent.
 

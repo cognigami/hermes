@@ -126,6 +126,9 @@ func copyWorkflowFile(ctx context.Context, dst, src *os.File, size int64, digest
 }
 
 func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAdapterConfig) (a approvedWorkflowAdapter, result error) {
+	if err := ctx.Err(); err != nil {
+		return a, err
+	}
 	cfg.Argv = append([]string(nil), cfg.Argv...)
 	a = approvedWorkflowAdapter{cfg: cfg}
 	if cfg.Contract == "" || len(cfg.Argv) == 0 || !filepath.IsAbs(cfg.Argv[0]) || cfg.Timeout <= 0 || cfg.MaxMetadataBytes < 1 || cfg.MaxMetadataBytes > contracts.MaxMetadataBytes || cfg.MaxLogBytes < 1 || cfg.MaxLogBytes > contracts.MaxMessageBytes {
@@ -151,7 +154,10 @@ func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAda
 		return a, errors.New("workflow adapter executable must be a regular file")
 	}
 	relative := "workflow-runtime-" + randomID()
-	if err = c.ReserveControllerStorage(ctx, relative, info.Size()); err != nil {
+	if err = ctx.Err(); err != nil {
+		return a, err
+	}
+	if err = c.ReserveControllerStorage(context.WithoutCancel(ctx), relative, info.Size()); err != nil {
 		return a, err
 	}
 	// These bytes (including failed partial copies) remain permanently charged.
@@ -194,6 +200,10 @@ func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAda
 }
 func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkflowAdapter, input contracts.WorkflowAdapterInput) (contracts.WorkflowAdapterOutput, error) {
 	var out contracts.WorkflowAdapterOutput
+	if err := ctx.Err(); err != nil {
+		return out, err
+	}
+	metadata := context.WithoutCancel(ctx)
 	if err := input.Validate(); err != nil {
 		return out, err
 	}
@@ -208,7 +218,10 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 	if err != nil {
 		return out, err
 	}
-	claim, err := c.ReserveControllerChild(ctx, "continuation", input.WorkflowID, minimum)
+	if err := ctx.Err(); err != nil {
+		return out, err
+	}
+	claim, err := c.ReserveControllerChild(metadata, "continuation", input.WorkflowID, minimum)
 	if err != nil {
 		return out, err
 	}
@@ -223,7 +236,10 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 		}
 		return errors.Join(cause, err)
 	}
-	if err = claim.ReserveScratch(ctx, relative, minimum.SpoolBytes); err != nil {
+	if err = ctx.Err(); err != nil {
+		return out, cancelUnstarted(err)
+	}
+	if err = claim.ReserveScratch(metadata, relative, minimum.SpoolBytes); err != nil {
 		return out, cancelUnstarted(err)
 	}
 	dir := filepath.Join(c.cfg.Root, relative)
@@ -265,7 +281,13 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 }
 
 func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdapter, id string) error {
-	tx, err := c.db.BeginTx(ctx, nil)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Complete short metadata steps under the caller's joined ownership, just
+	// like validation. Only the actual adapter/copy receives cancellation.
+	metadata := context.WithoutCancel(ctx)
+	tx, err := c.db.BeginTx(metadata, nil)
 	if err != nil {
 		return err
 	}
@@ -288,7 +310,7 @@ func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdap
 		if err != nil {
 			return err
 		}
-		tx, err = c.db.BeginTx(ctx, nil)
+		tx, err = c.db.BeginTx(metadata, nil)
 		if err != nil {
 			return err
 		}
@@ -300,7 +322,7 @@ func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdap
 			tx.Rollback()
 			return err
 		}
-		tx, err = c.db.BeginTx(ctx, nil)
+		tx, err = c.db.BeginTx(metadata, nil)
 		if err != nil {
 			return err
 		}
@@ -310,7 +332,10 @@ func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdap
 			return err
 		}
 	}
-	return c.createWorkflowSuccessor(ctx, x)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return c.createWorkflowSuccessor(metadata, x)
 }
 
 // RunWorkflows is an optional controller service loop. Startup/HTTP wiring is

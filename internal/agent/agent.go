@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/platform"
 	"os"
 	"path/filepath"
 	"sync"
@@ -170,8 +171,25 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 	// Delivery runs independently of grant progress. Local publication is the only
 	// acknowledgment needed before the next issued unit; outage retains bytes.
 	deliveryCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	deliveryResult := make(chan error, 1)
+	deliveryJoined := false
+	waitDelivery := func() error {
+		err := <-deliveryResult
+		deliveryJoined = true
+		return err
+	}
+	defer func() {
+		cancel()
+		if !deliveryJoined {
+			if err := waitDelivery(); err != nil && !platform.IsPureCancellation(err) {
+				if resultErr == nil {
+					resultErr = err
+				} else {
+					resultErr = errors.Join(resultErr, err)
+				}
+			}
+		}
+	}()
 	go func() { deliveryResult <- r.deliver(deliveryCtx) }()
 	controlCtx, stopControl := context.WithCancel(ctx)
 	controlDone := make(chan error, 1)
@@ -180,7 +198,9 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		if err != nil && controlCtx.Err() == nil {
 			r.mu.Lock()
 			r.j.GateClosed = true
-			r.save()
+			if saveErr := r.save(); saveErr != nil {
+				err = errors.Join(err, saveErr)
+			}
 			r.mu.Unlock()
 		}
 		controlDone <- err
@@ -188,8 +208,12 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 	defer func() {
 		stopControl()
 		e := <-controlDone
-		if resultErr == nil && e != nil && !errors.Is(e, context.Canceled) {
-			resultErr = e
+		if e != nil && !platform.IsPureCancellation(e) {
+			if resultErr == nil {
+				resultErr = e
+			} else {
+				resultErr = errors.Join(resultErr, e)
+			}
 		}
 	}()
 	var executionErr error
@@ -213,7 +237,11 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 			r.terminalPersisted = saveErr == nil
 			r.mu.Unlock()
 			if saveErr != nil {
-				executionErr = saveErr
+				if executionErr == nil {
+					executionErr = saveErr
+				} else {
+					executionErr = errors.Join(executionErr, saveErr)
+				}
 			}
 		}
 	}
@@ -224,7 +252,11 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		r.terminalPersisted = saveErr == nil
 		r.mu.Unlock()
 		if saveErr != nil {
-			executionErr = saveErr
+			if executionErr == nil {
+				executionErr = saveErr
+			} else {
+				executionErr = errors.Join(executionErr, saveErr)
+			}
 		}
 	}
 	if r.admission != nil && r.terminalPersisted {
@@ -237,27 +269,33 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		if uncertain {
 			if err := r.reportReconciliation(ctx); err != nil {
 				cancel()
-				<-deliveryResult
-				return fmt.Errorf("%v; report: %w", executionErr, err)
+				return errors.Join(executionErr, fmt.Errorf("report: %w", err))
 			}
-			if err := <-deliveryResult; err != nil {
-				return fmt.Errorf("%v; delivery: %w", executionErr, err)
+			if err := waitDelivery(); err != nil {
+				return errors.Join(executionErr, fmt.Errorf("delivery: %w", err))
 			}
 			return executionErr
 		}
 		cancel()
-		<-deliveryResult
 		return executionErr
 	}
 	if e := r.reportReconciliation(ctx); e != nil {
 		cancel()
-		<-deliveryResult
+		if executionErr != nil {
+			return errors.Join(executionErr, e)
+		}
 		return e
 	}
-	if e := <-deliveryResult; e != nil {
+	if e := waitDelivery(); e != nil {
+		if executionErr != nil {
+			return errors.Join(executionErr, e)
+		}
 		return e
 	}
 	if e := r.reportResourceStop(ctx); e != nil {
+		if executionErr != nil {
+			return errors.Join(executionErr, e)
+		}
 		return e
 	}
 	r.mu.Lock()
@@ -269,6 +307,9 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 			break
 		}
 		if e = retry(ctx, e); e != nil {
+			if executionErr != nil {
+				return errors.Join(executionErr, e)
+			}
 			return e
 		}
 	}
@@ -278,6 +319,9 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 	controlled := r.j.Control.Revision > 0
 	r.mu.Unlock()
 	if e != nil {
+		if executionErr != nil {
+			return errors.Join(executionErr, e)
+		}
 		return e
 	}
 	if executionErr != nil && !controlled && r.j.ResourceStop == nil {

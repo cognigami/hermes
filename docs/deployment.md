@@ -60,8 +60,13 @@ The supplied-input managed library service subsequently passed one clean Python 
 automatic submission, exact-version correlation, collection and independent numerical acceptance.
 Recovery tests also collected existing jobs from their original pinned source and execution after
 reopening the controller, without resubmission or renewed assignment bounds.
+The [normal compiled controller/operator path](distributed-execution-discovery.md#19-normal-controller-and-operator-cli-qualification)
+also passed: artifact upload and submission, restart with planning approval, CLI sealing with fresh
+original deadlines, then restart with service configuration only. Automatic Python acceptance,
+three graceful controller exits and offline local-quiescence inspection succeeded. This was
+foreground command operation, not installation or launchd execution.
 
-These trials do **not** qualify installed controller-CLI service operation, automatic dataset
+These trials do **not** qualify installed controller-service operation, automatic dataset
 staging, arbitrary Python/Perry applications, universal mount layouts or exact mounted-version
 semantics, hard resource limits, broad failure recovery, rollover, whole-notebook termination
 or reusable capacity. A genuine member final does not release the external
@@ -70,10 +75,10 @@ Physical-Mac qualification remains separate and unperformed.
 
 A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/
 completion files is an unresolved, unimplemented alternative; see [design §12](design.md#managed-finite-sessions).
-No arbitrary Kaggle-language compatibility or Perry integration is claimed. Local Python-example
-work and runner assessment have resumed, and the operator has released private synthetic Kaggle tests
-today. This does not select a replacement backend or authorize Perry/data access. See the
-implementation plan for the current slice and its bounds.
+No arbitrary Kaggle-language compatibility or Perry integration is claimed. The qualified path
+retains the Go agent; no replacement backend is selected or implemented. See the implementation
+plan for the current release scope; supplied-synthetic qualification does not authorize Perry/data
+access, physical-host deployment or scientific study workloads.
 
 ### Managed output download origins
 

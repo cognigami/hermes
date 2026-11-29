@@ -787,6 +787,55 @@ Source correctness review was clear; final build/lint, focused HTTP-provider reg
 passed. Earlier managed failures remain failures/manual salvage, not retroactively counted
 as clean automatic successes.
 
+## 19. Normal controller and operator CLI qualification
+
+After the network outages, the operator renewed the staged qualification. The existing private
+`standingtiger/hermes-input-d452547c60aa` dataset was READY, with the same independently staged
+15,800,293-byte agent, 87-byte CSV and 3,527-byte Python zipapp. No previous notebook submission
+or sealed controller owner existed for this namespace. The retry did not duplicate an ambiguous Save.
+
+A coordinator-owned, bounded driver used only the real compiled `hermes-controller` and `hermes`
+commands plus contract types and standard-library fixture/TLS handling. It did not open the
+controller library, edit SQL, call the provider directly, reconstruct source or import results manually.
+The normal controller startup now accepts the existing runtime, validator and profile identities
+and ordered literal validator arguments, retaining the old synthetic defaults.
+
+One actual invocation completed successfully (31.3 seconds of tool wall time, including driver
+compilation). Its operator sequence was:
+
+1. Start the normal controller; upload the CSV and zipapp with `hermes artifact-put`, use the
+   returned descriptors and submit the one-unit Python regression.
+2. Gracefully stop and wait for exit zero. Restart the same root with the existing CPU planning
+   approval. Invoke `hermes kaggle-cpu-plan` once with fresh original deadlines; validate its full
+   bundle envelope. There were 119 seconds left before its original stop-new-work deadline.
+3. Gracefully stop and wait for exit zero. Restart the same root with **service configuration only**,
+   not planning configuration. The production service performed Save, exact correlation,
+   collection and canonical ingress for `standingtiger/hermes-cli-d452547c60aa`.
+4. Poll normal `hermes status` until `units:1`, `accepted:1`, `quiescent:true`, with zero validation
+   failures, conflicts, uncertain assignments, exhaustion and data loss. The ordinary Python
+   application was checked by its independent native analytical validator. Its collected result
+   was 347 bytes, SHA-256 `5f62c9e322994438833ba26af487f53eaf5f4823816d27454ad214e79f44193b`,
+   identical to the direct and managed-library baselines.
+5. Gracefully stop and wait for exit zero, then run the compiled offline
+   `hermes-controller check-quiescence`: state `quiescent`, unresolved local children zero, exit zero.
+
+Source review caught one qualification-driver error before execution: pending retained validation
+is normal progress, not a failure. Only that false abort predicate was removed; actual failure checks
+and the total bound remained. Production code did not gain an error-swallowing retry mechanism.
+
+This is **foreground compiled-command proof**, not installed launchd-service or physical-host/LAN
+qualification. Operator status does not expose every SDK acknowledgment/source-pin detail, and
+local quiescence does not prove external notebook exit or reusable external capacity. The Go agent
+remained in the Kaggle execution path, using the image's existing Python/NumPy environment.
+
+The owned notebook and input dataset both returned explicit successful deletion acknowledgments.
+The temporary authorization snapshot was removed immediately after the run; after factual
+transcription, all owned local source/helpers, input/archive copies, TLS/CA material, logs and the
+closed isolated controller database/catalog were removed. Original build artifacts, permanent
+examples, the account token, shared caches and historical service settings were preserved.
+Logical deletion is not physical-erasure, notebook-termination or capacity-release proof; discarding
+an isolated test database is not a production state-purge or external-slot-release procedure.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

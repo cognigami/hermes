@@ -264,27 +264,3 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	}
 	return &cpuManagedService{ownerID: cfg.OwnerID, interval: interval, setup: setup, close: transport.CloseIdleConnections}, nil
 }
-
-// Suppress only cancellation in every leaf, never a joined fatal persistence
-// failure merely because another branch contains context.Canceled.
-func pureCancellation(err error) bool {
-	if err == context.Canceled {
-		return true
-	}
-	if many, ok := err.(interface{ Unwrap() []error }); ok {
-		children := many.Unwrap()
-		if len(children) == 0 {
-			return false
-		}
-		for _, child := range children {
-			if !pureCancellation(child) {
-				return false
-			}
-		}
-		return true
-	}
-	if one, ok := err.(interface{ Unwrap() error }); ok {
-		return pureCancellation(one.Unwrap())
-	}
-	return false
-}

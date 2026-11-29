@@ -400,11 +400,13 @@ func (h *host) Close() error {
 		ledgerError = h.spool.Close()
 	}
 	if h.lock != nil {
-		e := h.lock.Close()
-		if ledgerError != nil {
-			return ledgerError
+		if err := h.lock.Close(); err != nil {
+			if ledgerError == nil {
+				ledgerError = err
+			} else {
+				ledgerError = errors.Join(ledgerError, err)
+			}
 		}
-		return e
 	}
 	return ledgerError
 }

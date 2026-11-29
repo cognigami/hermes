@@ -11,14 +11,16 @@ managed CPU integration and opt-in activation for one supplied-input session are
 An ordinary NumPy study passes native local execution and real Kaggle finite execution. One
 supplied-input session also passed automatic managed-library submission, exact-version correlation,
 collection and independent numerical acceptance, including recovery with original source/execution.
+The normal compiled controller/operator commands separately passed planning, service-only restart,
+automatic acceptance, graceful stop and offline local-quiescence inspection.
 The current Kaggle path retains the Go agent and uses Kaggle's own Python; it deploys a small
 application code archive, not an interpreter installation. Installed controller-service operation,
 arbitrary application/Perry support and physical-Mac qualification remain unproven.
-No general process-tree or hard resource enforcement is claimed. Local development has resumed;
-the Kaggle runner choice remains unresolved. The operator has released private synthetic Kaggle
-tests today; this does not authorize Perry or study-data access. See the task ledger for scope and
-[the Python/managed trial summary](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
-for the demonstrated paths, recovery and limits.
+No general process-tree or hard resource enforcement is claimed. Qualification remains
+supplied-input/synthetic; it does not authorize Perry or study-data access. See the task ledger for
+current release scope, [the Python/managed trial summary](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
+and [normal-command qualification](distributed-execution-discovery.md#19-normal-controller-and-operator-cli-qualification)
+for demonstrated paths and limits.
 
 ## Working documents
 

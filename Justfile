@@ -89,6 +89,13 @@ stage-service-trial goos goarch settings:
     if [ -d '{{settings}}/config' ]; then cp -R '{{settings}}/config' "$out/config"; fi
     printf 'Staged only (not executed): %s\n' "$out"
 
+# Fast uncached controller regressions; the full test recipe remains the release gate.
+[positional-arguments]
+test-controller pattern:
+    #!/bin/sh
+    set -eu
+    go test ./internal/controller -run "$1" -count=1
+
 test *paths:
     #!/bin/sh
     set -eu

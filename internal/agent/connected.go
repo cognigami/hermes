@@ -14,7 +14,7 @@ type assignmentCompletion struct {
 	err error
 }
 
-func Run(ctx context.Context, cfg Config) error {
+func Run(ctx context.Context, cfg Config) (resultErr error) {
 	if cfg.Root == "" || cfg.Client == nil || cfg.Client.HTTP == nil || cfg.WorkerID == "" || cfg.SessionID == "" || cfg.Runtime == "" || cfg.Profile == "" || len(cfg.RuntimeArgv) == 0 || cfg.MaxArtifactBytes <= 0 {
 		return errors.New("incomplete agent config")
 	}
@@ -49,7 +49,15 @@ func Run(ctx context.Context, cfg Config) error {
 	if e != nil {
 		return e
 	}
-	defer h.Close()
+	defer func() {
+		if err := h.Close(); err != nil {
+			if resultErr == nil {
+				resultErr = err
+			} else {
+				resultErr = errors.Join(resultErr, err)
+			}
+		}
+	}()
 	for _, r := range h.active {
 		if r.j.Finite != nil {
 			return errors.New("retained finite work requires finite execution/import acknowledgment, not connected polling")
@@ -57,7 +65,23 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	runningCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	defer func() { cancel(); wg.Wait() }()
+	// Each started assignment sends once before wg.Done. At most
+	// maxActiveJournals are outstanding, so all sends fit before draining.
+	done := make(chan assignmentCompletion, maxActiveJournals)
+	defer func() {
+		cancel()
+		wg.Wait()
+		close(done)
+		for completion := range done {
+			if completion.err != nil {
+				if resultErr == nil {
+					resultErr = completion.err
+				} else {
+					resultErr = errors.Join(resultErr, completion.err)
+				}
+			}
+		}
+	}()
 	// Resolve the one durable in-flight poll before recovery can start anything.
 	if h.inventory.Pending != nil {
 		var w contracts.Work
@@ -117,7 +141,6 @@ func Run(ctx context.Context, cfg Config) error {
 		return e
 	}
 	cfg.MaxConcurrent = h.cfg.MaxConcurrent
-	done := make(chan assignmentCompletion, maxActiveJournals)
 	started := map[string]bool{}
 	start := func(r *runner) {
 		id := r.j.Work.Assignment.AssignmentID

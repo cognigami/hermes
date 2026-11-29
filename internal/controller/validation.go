@@ -30,12 +30,20 @@ func (c *Controller) RunValidators(ctx context.Context) error {
 	}
 }
 func (c *Controller) validateNext(ctx context.Context) error {
-	if e := c.cleanupExitedScratch(ctx); e != nil {
+	if e := ctx.Err(); e != nil {
+		return e
+	}
+	// Finish each short metadata step before honoring cancellation. The caller
+	// joins this loop before Close; SQL's automatic context rollback must not
+	// turn ordinary shutdown into an ErrTxDone failure. The application child
+	// below still receives the original cancellable context.
+	metadata := context.WithoutCancel(ctx)
+	if e := c.cleanupExitedScratch(metadata); e != nil {
 		return e
 	}
 	var digest, run, unit string
 	var b []byte
-	tx, e := c.db.BeginTx(ctx, nil)
+	tx, e := c.db.BeginTx(metadata, nil)
 	if e != nil {
 		return e
 	}
@@ -96,7 +104,7 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	} else {
 		verdict, operational = c.invoke(ctx, v, b, definition, claim)
 	}
-	tx, e = c.db.BeginTx(ctx, nil)
+	tx, e = c.db.BeginTx(metadata, nil)
 	if e != nil {
 		return e
 	}

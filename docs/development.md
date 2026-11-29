@@ -11,11 +11,15 @@ Use Pi's provided tools:
 - `build`: discovers `Justfile` recipe `build`; compiles the current `cmd` entrypoints with `CGO_ENABLED=0` into `dist/local/`. These are native development binaries, not qualified deployment packages. Library packages are compiled as entrypoint dependencies and exercised by `test`.
 - `lint`: recipe `lint [paths...]`; formats supplied files/directories with gofmt and runs `go vet ./...`. Without paths it formats `cmd` and `internal`. When coordinating concurrent writers, supply only owned paths. Vet is read-only and repository-wide.
 - `test`: recipe `test [paths...]`; runs `go test ./...` or the supplied repository-relative package directories. Focused example: `internal/contracts`.
+- `just test-controller REGEX`: runs uncached selected controller regressions using Go's test-name
+  filter. For example, `just test-controller '^TestRunValidatorsCancellationCommitContract$'`.
+  This keeps small regression feedback separate from the expensive full controller suite; it is
+  not a substitute for the full `test` release gate.
 - `deps`: discovers `go.mod`; use it for dependency add/remove/update rather than editing dependencies manually.
 
 These recipes are also available directly as `just build`, `just lint [paths...]`, `just test [paths...]`. Run build, lint, then test after changes. The contracts tests compile and launch the two real fixture executables in test-private directories. They exercise stdin/stdout, preparation once for two units, incremental output, explicit local-publication acknowledgments, finish, domain rejection, validator operational failure and controlled preparation/unit process failure.
 
-SQLite selection is **modernc.org/sqlite v1.44.3**, pinned through `deps` in `go.mod`/`go.sum` with its transitive dependencies. The driver is pure Go; the agent remains cgo-free and does not import controller storage. `internal/controller` owns the driver import, SQL and durability settings. The connected local integration tests below exercise SQLite behavior; a fixture build alone is not durability evidence. No copied Dagu source or dependency is used.
+SQLite selection is **modernc.org/sqlite v1.44.3**, pinned through `deps` in `go.mod`/`go.sum` with its transitive dependencies. The driver is pure Go; the agent remains cgo-free and does not import controller storage. `internal/controller` owns its authority database, SQL and durability settings; the agent separately owns its local spool ledger. The connected local integration tests below exercise SQLite behavior; a fixture build alone is not durability evidence. No copied Dagu source or dependency is used.
 
 ### Explicit Darwin packages
 
@@ -158,11 +162,23 @@ this scope. The plan owns subsequent slice gates and implementation status.
 ### Configuration and transport
 
 - Controller flags: `--root`, `--listen` (default `127.0.0.1:8443`), `--ca`, `--cert`, `--key`,
-  `--workers` (comma-separated authorized worker identities), `--validator` (absolute executable path).
-- Agent flags: `--root`, `--worker`, `--session`, `--runtime` (absolute executable path),
-  `--url`, `--ca`, `--cert`, `--key`, plus repeatable `--runtime-arg` for explicit application argv
-  (never shell text). Worker and execution-session identities persist in its spool;
-  do not mint replacement identities to bypass unfinished ownership.
+  `--workers` (comma-separated authorized worker identities), `--validator` (absolute executable path),
+  `--runtime-id`, `--validator-id` and `--profile-id` (application identities and the approved policy
+  profile). Their defaults remain `synthetic-v1`, `synthetic-v1` and `synthetic-local`.
+  Repeat `--validator-arg` for literal ordered arguments placed before Hermes's manifest/root/unit
+  arguments; there is no shell evaluation. Use `--validator-arg=-B` for a leading dash. For the
+  Python example, choose the persistent Python executable with `--validator`, then pass `-B` and
+  the absolute `agent_validator.py` path as separate validator arguments. Empty application
+  identities fail through normal controller configuration validation before root creation.
+- Agent flags: `--root`, `--worker`, `--host-id` (defaults to worker), `--session`,
+  `--runtime` (absolute executable path), `--url`, `--ca`, `--cert`, `--key`, plus repeatable
+  literal ordered `--runtime-arg`. Use `--runtime-arg=-B` for a leading dash; there is no shell
+  evaluation. `--runtime-id` defaults to `synthetic-v1`; `--profile-id` defaults to `synthetic-local`.
+  The IDs must match the submitted application and independently approved resource policy;
+  executable argv remains local deployment configuration. `--max-artifact-bytes` defaults to
+  1 MiB and must be positive and below MaxInt64, like finite execution. A larger artifact limit
+  does not enlarge any spool reservation or resource allowance. Worker and execution-session
+  identities persist in its spool; do not mint replacements to bypass unfinished ownership.
 - CLI: `hermes [--url ... --ca ... --cert ... --key ...] artifact-put <file>`,
   `submit <manifest>`, `status <run>`, `control <json>`, `control-status <run:id|worker:id>`, or
   `lost-spool <json>`. Put flags before the subcommand. A submitted manifest is

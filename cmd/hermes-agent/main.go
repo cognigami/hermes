@@ -10,6 +10,7 @@ import (
 	"hermes/internal/platform"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 )
 
@@ -18,6 +19,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	}
+}
+func appendRuntimeArgument(arguments *[]string, value string) error {
+	if strings.ContainsRune(value, '\x00') {
+		return errors.New("runtime argument contains NUL")
+	}
+	*arguments = append(*arguments, value)
+	return nil
 }
 func run() error {
 	if len(os.Args) > 1 && (os.Args[1] == "finite-run" || os.Args[1] == "finite-ack" || os.Args[1] == "register") {
@@ -46,16 +54,26 @@ func run() error {
 	syntheticMemory := flag.Int64("synthetic-memory-bytes", 0, "synthetic backend memory demand in bytes, zero disables simulation")
 	syntheticPhase := flag.String("synthetic-stop-phase", "unit", "synthetic memory-stop phase: prepare or unit")
 	session := flag.String("session", "", "provisioned stable execution session")
-	runtime := flag.String("runtime", "", "absolute synthetic executable")
+	runtime := flag.String("runtime", "", "absolute application executable")
+	runtimeID := flag.String("runtime-id", "synthetic-v1", "application runtime identity")
+	profileID := flag.String("profile-id", "synthetic-local", "approved application resource profile identity")
+	maximum := flag.Int64("max-artifact-bytes", 1<<20, "maximum individual artifact bytes (positive int64 below MaxInt64)")
 	url := flag.String("url", "https://localhost:8443", "controller URL")
 	ca := flag.String("ca", "", "server CA")
 	cert := flag.String("cert", "", "worker certificate")
 	key := flag.String("key", "", "worker key")
 	var runtimeArgs []string
-	flag.Func("runtime-arg", "one allowlisted runtime argv value (repeatable)", func(s string) error { runtimeArgs = append(runtimeArgs, s); return nil })
-	flag.Parse()
+	flag.Func("runtime-arg", "one literal runtime argv element (repeatable, ordered; use --runtime-arg=-B for a leading dash)", func(value string) error {
+		return appendRuntimeArgument(&runtimeArgs, value)
+	})
+	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
+		return err
+	}
 	if *version {
 		return json.NewEncoder(os.Stdout).Encode(platform.Current())
+	}
+	if *maximum <= 0 || *maximum == 1<<63-1 {
+		return errors.New("max-artifact-bytes must be positive and leave room for overflow-safe length checking")
 	}
 	client, e := agent.NewClient(*url, *ca, *cert, *key)
 	if e != nil {
@@ -63,8 +81,8 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	e = agent.Run(ctx, agent.Config{Root: *root, HostID: *host, SyntheticBackend: *synthetic, SyntheticMemoryBytes: *syntheticMemory, SyntheticPhase: *syntheticPhase, WorkerID: *worker, SessionID: *session, Runtime: "synthetic-v1", Profile: "synthetic-local", RuntimeArgv: append([]string{*runtime}, runtimeArgs...), Client: client, MaxArtifactBytes: 1 << 20})
-	if errors.Is(e, context.Canceled) {
+	e = agent.Run(ctx, agent.Config{Root: *root, HostID: *host, SyntheticBackend: *synthetic, SyntheticMemoryBytes: *syntheticMemory, SyntheticPhase: *syntheticPhase, WorkerID: *worker, SessionID: *session, Runtime: *runtimeID, Profile: *profileID, RuntimeArgv: append([]string{*runtime}, runtimeArgs...), Client: client, MaxArtifactBytes: *maximum})
+	if platform.IsPureCancellation(e) {
 		return nil
 	}
 	return e

@@ -29,6 +29,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/platform"
 )
 
 const cmsFakeAuthorization = "Bearer fake-supplied-service-only"
@@ -190,7 +191,7 @@ func TestCPUManagedPureCancellation(t *testing.T) {
 		{"deadline", context.DeadlineExceeded, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := pureCancellation(tc.err); got != tc.want {
+			if got := platform.IsPureCancellation(tc.err); got != tc.want {
 				t.Fatalf("pureCancellation=%v want%v", got, tc.want)
 			}
 		})
@@ -332,7 +333,7 @@ func TestCPUManagedSnapshotScopePinAndDestination(t *testing.T) {
 	cancel()
 	select {
 	case err = <-done:
-		if !pureCancellation(err) {
+		if !platform.IsPureCancellation(err) {
 			t.Fatal(err)
 		}
 	case <-time.After(5 * time.Second):

@@ -25,7 +25,14 @@ func main() {
 		os.Exit(1)
 	}
 }
-func run() error {
+func appendValidatorArgument(arguments *[]string, value string) error {
+	if strings.ContainsRune(value, '\x00') {
+		return errors.New("validator argument contains NUL")
+	}
+	*arguments = append(*arguments, value)
+	return nil
+}
+func run() (resultErr error) {
 	if len(os.Args) > 1 && os.Args[1] == "check-quiescence" {
 		return runQuiescenceInspection(os.Args[2:], os.Stdout)
 	}
@@ -36,14 +43,23 @@ func run() error {
 	cert := flag.String("cert", "", "server certificate")
 	key := flag.String("key", "", "server key")
 	worker := flag.String("workers", "synthetic-local", "comma-separated permitted workers")
-	validator := flag.String("validator", "", "absolute synthetic validator executable")
+	validator := flag.String("validator", "", "absolute application validator executable")
+	runtimeID := flag.String("runtime-id", "synthetic-v1", "application runtime identity")
+	validatorID := flag.String("validator-id", "synthetic-v1", "application validator identity")
+	profileID := flag.String("profile-id", "synthetic-local", "approved application resource profile identity")
+	var validatorArguments []string
+	flag.Func("validator-arg", "one literal validator argv element (repeatable, ordered; use --validator-arg=-B for a leading dash)", func(value string) error {
+		return appendValidatorArgument(&validatorArguments, value)
+	})
 	policyFile := flag.String("resource-policy", "", "approved versioned resource policy JSON file")
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
 	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
 	cpuServiceFile := flag.String("kaggle-cpu-service-config", "", "optional supplied-owner CPU service configuration JSON")
 	maxArtifactBytes := flag.Int64("max-artifact-bytes", 1<<20, "maximum bytes per artifact (positive int64 below MaxInt64; resource policy still applies)")
-	flag.Parse()
+	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
+		return err
+	}
 	if *version {
 		return json.NewEncoder(os.Stdout).Encode(platform.Current())
 	}
@@ -81,11 +97,15 @@ func run() error {
 	if !pool.AppendCertsFromPEM(b) {
 		return fmt.Errorf("invalid CA")
 	}
-	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: "synthetic-v1", Validator: "synthetic-v1", Profile: "synthetic-local", ValidatorArgv: []string{*validator}, MaxArtifactBytes: *maxArtifactBytes})
+	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes})
 	if e != nil {
 		return e
 	}
-	defer c.Close()
+	defer func() {
+		if err := c.Close(); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if e = configureFiniteRuntimes(ctx, c, *finiteFile); e != nil {
@@ -137,11 +157,11 @@ func run() error {
 		e = nil
 	}
 	stop()
-	if pureCancellation(e) || e == http.ErrServerClosed {
+	if platform.IsPureCancellation(e) || e == http.ErrServerClosed {
 		e = nil
 	}
 	record := func(err error) {
-		if err != nil && !pureCancellation(err) && err != http.ErrServerClosed {
+		if err != nil && !platform.IsPureCancellation(err) && err != http.ErrServerClosed {
 			e = errors.Join(e, err)
 		}
 	}
