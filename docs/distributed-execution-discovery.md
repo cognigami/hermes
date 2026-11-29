@@ -638,6 +638,155 @@ runner choice are recorded in [design §12](design.md#managed-finite-sessions).
 The operator subsequently limited authority to cleanup/documentation, not more execution
 or implementation. The trial does not authorize another run, a backend rewrite or Perry access.
 
+## 18. Ordinary Python study on Kaggle — November 29
+
+The operator released private synthetic Kaggle tests while the study was idle; no Perry
+code, study data or sibling-project contact was used. The first test ran the unchanged
+`examples/python-study/study.py` and its eight-row CSV directly, without an agent or
+controller, in `standingtiger/hermes-python-cbdd4b691272/1` (kernel `148385372`).
+Its 12,308-byte source embedded and verified the exact application/input bytes. It used
+Kaggle's existing `/usr/bin/python3` (CPython 3.13.18) and NumPy 2.1.3, with no installer
+or interpreter copy.
+
+Exact-version retrieval returned a 347-byte result and 718-byte environment record.
+An independent analytic check accepted coefficients approximately `[1.5, 2, -0.5]`,
+residual sum of squares `1.25`, RMSE `sqrt(5/32)` and weighted prediction sum `108`,
+using absolute/relative tolerance `1e-10`. Result identity, SHA256 and length matched;
+private-file cleanup reported true with no errors. Notebook deletion was positively
+acknowledged. The declared 31,815-byte owned-payload bound is not a platform filesystem,
+memory or lifetime quota. These environment observations apply to this test, not a
+universal image/path/version guarantee.
+
+This establishes that the ordinary Python calculation works on that Kaggle environment.
+It does not implement a notebook-only Hermes backend or prove the managed lifecycle.
+
+### The same Python study through the existing finite runner
+
+A second test, `standingtiger/hermes-python-e0a41bf00664/1` (kernel `148386646`),
+ran the same calculation through the unchanged Go finite agent and ordinary controller
+submission/sealing/import/validation APIs. The controller was closed during remote execution.
+A standard 3,528-byte Python zipapp contained the unchanged study and native application
+adapter, plus a small entrypoint requiring Python 3.13 and NumPy 2.1.3 before readiness.
+Its absolute `#!/usr/bin/python3` shebang selected Kaggle's interpreter in place. Only the
+code archive and the already verified 15,800,293-byte Go agent were deployed executable;
+no interpreter, virtual environment or numerical dependency was copied or installed.
+
+The newly owned private input dataset supplied that archive and the 87-byte CSV as blobs.
+Readiness and exact paths/sizes were checked before a fresh one-member seal. The original
+CPU4/512-MiB-RAM/32-MiB-spool test policy included a 24-MiB baseline, 20-MiB deployment
+portion and 128-MiB-RAM/8-MiB-spool unit allocation. Stop/terminate/handoff offsets were
+120/180/300 seconds; the provider timeout request was 120 seconds. These are test-specific
+provisioned allowances, not observations, hard quotas or production defaults.
+
+The generated 22,498-byte source ran the application archive as an executable, including
+under the agent's clean child environment. Exact-version CLI retrieval obtained the genuine
+SDK bundle, candidate, member final and 347-byte result. That result was byte-identical to
+the direct Python result (SHA256 `5f62c9e322994438833ba26af487f53eaf5f4823816d27454ad214e79f44193b`).
+Ordinary finite import acknowledged the raw candidate and final; independent analytic checks
+and the native stdlib application validator accepted one unit. Final status was quiescent
+with zero validation failures, conflicts, uncertain assignments, exhaustion or data loss.
+The member final did not release the external notebook slot or claim whole-environment exit.
+Notebook and dataset deletion were positively acknowledged. After factual transcription,
+all disposable local material from both tests was removed, including source, helpers,
+archive/input copies, downloads and the closed isolated controller database/catalog.
+The independently owned next managed test retains its own runtime copy; original build
+artifacts, permanent examples and shared caches were preserved. Discarding this isolated
+test database is not a production session-slot-release or state-purge procedure.
+
+This qualifies one supplied Python/NumPy application with that observed environment through
+manual finite exchange. It does not select the Go agent as necessary, establish arbitrary
+Python/Perry compatibility, prove an automated managed-service lifecycle or qualify quotas,
+termination, capacity reuse or image/version portability.
+
+### First automatic managed attempt: submitted work, lost creation hint
+
+The separately authorized managed test used a fresh owner/source pin and private notebook
+`standingtiger/hermes-managed-3516f93f5b09/1`. The real Go HTTP service created and ran the
+job, but retained neither a candidate nor verified execution reference; it stayed in
+`submit_intent` until the 240-second local bound. It did not resubmit. Repeated operation
+revisions were local resolve attempts with no known candidate, not proof of repeated remote
+requests. The provider reported that exact version complete.
+
+Exact-version operator retrieval recovered the genuine SDK output. Ordinary finite import
+and the independent native validator accepted its correct 347-byte result, identical to the
+two preceding results. This was **manual salvage**, not automatic managed-service success.
+The notebook was positively delete-acknowledged. Its input dataset remains in use for the
+next independently sealed test; no old assignment window or notebook slot was renewed.
+
+Source inspection identified an unnecessarily exclusive creation-hint condition: the
+client required `SaveKernel.ref` to equal `owner/slug`. A first optional-empty-ref/URL
+hypothesis passed local tests but did not repair the next actual managed attempt,
+`standingtiger/hermes-managed-168ecf1a12eb/1` (kernel `148392394`). A bounded, protected
+literal response capture on that real calculation established the actual shape:
+`ref` was `/code/standingtiger/hermes-managed-168ecf1a12eb`, alongside its exact canonical
+`https://www.kaggle.com/code/...` URL, integer version 1 and positive kernel ID. The first
+attempt's unrecorded reply is not retroactively claimed to have this shape. The speculative
+empty-ref branch was discarded in favor of the observed exact path/URL pair; the original
+full `owner/slug` form remains compatible.
+
+A single exact-version, read-only `GetKernel` call then matched the original pinned source
+byte-for-byte, with explicit private/CPU/internet flags, correct input and version. It
+exposed a second supported wire value: the default CPU `machineShape` was the literal
+string `None`, rather than the client's expected empty string. This does not permit other
+shapes or infer absent false flags. These two observed forms are the basis of the narrow
+codec correction and generic regression fixtures; source/privacy/input/version checks still
+must independently succeed before a creation hint becomes verified execution.
+
+The second managed attempt also did not collect automatically. Its genuine output was
+retrieved from exact version 1 and manually imported/accepted, again with the identical
+347-byte result. Notebook deletion was positively acknowledged. Both failed managed tests
+retained their source pins, original deadlines and held external-slot bookkeeping; neither
+was silently renewed or resubmitted. The input dataset remains for a fresh independent
+qualification owner, not as proof of recovered/reusable notebook capacity.
+
+### Verified managed execution, recovery and clean confirmation
+
+The next independently sealed owner, `standingtiger/hermes-managed-04c94f690c2a/1`,
+successfully submitted and verified its exact private version/source with the corrected
+Save/Get metadata handling. Collection initially rejected a fresh redirect whose origin
+was `https://www.kaggleusercontent.com:443`; the configured allowlist omitted the explicit
+port. Only the local transport approval was corrected. Reopening the same controller with
+the original source pin/execution and unchanged assignment bounds then automatically
+collected genuine raw/final output and accepted one quiescent numerical unit. No new Save,
+manual import, source rerender or deadline renewal was performed for that recovery.
+
+A fresh confirmation, `standingtiger/hermes-managed-c90882576ecf/1`, exposed an early-status
+edge: the client rejected an omitted status field. The official SDK response defaults to
+queued, so a valid object may omit that field. The original startup body was not captured;
+no particular literal body is claimed as observed. The correction preserves omission as
+raw unknown/nonterminal, while continuing to reject non-object/malformed envelopes and
+remote errors. The same verified owner/source/execution then recovered and automatically
+collected/validated its existing result without resubmission or changed rights.
+
+Finally `standingtiger/hermes-managed-8cb5d5178ab5/1` (kernel `148398389`) passed a clean
+managed-library run from its original fresh seal through automatic Save, exact source/private/
+input/version correlation, status/output observation, bounded downloads, canonical blob/
+candidate/final ingress and independent native application validation. The helper completed
+in 24.2 seconds with one accepted/quiescent unit and zero validation failures, conflicts,
+uncertain assignments, exhaustion or data loss. No operator Save, retrieval, import or
+resume was used for this run; only the private input dataset had been staged/qualified
+upfront. Its 22,498-byte source remained pinned at
+`5c2476e3932ac920865ab34f1b70d03baecdfdce254f504c2db963f338c927ca`.
+The automatically collected 347-byte result was identical to the direct baseline.
+
+All successful member finals left external notebook-slot bookkeeping held and execution-
+terminal false. Raw completion, collection success and logical deletion were not promoted
+to whole-environment exit or reusable-capacity evidence. The clean run qualifies one supplied
+Python/NumPy application through the existing agent-backed library service, not installed
+controller-CLI service operation, automatic dataset staging, arbitrary Python/Perry workloads,
+rollover, hard quotas, broad failure recovery or unattended capacity replacement.
+
+All remaining owned notebooks and the reused private input dataset received positive delete
+acknowledgments. Protected authorization snapshots were removed; the original account token,
+permanent examples, build artifacts and shared caches were not altered. All remaining owned
+local trial source, helpers, controller databases/catalogs, input/archive copies, downloaded
+output, CA snapshots, captures and logs were removed after factual transcription. This
+isolated-test cleanup is not a production metadata-purge or external-slot-release mechanism.
+Source correctness review was clear; final build/lint, focused HTTP-provider regressions, the full Go suite
+(fresh controller 180.409 seconds) and the explicit six-case Python/native integration check
+passed. Earlier managed failures remain failures/manual salvage, not retroactively counted
+as clean automatic successes.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

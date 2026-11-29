@@ -8,15 +8,17 @@ The first-release design covers one macOS coordinator, independently supervised 
 exchange and local workflow continuation are implemented and reviewed within supplied-input scope.
 Fixed-profile CPU planning, compact publication, notebook-source/HTTP components and explicit local
 managed CPU integration and opt-in activation for one supplied-input session are implemented.
-One operator-mediated synthetic Kaggle CPU computation ran through the Go agent/application;
-ordinary finite import and native application validation accepted its result. Automatic managed-service
-execution, Kaggle/Perry application support and physical-Mac qualification remain unproven.
-An ordinary NumPy study also passes local native connected-agent execution and independent numerical
-validation through the opt-in Python example check; this does not qualify Python on Kaggle.
+An ordinary NumPy study passes native local execution and real Kaggle finite execution. One
+supplied-input session also passed automatic managed-library submission, exact-version correlation,
+collection and independent numerical acceptance, including recovery with original source/execution.
+The current Kaggle path retains the Go agent and uses Kaggle's own Python; it deploys a small
+application code archive, not an interpreter installation. Installed controller-service operation,
+arbitrary application/Perry support and physical-Mac qualification remain unproven.
 No general process-tree or hard resource enforcement is claimed. Local development has resumed;
-the Kaggle runner choice remains unresolved and further live execution is unreleased. See the task ledger for scope and
-[the trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28)
-for the demonstrated path and its limits.
+the Kaggle runner choice remains unresolved. The operator has released private synthetic Kaggle
+tests today; this does not authorize Perry or study-data access. See the task ledger for scope and
+[the Python/managed trial summary](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
+for the demonstrated paths, recovery and limits.
 
 ## Working documents
 

@@ -50,17 +50,41 @@ Its notebook and dataset were positively delete-acknowledged; disposable local t
 removed. Earlier probes and their limitations remain in the historical investigation, not deployment
 prerequisites to repeat.
 
-This does **not** qualify automatic managed-service operation, Python/Perry applications, universal
-mount layouts or exact mounted-version semantics, hard resource limits, failure recovery, rollover,
-whole-notebook termination or reusable capacity. A genuine member final does not release the external
+A [follow-up Python qualification](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
+ran the ordinary NumPy example both directly and through the existing finite agent. Its approved
+executable was a small Python zipapp selecting Kaggle's existing interpreter by absolute shebang;
+no interpreter or numerical dependency was copied. Both produced identical correct results, and
+ordinary import/native domain validation accepted the finite result.
+
+The supplied-input managed library service subsequently passed one clean Python session with
+automatic submission, exact-version correlation, collection and independent numerical acceptance.
+Recovery tests also collected existing jobs from their original pinned source and execution after
+reopening the controller, without resubmission or renewed assignment bounds.
+
+These trials do **not** qualify installed controller-CLI service operation, automatic dataset
+staging, arbitrary Python/Perry applications, universal mount layouts or exact mounted-version
+semantics, hard resource limits, broad failure recovery, rollover, whole-notebook termination
+or reusable capacity. A genuine member final does not release the external
 notebook slot; raw provider completion and logical deletion are not whole-environment exit proof.
 Physical-Mac qualification remains separate and unperformed.
 
 A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/
 completion files is an unresolved, unimplemented alternative; see [design §12](design.md#managed-finite-sessions).
 No arbitrary Kaggle-language compatibility or Perry integration is claimed. Local Python-example
-work and runner assessment have resumed; further live trials and a backend rewrite remain unreleased.
-See the implementation plan for the current development slice.
+work and runner assessment have resumed, and the operator has released private synthetic Kaggle tests
+today. This does not select a replacement backend or authorize Perry/data access. See the
+implementation plan for the current slice and its bounds.
+
+### Managed output download origins
+
+The CPU HTTP client compares approved download origins exactly, including any explicit port.
+The observed output redirect origin for the November 29 test was
+`https://www.kaggleusercontent.com:443`; approving only the spelling without `:443` did not
+match. Configure the exact qualified origin rather than broadening the production allowlist
+or changing immutable notebook source/assignment rights. Each download still starts with a
+fresh authenticated exact-version RPC, then an unauthenticated, cookie-free bounded GET.
+Never record or share the full redirect path/query: it contains a temporary file-access
+capability even when there are no query parameters.
 
 ## Installation contract
 

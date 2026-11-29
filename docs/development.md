@@ -85,8 +85,15 @@ The six Python checks and explicit native integration have passed: the controlle
 one numerical result and recorded the assignment quiescent. The full Go suite has also
 passed, with the opt-in Python case skipped there and executed separately by this recipe.
 
-These checks are local; they do not qualify Kaggle execution, interpreter relocation,
-dependency deployment, Perry compatibility or a physical multi-Mac setup. Using the existing
+These recipe checks are local; they do not themselves qualify Kaggle execution, interpreter
+relocation, dependency deployment, Perry compatibility or a physical multi-Mac setup.
+A separate [live trial](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
+has run the same study directly and through the finite agent on Kaggle. Its approved executable
+was a standard zipapp containing `study.py` and `agent_adapter.py`, with an absolute shebang
+selecting the observed in-place Python and an entrypoint checking the qualified Python/NumPy
+versions. Only that code archive was deployed; NumPy/native libraries remained with Kaggle's
+interpreter. The path and versions from that trial are not universal defaults. This packaging
+option needs no new runtime-reference field, copied interpreter or Go launcher shim. Using the existing
 native adapter does not select the Kaggle runner. That decision remains open in
 [design §12](design.md#managed-finite-sessions). Native build/lint/test defaults remain
 unchanged; run this separate recipe when checking the Python example.
@@ -671,6 +678,13 @@ general application, layout, mounted-version or enforcement qualification. Pytho
 execution remains untested. The Go agent is the current implementation, not a Kaggle requirement;
 the notebook-only alternative remains unresolved and unimplemented (see design §12).
 
+The CPU HTTP submission regression includes the observed Save response pairing
+`ref: /code/owner/slug` with its exact canonical Kaggle URL, and exact-version metadata
+with CPU `machineShape: None`. Only these exact values supplement the existing legacy
+forms; positive version/kernel ID and full source/private/input correlation remain required.
+The regression rejects missing/foreign/conflicting identity, URL variations and other shape
+strings, and retains an unverified exact candidate across a failed correlation without repushing.
+
 The local config field `metadata_budget_bytes` is replaced by `deployment_budget_bytes`; old or
 simultaneous aliases are rejected rather than silently selecting an authority. Existing local
 configurations must explicitly rename the field. If the original sealed baseline is insufficient,
@@ -725,9 +739,11 @@ Evidence includes pure rendering, local native SDK/fault and HTTPS fixtures, Lin
 checks, and the bounded [real filesystem/input/output probes](distributed-execution-discovery.md#16-first-authorized-private-kaggle-environment-probe--november-27).
 Those probes do not qualify generated finite execution or a live managed provider. The exact
 uploaded agent bytes were verified but lacked executable mode bits and were never started.
-Executable deployment, Linux agent/application behavior, mounted-version guarantees, whole-cloud
-termination, hard quotas, descendants and target services remain unqualified. No live-provider
-command or credential setup is supplied here.
+One supplied Python/NumPy application has passed live executable deployment and automatic
+managed-library submission/collection/validation; recovery also retained original source and
+execution. General Linux/application compatibility, mounted-version guarantees, whole-cloud
+termination, hard quotas, descendants and installed target services remain unqualified. No
+live-provider command or credential setup is supplied here.
 The separate fake-provider guarantees below must not be transferred to this protocol.
 
 ### Local CPU-managed composition (library only)

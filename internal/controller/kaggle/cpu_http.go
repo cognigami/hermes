@@ -381,7 +381,9 @@ func (p *CPUHTTP) Submit(ctx context.Context, intent SubmissionIntent) (Submissi
 	request := cpuSaveRequest{Slug: p.cfg.Owner + "/" + p.cfg.Slug, NewTitle: p.cfg.Slug, Text: p.cfg.Source.Text, Language: "python", KernelType: "script", DatasetDataSources: []string{intent.Input.Owner + "/" + intent.Input.Slug}, KernelDataSources: []string{}, CompetitionDataSources: []string{}, ModelDataSources: []string{}, IsPrivate: true, EnableInternet: p.cfg.Internet, SessionTimeoutSeconds: intent.Stage.Bundle.Bundle.KaggleCPU.Profile.MaxSessionSeconds}
 	var saved cpuSaveResponse
 	saveError := p.rpc(ctx, "SaveKernel", request, &saved)
-	if saved.VersionNumber != nil && *saved.VersionNumber > 0 && saved.Ref == request.Slug && saved.KernelID > 0 {
+	responseRef := "/code/" + request.Slug
+	identityMatches := saved.Ref == request.Slug || saved.Ref == responseRef && saved.URL == "https://www.kaggle.com"+responseRef
+	if saved.VersionNumber != nil && *saved.VersionNumber > 0 && identityMatches && saved.KernelID > 0 {
 		candidate := Ref{Owner: p.cfg.Owner, Slug: p.cfg.Slug, Version: *saved.VersionNumber, Private: true}
 		result.CandidateExecution = &candidate
 	}
@@ -432,7 +434,7 @@ func (p *CPUHTTP) correlate(ctx context.Context, intent SubmissionIntent, ref Re
 	// Pinned metadata flags are optional: missing false values remain Unknown,
 	// not inferred CPU/privacy evidence. Numeric-string wire variants are also
 	// unsupported here, not claimed impossible in actual service responses.
-	if m == nil || b == nil || m.Ref != ref.Owner+"/"+ref.Slug || m.CurrentVersionNumber == nil || *m.CurrentVersionNumber != ref.Version || m.IsPrivate == nil || !*m.IsPrivate || m.EnableGPU == nil || *m.EnableGPU || m.EnableTPU == nil || *m.EnableTPU || m.EnableInternet == nil || *m.EnableInternet != p.cfg.Internet || m.MachineShape != "" || len(m.DatasetDataSources) != 1 || m.DatasetDataSources[0] != intent.Input.Owner+"/"+intent.Input.Slug || len(m.KernelDataSources)+len(m.CompetitionDataSources)+len(m.ModelDataSources) > 0 || b.Source != p.cfg.Source.Text || b.Language != "python" || b.KernelType != "script" {
+	if m == nil || b == nil || m.Ref != ref.Owner+"/"+ref.Slug || m.CurrentVersionNumber == nil || *m.CurrentVersionNumber != ref.Version || m.IsPrivate == nil || !*m.IsPrivate || m.EnableGPU == nil || *m.EnableGPU || m.EnableTPU == nil || *m.EnableTPU || m.EnableInternet == nil || *m.EnableInternet != p.cfg.Internet || (m.MachineShape != "" && m.MachineShape != "None") || len(m.DatasetDataSources) != 1 || m.DatasetDataSources[0] != intent.Input.Owner+"/"+intent.Input.Slug || len(m.KernelDataSources)+len(m.CompetitionDataSources)+len(m.ModelDataSources) > 0 || b.Source != p.cfg.Source.Text || b.Language != "python" || b.KernelType != "script" {
 		return errors.New("exact source/private/input/version correlation unresolved")
 	}
 	return nil
@@ -449,13 +451,16 @@ func (p *CPUHTTP) Status(ctx context.Context, ref Ref) (CPUStatus, error) {
 	if e := p.checkRef(ref); e != nil {
 		return result, e
 	}
-	var raw cpuStatusResponse
+	var raw *cpuStatusResponse
 	e := p.rpc(ctx, "GetKernelSessionStatus", cpuVersion(ref), &raw)
-	result = CPUStatus{raw.Status, raw.FailureMessage, Observation{Execution: ref, SubmissionKey: p.cfg.Source.Binding.SubmissionKey, BundleDigest: p.cfg.Source.Binding.BundleDigest, Terminal: false}}
-	result.Observation.RetryAfter = cpuRemoteRetryAfter(e)
-	if e == nil && len(raw.Status) == 0 {
-		e = errors.New("missing raw kernel status")
+	result.Observation = Observation{Execution: ref, SubmissionKey: p.cfg.Source.Binding.SubmissionKey, BundleDigest: p.cfg.Source.Binding.BundleDigest, Terminal: false, RetryAfter: cpuRemoteRetryAfter(e)}
+	if raw != nil {
+		result.RawStatus, result.FailureMessage = raw.Status, raw.FailureMessage
+	} else if e == nil {
+		e = errors.New("kernel status response must be an object")
 	}
+	// The official response defaults to QUEUED, which may be omitted on wire.
+	// Preserve absence as raw unknown; no raw status is terminal evidence.
 	return result, e
 }
 func (p *CPUHTTP) Observe(ctx context.Context, ref Ref) (Observation, error) {
