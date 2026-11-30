@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
@@ -54,13 +55,48 @@ type cpuServiceInput struct {
 	ProfileDigest string               `json:"profile_digest"`
 	Inventory     []contracts.Artifact `json:"inventory"`
 }
+type cpuServiceInputStaging struct {
+	Dataset       kaggle.CPUInputDatasetSpec `json:"dataset"`
+	UploadOrigins []string                   `json:"upload_origins"`
+}
+
+// Local schema checks only. Full manifest/checkpoint/effect validation remains
+// in the existing library staging path after its protected originals are loaded.
+func (s cpuServiceInputStaging) validate() error {
+	for _, value := range []string{s.Dataset.Owner, s.Dataset.Slug, s.Dataset.Title, s.Dataset.LicenseName} {
+		if value == "" || len(value) > 256 || !utf8.ValidString(value) || strings.TrimSpace(value) != value {
+			return errors.New("explicit automatic input dataset fields required")
+		}
+		for _, r := range value {
+			if r < 32 || r == 127 {
+				return errors.New("invalid automatic input dataset text")
+			}
+		}
+	}
+	if strings.ContainsAny(s.Dataset.Owner+s.Dataset.Slug, "/\\?#") || len(s.UploadOrigins) == 0 {
+		return errors.New("explicit dataset identity and upload origins required")
+	}
+	for _, value := range s.UploadOrigins {
+		u, err := url.Parse(value)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.Path != "" && u.Path != "/" {
+			return errors.New("explicit HTTPS upload origins required")
+		}
+	}
+	return nil
+}
+
+func (s cpuServiceInputStaging) value(agent contracts.Artifact) *kaggle.CPUInputStagingConfig {
+	return &kaggle.CPUInputStagingConfig{Agent: agent, Dataset: s.Dataset, UploadOrigins: append([]string(nil), s.UploadOrigins...)}
+}
+
 type cpuServiceConfig struct {
-	SchemaVersion  int                  `json:"schema_version"`
-	OwnerID        string               `json:"owner_id"`
-	IntervalMillis int64                `json:"interval_millis"`
-	HTTP           *cpuServiceHTTP      `json:"http"`
-	Input          *cpuServiceInput     `json:"input"`
-	Bootstrap      *cpuServiceBootstrap `json:"bootstrap"`
+	SchemaVersion  int                     `json:"schema_version"`
+	OwnerID        string                  `json:"owner_id"`
+	IntervalMillis int64                   `json:"interval_millis"`
+	HTTP           *cpuServiceHTTP         `json:"http"`
+	Input          *cpuServiceInput        `json:"input"`
+	InputStaging   *cpuServiceInputStaging `json:"input_staging"`
+	Bootstrap      *cpuServiceBootstrap    `json:"bootstrap"`
 }
 type cpuManagedService struct {
 	ownerID  string
@@ -149,8 +185,13 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if err = contracts.Decode(bytes.NewReader(body), &cfg); err != nil {
 		return nil, err
 	}
-	if cfg.SchemaVersion != 1 || cfg.OwnerID == "" || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || cfg.Input == nil || cfg.Bootstrap == nil {
+	if cfg.SchemaVersion != 1 || cfg.OwnerID == "" || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
 		return nil, errors.New("invalid supplied-owner CPU service configuration")
+	}
+	if cfg.InputStaging != nil {
+		if err = cfg.InputStaging.validate(); err != nil {
+			return nil, err
+		}
 	}
 	interval, err := cpuServiceDuration(cfg.IntervalMillis)
 	if err != nil {
@@ -172,13 +213,20 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 		return nil, errors.New("CPU service requires its original sealed fixed-profile owner")
 	}
 	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
-	expected, err := kaggle.CPUInputBinding(plan, cfg.Input.value(), owner.SubmissionKey)
+	if err = kaggle.ValidateCPUStagePlan(plan); err != nil {
+		return nil, err
+	}
+	prefix, err := kaggle.CPUOutputPrefix(cfg.Bootstrap.SavedWorkingRoot, cfg.Bootstrap.PublicationRoot)
 	if err != nil {
 		return nil, err
 	}
-	expected.PublicationPrefix, err = kaggle.CPUOutputPrefix(cfg.Bootstrap.SavedWorkingRoot, cfg.Bootstrap.PublicationRoot)
-	if err != nil {
-		return nil, err
+	var expected kaggle.CPUSourceBinding
+	if cfg.Input != nil {
+		expected, err = kaggle.CPUInputBinding(plan, cfg.Input.value(), owner.SubmissionKey)
+		if err != nil {
+			return nil, err
+		}
+		expected.PublicationPrefix = prefix
 	}
 	// Only structural deployment checks here; source/profile/authority rules stay
 	// in their existing validators. Pinned recovery NEVER regenerates source.
@@ -194,8 +242,11 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if b.AgentArtifact.Size < 1 || b.AgentVersion == "" || len(b.AgentVersion) > 256 || strings.ContainsRune(b.AgentVersion, 0) || len(b.Runtimes) == 0 || b.DeploymentBudgetBytes <= 0 || b.MaxArtifactBytes <= 0 || b.MaxArtifactBytes == math.MaxInt64 {
 		return nil, errors.New("explicit bootstrap build/storage/artifact limits required")
 	}
+	if cfg.InputStaging != nil && b.DeploymentBudgetBytes > plan.Bundle.Bundle.Members[0].Work.Budget.Approval.Baseline.SpoolBytes {
+		return nil, errors.New("automatic bootstrap deployment exceeds original baseline")
+	}
 	var fresh kaggle.PreparedSource
-	if owner.PreparedSource == nil {
+	if cfg.Input != nil && owner.PreparedSource == nil {
 		fresh, err = kaggle.GenerateNotebook(plan, cpuBootstrapSpec(cfg, owner.SubmissionKey))
 		if err != nil {
 			return nil, err
@@ -227,8 +278,12 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 		return nil
 	}
 	base := kaggle.CPUHTTPConfig{Endpoint: cfg.HTTP.Origin, Client: client, Authorize: authorize, QualifiedInput: nil, Source: fresh, MaxSourceBytes: cfg.HTTP.MaxSourceBytes, MaxOutputBytes: cfg.HTTP.MaxOutputBytes, Owner: cfg.HTTP.Owner, Slug: cfg.HTTP.Slug, Internet: *cfg.HTTP.Internet, DownloadOrigins: cfg.HTTP.DownloadOrigins}
-	inputSnapshot := cfg.Input.value()
-	base.QualifiedInput = &inputSnapshot
+	if cfg.InputStaging != nil {
+		base.InputStaging = cfg.InputStaging.value(cfg.Bootstrap.AgentArtifact)
+	} else {
+		inputSnapshot := cfg.Input.value()
+		base.QualifiedInput = &inputSnapshot
+	}
 	checked := base
 	checked.KnownExecution = owner.Execution
 	if checked.KnownExecution == nil {
@@ -243,22 +298,66 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 			return kaggle.CPUHTTPConfig{}, controller.ErrManagedUnavailable
 		}
 		result := base
+		result.DownloadOrigins = append([]string(nil), base.DownloadOrigins...)
+		if pinned == nil && owner.PreparedSource != nil {
+			return kaggle.CPUHTTPConfig{}, errors.New("original CPU source pin was not supplied")
+		}
+		binding := expected
+		var input kaggle.ProvisionedCPUInput
+		if cfg.InputStaging != nil {
+			result.InputStaging = cfg.InputStaging.value(cfg.Bootstrap.AgentArtifact)
+			result.QualifiedInput = nil
+			result.Source = kaggle.PreparedSource{}
+			if current.Phase == controller.ManagedStaging {
+				if pinned != nil {
+					return kaggle.CPUHTTPConfig{}, errors.New("automatic staging cannot have notebook source")
+				}
+				return result, nil
+			}
+			if current.Input == nil || current.Input.Validate() != nil || current.Input.Owner != cfg.InputStaging.Dataset.Owner || current.Input.Slug != cfg.InputStaging.Dataset.Slug || current.Input.Version != 1 {
+				return kaggle.CPUHTTPConfig{}, errors.New("automatic source requires the current exact private v1 input")
+			}
+			if err := kaggle.ValidateCPUStagePlan(p); err != nil {
+				return kaggle.CPUHTTPConfig{}, err
+			}
+			profileDigest, err := contracts.Digest(p.Bundle.Bundle.KaggleCPU.Profile)
+			if err != nil {
+				return kaggle.CPUHTTPConfig{}, err
+			}
+			input = kaggle.ProvisionedCPUInput{Ref: *current.Input, BundleDigest: p.Bundle.BundleDigest, ProfileDigest: profileDigest, Inventory: append([]contracts.Artifact(nil), p.Bundle.Bundle.Blobs...)}
+			binding, err = kaggle.CPUInputBinding(p, input, current.SubmissionKey)
+			if err != nil {
+				return kaggle.CPUHTTPConfig{}, err
+			}
+			binding.PublicationPrefix = prefix
+		} else {
+			input = cfg.Input.value()
+			result.QualifiedInput = &input
+		}
 		if pinned != nil {
-			if pinned.Binding != expected {
+			if pinned.Binding != binding {
 				return kaggle.CPUHTTPConfig{}, errors.New("pinned CPU source/input binding differs from supplied configuration")
 			}
 			result.Source = *pinned
-		} else if owner.PreparedSource != nil {
-			return kaggle.CPUHTTPConfig{}, errors.New("original CPU source pin was not supplied")
+		} else if cfg.InputStaging != nil {
+			// Derive renderer values from this claim, never the startup owner.
+			// This copy does not change static configuration or staging authority.
+			local := cfg
+			local.Input = &cpuServiceInput{Ref: input.Ref, BundleDigest: input.BundleDigest, ProfileDigest: input.ProfileDigest, Inventory: input.Inventory}
+			var err error
+			result.Source, err = kaggle.GenerateNotebook(p, cpuBootstrapSpec(local, current.SubmissionKey))
+			if err != nil {
+				return kaggle.CPUHTTPConfig{}, err
+			}
 		}
-		input := cfg.Input.value()
-		result.QualifiedInput = &input
 		provider, err := kaggle.NewCPUHTTP(result)
 		if err != nil {
 			return kaggle.CPUHTTPConfig{}, err
 		}
-		if err = provider.ValidatePreparedIntent(kaggle.SubmissionIntent{Key: current.SubmissionKey, Stage: p, Input: input.Ref}); err != nil {
-			return kaggle.CPUHTTPConfig{}, err
+		if cfg.InputStaging == nil {
+			if err = provider.ValidatePreparedIntent(kaggle.SubmissionIntent{Key: current.SubmissionKey, Stage: p, Input: input.Ref}); err != nil {
+				return kaggle.CPUHTTPConfig{}, err
+			}
 		}
 		return result, nil
 	}

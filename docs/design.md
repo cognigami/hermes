@@ -358,8 +358,10 @@ has not yet emitted a status field.
 
 The CPU HTTP protocol client and deterministic notebook renderer are implemented managed dependencies. The supplied-input library service has passed one real Python/NumPy session with automatic submission, exact-version correlation, collection and ordinary domain acceptance. Earlier interrupted attempts also recovered their original source/execution without resubmission or deadline renewal. The normal compiled controller/operator commands separately passed artifact upload/submission, planning restart, service-only restart, automatic acceptance, graceful shutdown and offline local-quiescence inspection. This is foreground command proof, not installed service or physical-host qualification; automatic dataset staging, arbitrary applications, rollover and unattended capacity replacement remain unqualified. Before submission, the CPU owner pins the exact prepared source in the existing charged, verified artifact catalog. Restart loads that immutable source and binding rather than rerendering old work with changed configuration. A separately retained, unverified exact-version candidate may survive an ambiguous submission; it is not verified execution, observed privacy, readiness or terminal evidence. Only ordinary exact source/version correlation promotes it. Missing candidates remain unknown without latest-version discovery or resubmission. Source preparation remains inside the existing managed-operation lifetime but outside the provider transfer-slot hold, so it uses normal artifact admission without consuming two simultaneous slots. Typed cursor expiry durably resets only the cursor before returning the recoverable error, preserving acknowledged data and partial progress. Genuine SDK finals reconcile member resources, not the external notebook slot; unqualified provider completion or listing EOF leaves that slot held. Input readiness may come only from explicit upfront qualified private-input authority; absent that authority staging is not ready. This does not establish provider attachment or mounted-version guarantees. Submission is single-shot: missing or ambiguous correlation stays unknown, and resolution requires a durably known exact version rather than a latest-version guess or blind resubmission. Raw provider status and listing EOF establish neither environment termination nor output completeness. Credentials remain outside generated source, and signed downloads do not inherit API authorization. Pure source tests, local HTTPS fixtures and cross-compilation do not qualify Python/Linux/Kaggle execution, writable/unsaved layout or permissions.
 
-Automatic input staging is not activated by the current service. Its local preparation support
-uses a nonsecret immutable manifest derived from the sealed CPU plan and approved catalog agent.
+Automatic input staging is an explicit opt-in service mode, mutually exclusive with supplied input.
+Its local preparation support uses a nonsecret immutable manifest derived from the sealed CPU plan
+and approved catalog agent. It has local HTTPS/restart/fault evidence only; live automatic-staging
+server/readiness/mount qualification remains absent.
 An existing managed owner may retain one private `input_stage` checkpoint in protected controller
 SQLite storage; upload capabilities never enter public owner JSON, the artifact catalog, generated
 source or ordinary progress/errors. Saves are fenced by the original CPU owner/staging phase,
@@ -382,7 +384,9 @@ Returned status/byte evidence does not itself grant upload completion or dataset
 Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
 privacy and version presence plus raw status without turning omissions/defaults into observations.
 They fetch one bounded page/request, retain independent response-close failures and never infer
-READY, follow cursors automatically or select a file version from current/latest metadata. The normal operator/service configuration still selects supplied input only.
+READY, follow cursors automatically or select a file version from current/latest metadata. The operator/service configuration selects exactly one supplied-input or automatic-input mode.
+Automatic mode supplies only static dataset identity and approved upload origins; its agent comes
+from the existing bootstrap identity. Dynamic upload state/callbacks are never request/config data.
 
 An explicit Go-library `InputStaging` configuration now composes these helpers with the existing
 managed owner. The controller overwrites dynamic manifest/checkpoint/persistence/file callbacks
@@ -401,8 +405,9 @@ not repeated. Positive acknowledgments do not manufacture privacy, version or re
 context and execution cutoffs guard new effects; read-only inspection does not renew issued rights.
 
 The library's strict private-v1/status/history/full-file-inventory readiness mapping is proposed
-and tested with local HTTPS fixtures only. It is not a qualified server/mount guarantee or an
-automatic operator-path deployment. No ZIP fallback, unknown-session replacement, latest-version
+and tested with local HTTPS fixtures only. The explicit operator setup is exercised through local
+service and production-entry restart tests, not qualified against a live server/mount or installed
+service deployment. No ZIP fallback, unknown-session replacement, latest-version
 selection, reusable external capacity or automatic resume is introduced.
 
 **Managed Kaggle execution is the normal first-release path.** The controller's platform adapter stages permitted inputs/runtime, submits private notebook sessions, tracks exact external versions and progress, collects available outputs and routes each member through ordinary publication/validation. Operators approve resource policy and budgets upfront; individual routine submissions and collections do not require manual intervention. A study/application supplies numerical runtimes and validators; the platform adapter does not import Perry scientific logic.

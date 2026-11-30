@@ -599,8 +599,9 @@ request and identities**, never create substitute work to recover a transfer. Ex
 
 These planning and SDK source interfaces do not themselves dispatch work. Planned owners remain
 partitioned from the local fake provider and cannot be dispatched by its advancement loop. The
-separate opt-in supplied-input CPU service below can advance one explicitly configured sealed owner;
-it does not stage inputs, provision arbitrary owners or establish actual provider qualification.
+separate opt-in CPU service below can advance one explicitly configured sealed owner, with either
+supplied input or explicit automatic staging; it does not provision arbitrary owners or establish
+actual provider qualification.
 Scoped contract/pure SDK, native regression, migration/resource and operator import/status tests
 over inert Linux artifacts, plus Linux compile-only checks, have passed. New planning HTTP/CLI
 integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
@@ -655,7 +656,7 @@ transaction/authority contract. There is no generic rollback detection or inode-
 ### Pure notebook source and explicit HTTP protocol components
 
 These source/protocol components have a bounded local managed-library composition and a separate
-opt-in supplied-input service below. Neither establishes actual provider qualification or permission
+opt-in single-owner service below. Neither establishes actual provider qualification or permission
 for cloud dispatch. The library composition fixtures and scoped correctness/engineering reviews pass. The pure Go
 `GenerateNotebook(StagePlan, TrustedBootstrapSpec)` returns the shared `PreparedSource` through
 `CPUInputBinding` and `BindCPUPreparedSource`. The single source stamp/SHA binds the submission
@@ -787,7 +788,7 @@ The separate fake-provider guarantees below must not be transferred to this prot
 `func(context.Context, ManagedSession, kaggle.StagePlan, *kaggle.PreparedSource)
 (kaggle.CPUHTTPConfig, error)`. `AdvanceKaggleCPUSession(ctx, setup, collect)` performs **one**
 existing due CPU-family operation. It installs no cadence, main/CLI path, account discovery,
-provisioning or provider registry. The original owner kind stays `kaggle_cpu4_planned`, preserving
+future-owner provisioning or provider registry. The original owner kind stays `kaggle_cpu4_planned`, preserving
 its existing session-cap counting. Only the explicit static planned-owner/`CPUHTTPProtocol` pair
 is admitted; the native-Darwin fake-provider entry point and defaults are unchanged.
 
@@ -806,6 +807,28 @@ setup's source with the pinned artifact and derives `KnownExecution` only from d
 state. Existing source stamp, SHA, profile/input inventory and publication-prefix validation still
 apply. Endpoint/client/auth/qualified-input configuration remains trusted and explicit, not a
 request-controlled way to change sealed authority.
+
+For explicit automatic input preparation, trusted setup instead returns
+`CPUHTTPConfig.InputStaging` with approved `Agent`, `Dataset` and exact HTTPS `UploadOrigins`.
+`Dataset` is a `CPUInputDatasetSpec` (owner, slug, title, license name), distinct from the notebook
+destination. The agent and original bundle blobs must already be in the approved controller
+catalog. `QualifiedInput` and `InputStaging` are mutually exclusive.
+
+The controller replaces staging `Manifest`, `Checkpoint`, `SaveCheckpoint` and `OpenArtifact`
+fields with its protected original owner/catalog bindings before constructing the protocol client.
+Setup cannot use those fields to choose files or replace persistence. During `ManagedStaging`,
+return zero source even if `owner.Input` is already present: an observed identity is not readiness.
+Only after the phase becomes `ManagedStaged` may setup render using the observed original input.
+Keep the static automatic configuration on later setup results so the wrapper can reject mode,
+agent or dataset drift; it derives qualification internally before the normal source-pin path.
+Pinned recovery still uses the supplied opaque original source, never a regenerated replacement.
+
+An automatic protocol provider snapshot accepts only one `Stage`; each owned claim builds a fresh
+one from protected current state. Ambiguous prior starts, incomplete uploads and unacknowledged
+create intents remain unresolved without retry/resume. See [managed finite sessions](design.md#managed-finite-sessions) for
+checkpoint, original-bound and proposed local-only readiness limits. These Go-library fixtures
+exercise local HTTPS and restart/fault behavior, not live server or mounted-version qualification.
+The normal command configuration below exposes this mode only when explicitly selected.
 
 `ManagedSession.CandidateExecution` is a separate optional `*kaggle.Ref`: a durable **unverified
 exact-version hint**, not `Execution`. An observed positive Save version may be retained even
@@ -836,11 +859,14 @@ This composition passes local TLS/restart/source-pin/candidate/cursor fixtures, 
 and assembled engineering review, and repository checks. No actual account/API, notebook source, Python, Linux or Kaggle
 job is executed by this documentation or inferred from the source-level integration.
 
-### Opt-in supplied-input CPU service activation
+### Opt-in fixed-owner CPU service activation
 
 `--kaggle-cpu-service-config FILE` enables a controller-local snapshot for **one already sealed
-owner**. It is independent of planning configuration: it creates no owners, uploads no datasets,
-discovers no credentials and supplies no routine replenishment or arbitrary future-owner dispatch.
+owner**. It is independent of planning configuration: it creates no owners, discovers no credentials
+and supplies no routine replenishment or arbitrary future-owner dispatch. Existing `input` mode
+uses already supplied input; explicit `input_staging` mode can upload original catalog files and
+create its specified private dataset. Automatic staging has local HTTPS/restart/fault evidence,
+not live server/readiness/mount qualification or permission to use an account.
 An empty flag constructs no CPU client/setup/cadence and reads no CPU configuration, authorization
 or CA file. Version and no-TLS inspection fast paths retain their existing behavior.
 
@@ -857,17 +883,28 @@ file through the same opened descriptor. Unknown/duplicate fields and trailing J
 - `input`: `ref` (exact private dataset owner/slug/version/private tuple), `bundle_digest`,
   `profile_digest`, `inventory` (existing artifact descriptors). This is the single supplied
   `ProvisionedCPUInput` declaration, checked by the shared `CPUInputBinding` validator;
+- alternatively `input_staging`: `dataset` with required `owner`, `slug`, `title`, `license_name`,
+  and nonempty `upload_origins` containing explicitly approved exact HTTPS origins. Exactly one
+  of `input` and `input_staging` is required. Agent identity comes only from
+  `bootstrap.agent_artifact`; there are no JSON manifest/checkpoint/callback, version, privacy or
+  credential overrides. Actual dataset creation always requests private input. Upload capability
+  requests use no API authorization, cookies or redirects;
 - `bootstrap`: `input_root`, `agent_path`, `agent_artifact`, `agent_version`, `runtimes` (existing
   `FiniteRuntimeBinding` objects: `reference`, trusted upfront `argv`, exact `support_paths`),
   `private_root`, `saved_working_root`, `publication_root`, `metadata_directory`,
   `deployment_budget_bytes`, `max_artifact_bytes`. These are the existing `TrustedBootstrapSpec`
-  deployment fields, **not** source text or request-selected commands. `Input` comes from the
-  single declaration above; `SubmissionKey` comes only from durable owner metadata.
+  deployment fields, **not** source text or request-selected commands. Renderer input comes from
+  the supplied declaration or, after automatic staging readiness, the retained original input and
+  sealed plan. `SubmissionKey` comes only from durable owner metadata.
 
 Controller `owner_id`, notebook `http.owner`/`http.slug`, and dataset `input.ref.owner` are distinct
-identities. None is inferred from another or from credentials. The complete agent executable and
-its artifact/build identity, application runtime/support inventory, mounted paths and exact private
-input must already be supplied and prequalified. A finite bundle's application runtime is **not**
+identities; automatic dataset identity instead comes from `input_staging.dataset`. None is inferred
+from another or from credentials. Supplied mode requires prequalified exact private input. Automatic
+mode requires the original approved agent and bundle artifacts in the controller catalog; their
+bytes are published through ordinary charged ingress before staging. Both modes require explicit
+agent build, application runtime/support inventory and mounted paths; the loader does not invent
+mount locations or make automatic mode's proposed readiness predicates into qualification.
+A finite bundle's application runtime is **not**
 an implicit agent binary. Existing sealed profile/resource policy remains the sole capacity,
 process/storage/lifetime and admission authority; this file adds no such defaults or policy.
 
@@ -883,14 +920,19 @@ its roots and hostname verification are used with TLS 1.3, no insecure fallback 
 There is no reload, configuration upload/HTTP route, installed-CLI/account discovery or per-notebook
 approval/report handshake.
 
-Fresh source uses the existing pure `GenerateNotebook` validator. If an owner already has
-`PreparedSource`, neither startup validation nor recovery renders it again: the existing managed
+Fresh source uses the existing pure `GenerateNotebook` validator. Automatic startup never fabricates
+an input reference or dry-renders source: setup returns zero source during `ManagedStaging`, even
+with a retained positive-but-unready input. Only the current ready/staged or later claim may derive
+renderer input from its retained original private-v1 reference and sealed inventory. If an owner
+already has `PreparedSource`, neither startup validation nor recovery renders it again: the existing managed
 wrapper loads/hash-checks the original catalog artifact before setup receives its read-only copy.
-The supplied input/profile/publication binding must match that original source before provider IO.
+The selected original input/profile/publication binding must match that source before provider IO.
 Changed bootstrap settings cannot rewrite old source, issued bounds or history. Retained verified
 or unverified exact execution refs also constrain the destination through the existing constructor;
 ambiguous old submit intents resolve exactly or remain unknown, never re-Save to a new destination.
-No local configuration turns supplied-input qualification into API readiness or mounted-version proof.
+No local configuration turns supplied-input qualification or proposed automatic readiness checks
+into mounted-version proof. Ambiguous upload/create effects remain unresolved, never repeated
+because of restart, expiry, absence or a changed configuration.
 
 `RunKaggleCPUSessions(ctx, ownerID, setup, interval)` uses the existing indexed due/recovery claim
 with that **exact owner ID**. It never claims/refuses/mutates other owners as a filtering mechanism.
