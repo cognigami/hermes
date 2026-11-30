@@ -551,6 +551,13 @@ Deploy the selected executable using the existing artifact identity/transport me
 
 ## 15. Verification contracts
 
+The operator-run bounded `darwin/amd64` installed-service trial passes on the current Mac:
+controller crash/restart with retained agent work, bounded native leaf-validator cleanup,
+persistent stop/start preserving pause, busy-root refusal and verified uninstall/reinstall without
+accepted-prefix replay. This is not agent-crash/uncertain-journal, reboot/login, other-host/LAN,
+arm64 execution, arbitrary descendant or hard-quota qualification. `deployment.md` owns the current
+native lifecycle evidence boundary; discovery §22 records the trial observations.
+
 Use application-neutral synthetic work. The [implementation plan](implementation-plan.md) owns sequencing, task acceptance and review assignments; the behaviors below define what the implementation must establish, not automatic deployment permission or per-job approval states.
 
 | Behavior | Evidence required |

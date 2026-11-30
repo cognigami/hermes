@@ -81,9 +81,15 @@ hermes_registration() {
     if hermes_registered; then
         launchctl bootout "system/$HERMES_LABEL" || hermes_fail 'bootout failed; service stop incomplete'
     fi
-    if hermes_registered; then
-        hermes_fail 'service remains registered; stop incomplete'
-    fi
+    # A successful bootout may precede observable removal. Retry only known
+    # registration; the classifier still fails immediately on unknown state.
+    # This bounds polling delays/checks, not launchctl's own execution time.
+    removal_waits=0
+    while hermes_registered; do
+        test "$removal_waits" -lt 10 || hermes_fail 'service remains registered; stop incomplete'
+        sleep 0.1
+        removal_waits=$((removal_waits + 1))
+    done
 }
 hermes_stop() {
     launchctl disable "system/$HERMES_LABEL" || hermes_fail 'disable failed; stop incomplete'

@@ -936,6 +936,52 @@ Public references:
 - [Current public MCP tool documentation](https://www.kaggle.com/docs/mcp) (ordinary extraction was
   JavaScript-only; readable public text retrieved through Jina).
 
+## 22. Native installed-service trial on the operator's Mac
+
+The operator authorized a short isolated test on this Mac, with a hard finish by **10:30 p.m.
+Eastern**. No reboot, logout, other-machine/LAN operation, research data or Kaggle request was
+included. Agent `sudo` execution was unavailable; all privileged trial/cleanup commands below were
+run by the operator. The records are operator-supplied terminal outcomes, interpreted against the
+bounded fixture implementation, not an agent privilege or system-state probe.
+
+The first fresh bundle, `dist/service-trial/darwin-amd64.n16iZX`, installed the two test services,
+exercised controller crash with retained agent work, then failed during the controlled leaf-validator
+stop: bootout succeeded but the immediately following qualified print still reported registered.
+That did not prove eventual removal or bounded leaf cleanup. Both installed read-only inspectors
+later reported quiescent (controller unresolved children zero; agent pending delivery zero).
+The operator then successfully uninstalled both roles, preserving the failed trial's state at
+`/Library/HermesServiceTrial-20ba2a119409ca99a7b6795a`.
+
+The minimum correction retained disable-before-one-bootout, exact absence classification and
+mandatory quiescence-before-deletion. It permits ten 0.1-second waits only while registration is
+positively known; unknown status or exhaustion still fails. The existing four-second complete
+leaf-cleanup attribution window was not relaxed. Both-role private stub fixtures cover eventual
+absence, persistent registration, mid-wait unknown status, bootout failure, safe file retention
+and already-absent behavior. Source review, focused packaging and assembled regression gates pass.
+
+The corrected fresh bundle, `dist/service-trial/darwin-amd64.EmMYqL`, was run by the operator and
+reported **PASS**, with retained state at
+`/Library/HermesServiceTrial-421562bd98589576c124f6f2`. The exercised sequence verified:
+
+- Real separate controller/agent install and identical repeat install under the supplied trial policy.
+- Controller-only crash/restart while issued agent work continues, with no accepted-prefix replay.
+- Controller stop while an exact native leaf validator holds its lifetime lock; cleanup within
+  the unchanged four-second proof window, followed by restart and acceptance.
+- Drain, persistent intentional agent stop over the fixture interval, explicit start retaining
+  pause and separate authenticated resume.
+- Busy-root uninstall refusal preserving recovery bytes, then positive quiescence and cleanup.
+- Repeated uninstall/reinstall preserving identity/results and accepted history, followed by
+  verified final uninstall of **both** temporary services.
+
+The helper bounds preparation to 15 seconds, exercise to 180 seconds and cleanup to 30 seconds;
+no additional measured wall-clock or production latency claim is made. The disposable operator
+retry wrapper refused a start after 10:25 p.m. Eastern and was removed after success. Test state
+and historical bundles remain preserved; no active test service is retained by the successful
+fixture. This is native `darwin/amd64` leaf-service evidence on this Mac only. It does not qualify
+agent crash/uncertain-journal recovery, reboot/login startup, arm64 execution, physical LAN,
+arbitrary descendants/hard quotas, scientific workloads or cloud behavior. Deployment contracts
+and current remaining target limitations live in `deployment.md` and `design.md`.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

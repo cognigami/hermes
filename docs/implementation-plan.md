@@ -11,36 +11,27 @@ this plan does not certify a deployment.
 [Coordination](COORDINATION.md) owns delegation, launch, messaging and review rules.
 If implementation exposes a contract problem, resolve it in the design rather than silently changing it here.
 
-**Current authority: local development and the renewed staged private-synthetic Kaggle qualification.** The operator
-explicitly released Kaggle testing on November 29 while the study is idle and renewed permission
-to retry the already staged operator-path qualification after the network outages. Retry uses the
-same prepared input dataset, not an unknown prior notebook submission; execution deadlines are
-issued fresh only by the normal planning command. This is not authority to access Perry,
-research inputs, sibling agents, deployments or study workloads. The completed checks are small CPU-only,
-internet-disabled calculations: the ordinary NumPy study directly in Kaggle's Python environment,
-the same study through Hermes finite exchange, and automatic managed-library execution/recovery
-without copying the interpreter. All owned cloud/local trial resources have been cleaned up.
-The coordinator alone owns provider operations and credentials. Work continues after a completed
-milestone; do not park the project when further authorized implementation can proceed. The active
-S9 slice closes the normal controller-command gap: application identities/profile and ordered
-validator arguments must no longer be hardcoded to the synthetic executable. Qualify the compiled
-operator path, not just library helpers, while preserving existing defaults and authority checks.
-Use fresh owned resources, explicit per-test bounds, actual numerical validation and cleanup; no
-blind submission retry or assumption that provider completion releases external capacity. Cleanup
-and factual documentation of the earlier synthetic Kaggle computation are already complete; its
-notebook and dataset have positive deletion acknowledgments. This slice adds
-ordinary Python study code with a real numerical dependency, independent of a particular runner,
-and a source-based assessment of how Hermes should execute it. The opt-in native connected-agent
-check wraps the unchanged study function and has passed real result validation through local mTLS.
-The standalone calculation alone is not Hermes integration. The selected and qualified Kaggle
-path retains the Go agent, as requested by the operator, and uses the image's existing Python.
-The notebook-only Hermes alternative remains unimplemented and unselected. The direct Python test
-is an application/environment baseline, not a claim that this backend exists. A standard Python
-zipapp has passed this supplied-application qualification under the existing finite contract; Python
-is not translated into Go or replaced with a copied interpreter. Perry access/contact, deployment,
-physical-Mac trials and study-data access remain unreleased. Reuse existing workers for bounded
-disjoint tasks; no fresh agent launch is needed. Preserve original artifacts, historical trial
-settings/packages, user data, shared caches and unrelated files.
+**Current authority: local development and bounded synthetic qualification.** The operator approved
+remaining qualification on November 30, but reported current Kaggle HTTP429 throttling: do not make
+Kaggle/account requests while it continues. The operator separately allowed a short isolated trial
+on **this Mac only**, finished by **10:30 p.m. Eastern**, without reboot/logout or other-machine/LAN
+operations. That corrected bounded installed-service trial now passes (§22); both temporary services
+were uninstalled, while state/results remain preserved. Agent `sudo` execution is unavailable;
+privileged commands are operator-run, never rerouted through another tool.
+
+The coordinator alone owns provider operations and credentials. A new live automatic-input synthetic
+trial remains approved but paused for throttling, not refused permission. Use fresh owned resources,
+explicit original bounds, meaningful numerical validation and cleanup. Never blindly retry unknown
+Start/Create/Save or infer reusable capacity from completion/EOF/deletion. Previous cloud trials are
+complete and cleaned; do not resurrect their datasets, notebooks or removed roots. Their demonstrated
+scope lives in discovery §§17–19; current local automatic-staging/finite-planning contracts live in
+design/development documentation. The selected path retains the Go agent and image Python; no
+interpreter copying, translation or agent-free backend is implied.
+
+Perry access/contact, scientific/study data, sibling-agent contact, other hosts, reboot/logout and
+unrelated deployments remain outside authority. Reuse existing workers for bounded disjoint work;
+no fresh agent launch is needed. Preserve original artifacts, historical trial settings/packages,
+user data, shared caches, retained native trial evidence and unrelated files.
 Before any Perry access, integration or contact, consult the operator; never use a running study as a
 fixture. Sandbox denials remain boundaries: report exact denied access without another tool/path
 workaround. Neither this plan, a successful trial nor a review expands authority.
@@ -89,14 +80,14 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S2 | Complete local acceptance path | S1 | hermes-foundation (vertical slice); coordinator (artifact integration) | Complete within synthetic-local leaf-process scope: full build/lint/test and commit-crash evidence passed; independent correctness and engineering reviews plus focused re-reviews passed after four fixes |
 | S3 | Independent execution, control and recovery | S2 | hermes-foundation (recovery); coordinator (interfaces/integration) | Complete within synthetic leaf scope: full checks and independent correctness/engineering re-reviews passed after three fixes. Generic descendants/native services remain unqualified |
 | S4 | Aggregate admission and resource recovery | S3 | hermes-foundation (host/resources); hermes-readiness (indexed helpers) | Implemented and reviewed within supplied-input native-Darwin leaf/accounting scope. Agent/controller regressions, aggregate admission, immutable issued rights, both resource-evidence orderings, sufficient bounded retries, retained ingress/spool and child/scratch checks pass; coupled follow-up review clear. No hard quota, arbitrary descendants, real multi-host/service or Linux/Windows/GPU/cloud qualification inferred |
-| S5 | Qualified native build/service packaging | S3; S4 for admission | hermes-integration-review (packaging implementation role) | Both-role uninstall inspectors and trial safety reviewed; four Darwin packages built/checked for the immutable staged snapshot (arm64 compile-only). Native amd64 trial has an explicit resource policy and operator command; privileged service exercise is not yet run. Current-source Darwin arm64 commands also compile in isolated development output without replacing historical packages. Native synthetic compute is rehearsal-ready; physical iMac/Mini, arm64 execution and real LAN/service qualification remain pending |
+| S5 | Qualified native build/service packaging | S3; S4 for admission | hermes-integration-review (packaging implementation role) | Both-role uninstall inspectors and trial safety reviewed; four Darwin packages built/checked for the immutable staged snapshot (arm64 compile-only). The corrected current-source amd64 installed-service trial now passes on the operator's Mac (§22), including strict leaf cleanup, restart, persistent stop/start and safe uninstall/reinstall. Reboot/login, agent crash, LAN/other hosts and arm64 execution remain unqualified. Current-source Darwin arm64 commands also compile in isolated development output without replacing historical packages. Native synthetic compute is rehearsal-ready; physical iMac/Mini, arm64 execution and real LAN/service qualification remain pending |
 | S6 | Finite runner and explicit exchange | S3 | finite worker | Implemented and correctness/engineering reviewed within registered native-Darwin supplied-input leaf scope. Two-member real-mTLS raw/final exchange, partial/repeated import and ACK, no-replay recovery, exact managed-source/ACK accounting and operator HTTP original-rights/tight-budget regressions pass. Repository build/lint/tests pass; controller suite separately passed fresh. Domain validation deliberately not exercised. Linux/cloud/cold-host reservation and service/hard-quota/descendant qualification remain outside this gate; the approved fixed-profile Kaggle CPU planning extension is tracked in S7 |
 | S7 | Managed Kaggle lifecycle | S4, S6 | platform-adapter worker | Implemented and source-reviewed within supplied-input scope: fixed four-core CPU planning, original resource/runtime authority, compact publication, immutable source pins, strict opt-in one-owner service activation, cancellation/join, exact-version path inventory with optional lengths, bounded collection/partial ACK/recovery and baseline-accounted executable deployment. Prior assembled build/lint/tests passed, with fresh coupled suites and cached final reuse reported honestly. One separately authorized real Kaggle CPU computation now passed: a generated Python bootstrap ran the Go agent and Go synthetic application; operator-mediated exact-version retrieval, ordinary finite import and the native application validator produced one accepted/quiescent unit. Follow-ups S7-KPy/S7-Auto now add a supplied Python application and one clean automatic managed-library run; installed services, arbitrary applications/Perry, hard limits, rollover, whole-environment termination and reusable capacity remain unqualified. Cloud notebook/dataset deletion was acknowledged; disposable local trial material is cleaned up. See [the factual trial summary](distributed-execution-discovery.md#17-first-real-finite-synthetic-kaggle-computation--november-28). The agent-only probe was superseded without submission. The operator selected retention of the Go agent; a notebook-only alternative is neither implemented nor selected. Keep further checks application-neutral and within the actual current testing release. Automatic dataset staging remains excluded |
 | S7-P | Ordinary Python example and local integration | S2; existing native protocol | existing finite worker; coordinator | Complete within local supplied-synthetic scope: six Python calculation/validator tests and a fresh explicit native connected-agent/mTLS test pass; the independent analytic validator accepts the NumPy regression. Build/lint and one fresh full Go suite pass; source correctness review clear. Interpreter stays in its existing environment; no provider operation, interpreter deployment, physical-host qualification, Perry integration or Kaggle runner selection |
 | S7-KPy | Live Python study qualification | S7-P; existing S7 finite path | coordinator (all provider operations); existing source worker/reviewer | Complete within supplied-synthetic/manual-exchange scope: direct NumPy baseline and Python zipapp through the existing finite agent produced identical correct result bytes on Kaggle. Ordinary ingress and independent native validation accepted one quiescent unit; both notebooks and the input dataset have deletion ACKs. No interpreter copy, arbitrary application/Perry support, replacement-backend selection or whole-environment/capacity qualification |
 | S7-Auto | Live managed Python submission and collection | S7-KPy; managed service/source pin/HTTP path | coordinator (all provider operations); existing source worker/reviewer | Complete within supplied-input library scope: a fresh Python owner passed automatic Save/exact-source correlation/collection/raw+final ACK/native numerical acceptance without manual submission/import/resume. Earlier interrupted jobs also recovered with original pins/execution/deadlines. Confirmed wire fixes cover Save path-reference/URL pairing, CPU shape `None`, and omitted default status; download origin includes exact `:443` via configuration only. Build/lint/focused provider and fresh full Go suite pass, plus six Python tests/native check; correctness review clear. No installed service, dataset automation, Perry, rollover or external capacity qualification |
 | S8 | Automatic application successor integration | S3; S7 for rollover integration | hermes-readiness (continuation implementation role) | Core/example, resource bridge and live operator mTLS/CLI/startup integration pass checks and scoped reviews. Production startup/unconfigured restart exercised. Fresh supplied-synthetic three-stage numerical qualification passes independent review and tests through real native-Darwin mTLS/library services, application children, domain validation and automatic 14→55→91 continuation; restart/no-extra-attempt, explicit stop/history and retained allowance-blocked intent checks pass. Not a production CLI/service/cloud/Perry qualification. S7 rollover/usage hooks remain pending |
-| S9 | Operator interface and documentation | S4–S8 | CLI/documentation worker | Incremental controls/docs delivered with prior slices. Fixed-profile CPU planning CLI/operator route and server-owned local approval/configuration are implemented, tested and correctness/engineering reviewed; operator-mediated finite and one supplied-input automatic managed-library Kaggle CPU trial passed; foreground normal-command qualification and combined regression gates pass. Installed services, physical-Mac/LAN evidence and final deployment acceptance remain pending |
+| S9 | Operator interface and documentation | S4–S8 | CLI/documentation worker | Incremental controls/docs delivered with prior slices. Fixed-profile CPU planning CLI/operator route and server-owned local approval/configuration are implemented, tested and correctness/engineering reviewed; operator-mediated finite and one supplied-input automatic managed-library Kaggle CPU trial passed; foreground normal-command qualification and combined regression gates pass. Bounded installed-service behavior now passes on this Intel Mac; other-target/LAN, cloud gaps and final deployment acceptance remain pending |
 | S9-CLI | Application-neutral controller startup and operator qualification | S7-Auto; existing CLI/planning/service configuration | existing source worker (startup flags/tests); coordinator (operator path/docs/live qualification) | Implemented and source-reviewed: existing runtime/validator/profile configuration and ordered literal validator argv exposed with preserved synthetic defaults. Focused command tests pass. Real normal-binary operator flow passed artifact upload/submission, planning restart, service-only restart, automatic Python/Kaggle acceptance, three graceful exits and offline local-quiescence check. Cloud deletion and local cleanup complete; combined native-agent/full regression gate passes. No registry/backend/dataset automation or physical-host deployment |
 | S9-Native | Application-neutral connected agent startup | S9-CLI interface; existing native execution | existing source worker; coordinator | Source implemented/reviewed, focused commands pass: normal agent runtime/profile IDs and artifact-size bound now expose existing configuration with preserved defaults and literal argv. Compiled child integration accepts custom IDs and stages a real input above 1 MiB. Fixture transfer reservation corrected to cover that input. This exposed an existing validator metadata-cancellation race; reuse detached short metadata contexts while the actual child remains cancellable, with deterministic commit/cancellation regressions and the combined full gate passing. No new policy, backend or physical-host deployment |
 | S9-Stop | Controller metadata shutdown regressions | S9 native/CLI gates | coordinator (production); existing test worker | Validator and workflow short metadata steps detached from automatic SQL cancellation while actual application work remains cancellable. Original-context guards precede new reservations/successor work. Existing commit-seam tests cover durable intent/acceptance, deferred successor replay and unchanged mixed SQL/fatal failures; selected controller regressions including production startup/restart pass (10.979s), and the final assembled full gate passes |
@@ -108,7 +99,8 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S10-Remainder | Explicit multi-owner partial-result/remainder proof | Existing planning/final/candidate APIs; reviewed automatic fixed-owner service | existing controller worker (new synthetic integration tests); coordinator (contracts/integration) | Complete and source/measurement reviewed, test-only. Bound partial final plus actual native validation preserve accepted/pending/interrupted distinctions; only never-started remainder enters a distinct available slot. Lost planning ACK/restart replay preserves owner/rights/counts/charges. Positive eligibility controls prove held-slot cap and sticky uncertainty remain authoritative despite raw COMPLETE/EOF/finals. Focused cases and full suite pass (controller 211.300s fresh). No scheduler/replacement manager, capacity release, renewed windows or inferred run/workflow filter |
 | S10-Issuance | Minimal finite preapproved planning caller | Existing request replay/selector/planner and fixed-owner service | existing controller worker (narrow planning validation/expiry); existing command worker (frozen configuration/thin caller); coordinator (contracts/integration) | Implemented and combined correctness/engineering source reviewed. Explicit `plan_request` XOR `owner_id`; repeat the existing flag for at most 64 frozen entries using existing planning limits. Metadata preflight, hard-before-cap diagnostics, exact wait outcomes, cache-first replay/current-owner bind, original cutoffs and joined loops are covered. Real-cutoff replay, two independent entries, bad later credentials/server TLS and SIGTERM fixtures pass. Build/lint/full suite pass (controller 218.524s fresh; command focused 6.552s fresh, then cached). No new ledger/selector/allocator, sliding window or capacity reuse; no account operation authorized |
 | S10-Capacity | Public-source external termination/capacity evidence | Existing strict no-release contract | existing controller worker (bounded read-only official-source investigation); coordinator (decision/evidence) | Bounded official public-source investigation complete (discovery §21). Cancel returns only an optional error and requires an unqualified session-ID mapping; logs fallback is diagnostic, not a converse termination/slot guarantee; quota response is GPU/TPU time only. No qualified CPU release mechanism found. Retain held-slot barrier; no cancellation/replacement code, account call or guessed release policy added |
-| S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | In progress: local integrated contracts, actual supplied-input Python/Kaggle normal-command path and shutdown regressions pass. Assemble §15 coverage and distinguish remaining implementation from unexercised target evidence. Physical-Mac/LAN/current installed-service qualification remains unreleased; no certified deployment claim |
+| S5-Stop | Bounded native launchd removal | Operator-run current-Mac service trial | existing command worker (minimal wait/tests); coordinator (integration/operator evidence) | Corrected successful bootout followed by still-registered observation using at most ten 0.1-second known-state waits. Unknown/stuck still fails, one bootout, unchanged inspector/deletion gates and 4s leaf proof. Source review, build/lint/full suite and the corrected operator-run native trial pass. Final temporary services uninstalled; state retained (§22) |
+| S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | In progress: local integrated contracts, actual supplied-input Python/Kaggle normal-command path and shutdown regressions pass. Assemble §15 coverage and distinguish remaining implementation from unexercised target evidence. Current Intel-Mac bounded installed-service trial passes (§22); other targets/LAN/reboot/agent-crash and cloud qualifications remain incomplete. No general deployment certification |
 
 The stable S9/S10 shutdown slice passes build (`1796054098367`), lint (`1796054100118`),
 and full tests (`1796054101857`): controller 203.831s fresh, agent 15.204s fresh, both command
@@ -119,8 +111,9 @@ no foreign execution, historical-package replacement or physical deployment occu
 The Python zipapp qualification uses the existing platform interpreter without relocating it;
 it proves one working application packaging option, not a Kaggle requirement for Go. Automatic
 managed submission/correlation/collection now passes in both supplied-input library and normal
-compiled-command scope. Next deployment gates remain installed-service qualification, physical Macs,
-application-specific compatibility and the deferred recovery/capacity questions—not more isolated
+compiled-command scope. The current Mac's bounded installed-service trial also passes. Next gates
+remain live automatic staging after HTTP429 clears, other-target/LAN qualification,
+application-specific compatibility and deferred recovery/capacity questions—not more isolated
 binary/version probes. Current backend selection and limits are in design §12.
 
 Deliver S2 early, then harden its real end-to-end path rather than prebuilding a framework.
@@ -334,8 +327,11 @@ lint `1796074517106`, command-focused `1796073703707` (6.552s fresh), full `1796
 acceptance/0.587s and Darwin/arm64 compilation. Initial failed admission fixtures were corrected at
 their actual intended gates, without weakening production admission. No live readiness/mount
 qualification or new account operation is implied.
-The existing native tests and real single-member Kaggle trials do not replace physical Mac/LAN/
-installed-service evidence. Finite preapproved callers now issue explicit new owners under existing
+The corrected operator-run current-Mac installed-service trial now passes its bounded leaf scope
+(§22). Its final source gate is build `1796087597688`, lint `1796087598052`, full tests
+`1796087598930` (controller 215.465s fresh; unchanged packages cached), explicit Python six cases/
+0.646s plus native acceptance/0.598s and Darwin/arm64 compilation. Other physical Mac/LAN,
+reboot/login, agent-crash and arbitrary descendant evidence is not supplied by this trial. Finite preapproved callers now issue explicit new owners under existing
 bounds, but full replenishment/rollover still lacks qualified external-capacity reuse. Bounded public SDK/MCP
 inspection found cancellation and diagnostic leads but no sufficient release guarantee (§21);
 full §15 managed acceptance cannot be marked complete on that narrower proof.
@@ -374,8 +370,9 @@ questions have one home in [design §16](design.md#deferred-follow-ups-dedicated
 > only application code, not Python, is deployed. Current controller/agent application startup,
 > larger inputs and shutdown-failure preservation pass the assembled build/lint/full suite,
 > explicit Python/native check and Darwin/arm64 compilation. Compilation is not target execution.
-> Physical Macs/LAN/current installed services, arbitrary Perry workloads, hard quotas, rollover
-> and capacity replacement remain unqualified. Do not deploy services, access/contact Perry,
+> The current Intel Mac's bounded installed-service lifecycle passes; other Macs/LAN, reboot/login,
+> agent crash, arbitrary Perry workloads, hard quotas, full rollover and capacity replacement remain
+> unqualified. Do not deploy services, access/contact Perry,
 > assume a new cloud release or launch fresh agents. Reuse existing workers with disjoint source
 > scopes. Preserve original artifacts, historical settings/packages, shared caches and unrelated files.
 > Keep claims limited to actual checks; neither tests nor this plan authorize scientific data access.

@@ -16,8 +16,10 @@ collection and independent numerical acceptance, including recovery with origina
 The normal compiled controller/operator commands separately passed planning, service-only restart,
 automatic acceptance, graceful stop and offline local-quiescence inspection.
 The current Kaggle path retains the Go agent and uses Kaggle's own Python; it deploys a small
-application code archive, not an interpreter installation. Installed controller-service operation,
-arbitrary application/Perry support and physical-Mac qualification remain unproven.
+application code archive, not an interpreter installation. The bounded installed-service trial now
+passes on this Intel Mac, including controller restart, stop/start and safe uninstall/reinstall.
+Reboot/login startup, agent crash, other Macs/LAN and arbitrary application/Perry support remain
+unqualified.
 No general process-tree or hard resource enforcement is claimed. Qualification remains
 supplied-input/synthetic; it does not authorize Perry or study-data access. See the task ledger for
 current release scope, [the Python/managed trial summary](distributed-execution-discovery.md#18-ordinary-python-study-on-kaggle--november-29)
