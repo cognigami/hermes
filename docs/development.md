@@ -607,9 +607,9 @@ request and identities**, never create substitute work to recover a transfer. Ex
 
 These planning and SDK source interfaces do not themselves dispatch work. Planned owners remain
 partitioned from the local fake provider and cannot be dispatched by its advancement loop. The
-separate opt-in CPU service below can advance one explicitly configured sealed owner, with either
-supplied input or explicit automatic staging; it does not provision arbitrary owners or establish
-actual provider qualification.
+separate opt-in CPU service below can advance explicit fixed-owner entries or finite preapproved
+planning-request entries, with automatic staging for new plans. It does not provision arbitrary
+future owners or establish actual provider qualification.
 Scoped contract/pure SDK, native regression, migration/resource and operator import/status tests
 over inert Linux artifacts, plus Linux compile-only checks, have passed. New planning HTTP/CLI
 integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
@@ -867,13 +867,16 @@ This composition passes local TLS/restart/source-pin/candidate/cursor fixtures, 
 and assembled engineering review, and repository checks. No actual account/API, notebook source, Python, Linux or Kaggle
 job is executed by this documentation or inferred from the source-level integration.
 
-### Opt-in fixed-owner CPU service activation
+### Opt-in CPU service activation
 
-`--kaggle-cpu-service-config FILE` enables a controller-local snapshot for **one already sealed
-owner**. It is independent of planning configuration: it creates no owners, discovers no credentials
-and supplies no routine replenishment or arbitrary future-owner dispatch. Existing `input` mode
-uses already supplied input; explicit `input_staging` mode can upload original catalog files and
-create its specified private dataset. Automatic staging has local HTTPS/restart/fault evidence,
+`--kaggle-cpu-service-config FILE` enables one controller-local entry, selecting either an already
+sealed owner or one explicit preapproved planning request. Repeat the same flag for up to **64 files**;
+this bounds configuration/runner count, not account quota. Existing-owner mode is independent of
+planning configuration. New-plan mode requires the existing explicit planning configuration and
+uses only its owned managed-limit snapshot. Neither discovers credentials, generates future
+identities/windows nor establishes external-capacity reuse. Existing `input` mode uses already
+supplied input; explicit `input_staging` mode can upload original catalog files and create its
+specified private dataset. Automatic staging has local HTTPS/restart/fault evidence,
 not live server/readiness/mount qualification or permission to use an account.
 An empty flag constructs no CPU client/setup/cadence and reads no CPU configuration, authorization
 or CA file. Version and no-TLS inspection fast paths retain their existing behavior.
@@ -881,7 +884,10 @@ or CA file. Version and no-TLS inspection fast paths retain their existing behav
 The file is strict version-1 JSON, at most 1 MiB, read once from a non-followed, nonblocking regular
 file through the same opened descriptor. Unknown/duplicate fields and trailing JSON fail. Fields:
 
-- `schema_version: 1`, `owner_id`: the existing controller managed-owner ID;
+- `schema_version: 1` and exactly one of `owner_id` (an existing controller managed-owner ID) or
+  `plan_request` (the shared `KaggleCPUPlanRequest` with explicit request/bundle identities, member
+  limit and absolute start/termination/handoff cutoffs). New-plan mode requires `input_staging`,
+  not a supplied input declaration tied to a not-yet-selected bundle;
 - `interval_millis`: explicit positive, duration-representable service cadence;
 - `http`: required `origin` (HTTPS origin only), `owner` and `slug` (the notebook destination),
   `ca_file`, `authorization_file`, positive duration-representable `timeout_millis`,
@@ -905,7 +911,8 @@ file through the same opened descriptor. Unknown/duplicate fields and trailing J
   the supplied declaration or, after automatic staging readiness, the retained original input and
   sealed plan. `SubmissionKey` comes only from durable owner metadata.
 
-Controller `owner_id`, notebook `http.owner`/`http.slug`, and dataset `input.ref.owner` are distinct
+Controller owner identity (explicit `owner_id` or derived from `plan_request`), notebook
+`http.owner`/`http.slug`, and dataset `input.ref.owner` are distinct
 identities; automatic dataset identity instead comes from `input_staging.dataset`. None is inferred
 from another or from credentials. Supplied mode requires prequalified exact private input. Automatic
 mode requires the original approved agent and bundle artifacts in the controller catalog; their
@@ -926,7 +933,10 @@ source, bootstrap metadata, logs, environment, cookies or signed-download header
 CA file is a bounded regular public-certificate file, without secret-file permission requirements;
 its roots and hostname verification are used with TLS 1.3, no insecure fallback or default roots.
 There is no reload, configuration upload/HTTP route, installed-CLI/account discovery or per-notebook
-approval/report handshake.
+approval/report handshake. All configured files, authorization/CA/client snapshots, static checks
+and duplicate request/bundle/owner checks complete before any entry starts. Server certificate/key
+are also parsed before controller opening; serving uses that frozen TLS certificate, not a later
+file reread. A bad later configuration or credential cannot race earlier planning into creation.
 
 Fresh source uses the existing pure `GenerateNotebook` validator. Automatic startup never fabricates
 an input reference or dry-renders source: setup returns zero source during `ManagedStaging`, even
@@ -941,6 +951,34 @@ ambiguous old submit intents resolve exactly or remain unknown, never re-Save to
 No local configuration turns supplied-input qualification or proposed automatic readiness checks
 into mounted-version proof. Ambiguous upload/create effects remain unresolved, never repeated
 because of restart, expiry, absence or a changed configuration.
+
+#### Finite preapproved plan callers
+
+Each new-plan command entry guards its original context and calls `CreateKaggleCPUSession` with
+its unchanged explicit request and planning approval. Metadata-only
+`ValidateKaggleCPUPlanSetup(ctx, managed, request, agent, deploymentBudgetBytes)` checks known
+catalog/budget/identity constraints before entry startup; it does not select work, read payloads,
+reserve capacity or adopt an existing owner. Existing issued owners use their original sealed
+budget for those checks. Actual request-cache/body verification remains the sole replay authority.
+
+Fresh planning diagnoses hard approval/member/process/horizon and existing identity conflicts
+before reporting held capacity. The caller waits only for the three **exact bare** existing
+no-work/held-cap/controller-admission error values. Wrapped, joined, SQL, idempotency and postcommit
+errors remain fatal; broad `errors.Is` family membership is not permission to wait. A direct
+`*KaggleCPUPlanExpiredError` identifies only actual start-cutoff expiry, preserving the former
+invalid/unavailable family through `Unwrap`. An unissued expired entry logs once and idles until
+shutdown, without stopping other entries. An invalid future horizon is not a scheduling delay.
+Request-cache replay comes first, so an already issued request still resumes after its cutoff
+without resealing or changing dates. The caller reloads **current** owner/phase/source-pin state
+rather than using the old sealed owner snapshot returned by request replay.
+
+Prepared entries run independently under the existing joined controller lifetime, then use the
+unchanged exact-owner runner below. A fatal result cancels and joins every entry and retains
+independent fatal causes. Transports close only after all callers/owner loops have joined, before
+controller close releases root authority. There is no additional planning journal, remainder
+queue, selector, quota allocator or slot-release inference. Global eligibility and original
+held-session limits remain existing planner authority; all member finals still cannot replenish
+an unresolved external slot.
 
 `RunKaggleCPUSessions(ctx, ownerID, setup, interval)` uses the existing indexed due/recovery claim
 with that **exact owner ID**. It never claims/refuses/mutates other owners as a filtering mechanism.

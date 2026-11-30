@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -90,13 +91,14 @@ func (s cpuServiceInputStaging) value(agent contracts.Artifact) *kaggle.CPUInput
 }
 
 type cpuServiceConfig struct {
-	SchemaVersion  int                     `json:"schema_version"`
-	OwnerID        string                  `json:"owner_id"`
-	IntervalMillis int64                   `json:"interval_millis"`
-	HTTP           *cpuServiceHTTP         `json:"http"`
-	Input          *cpuServiceInput        `json:"input"`
-	InputStaging   *cpuServiceInputStaging `json:"input_staging"`
-	Bootstrap      *cpuServiceBootstrap    `json:"bootstrap"`
+	SchemaVersion  int                             `json:"schema_version"`
+	OwnerID        string                          `json:"owner_id"`
+	PlanRequest    *contracts.KaggleCPUPlanRequest `json:"plan_request"`
+	IntervalMillis int64                           `json:"interval_millis"`
+	HTTP           *cpuServiceHTTP                 `json:"http"`
+	Input          *cpuServiceInput                `json:"input"`
+	InputStaging   *cpuServiceInputStaging         `json:"input_staging"`
+	Bootstrap      *cpuServiceBootstrap            `json:"bootstrap"`
 }
 type cpuManagedService struct {
 	ownerID  string
@@ -173,7 +175,15 @@ func cpuBootstrapSpec(cfg cpuServiceConfig, key string) kaggle.TrustedBootstrapS
 	b := cfg.Bootstrap
 	return kaggle.TrustedBootstrapSpec{Input: cfg.Input.value(), SubmissionKey: key, InputRoot: b.InputRoot, AgentPath: b.AgentPath, AgentArtifact: b.AgentArtifact, AgentVersion: b.AgentVersion, Runtimes: b.Runtimes, PrivateRoot: b.PrivateRoot, SavedWorkingRoot: b.SavedWorkingRoot, PublicationRoot: b.PublicationRoot, MetadataDirectory: b.MetadataDirectory, DeploymentBudgetBytes: b.DeploymentBudgetBytes, MaxArtifactBytes: b.MaxArtifactBytes}
 }
-func loadCPUManagedService(ctx context.Context, c *controller.Controller, file string) (*cpuManagedService, error) {
+
+type cpuPreparedService struct {
+	cfg      cpuServiceConfig
+	base     kaggle.CPUHTTPConfig
+	interval time.Duration
+	close    func()
+}
+
+func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 	if file == "" {
 		return nil, nil
 	}
@@ -185,8 +195,16 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if err = contracts.Decode(bytes.NewReader(body), &cfg); err != nil {
 		return nil, err
 	}
-	if cfg.SchemaVersion != 1 || cfg.OwnerID == "" || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
+	if cfg.SchemaVersion != 1 || (cfg.OwnerID == "") == (cfg.PlanRequest == nil) || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
 		return nil, errors.New("invalid supplied-owner CPU service configuration")
+	}
+	if cfg.PlanRequest != nil {
+		if cfg.InputStaging == nil {
+			return nil, errors.New("preapproved CPU planning requires automatic input staging")
+		}
+		if err = cfg.PlanRequest.Validate(); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.InputStaging != nil {
 		if err = cfg.InputStaging.validate(); err != nil {
@@ -201,32 +219,8 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if err != nil {
 		return nil, err
 	}
-	owner, err := c.ManagedSession(ctx, cfg.OwnerID)
-	if err != nil {
+	if _, err = kaggle.CPUOutputPrefix(cfg.Bootstrap.SavedWorkingRoot, cfg.Bootstrap.PublicationRoot); err != nil {
 		return nil, err
-	}
-	envelope, err := c.FiniteBundle(ctx, owner.BundleID)
-	if err != nil {
-		return nil, err
-	}
-	if envelope.BundleDigest != owner.BundleDigest || envelope.Bundle.KaggleCPU == nil || envelope.Bundle.KaggleCPU.OwnerID != owner.ID {
-		return nil, errors.New("CPU service requires its original sealed fixed-profile owner")
-	}
-	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
-	if err = kaggle.ValidateCPUStagePlan(plan); err != nil {
-		return nil, err
-	}
-	prefix, err := kaggle.CPUOutputPrefix(cfg.Bootstrap.SavedWorkingRoot, cfg.Bootstrap.PublicationRoot)
-	if err != nil {
-		return nil, err
-	}
-	var expected kaggle.CPUSourceBinding
-	if cfg.Input != nil {
-		expected, err = kaggle.CPUInputBinding(plan, cfg.Input.value(), owner.SubmissionKey)
-		if err != nil {
-			return nil, err
-		}
-		expected.PublicationPrefix = prefix
 	}
 	// Only structural deployment checks here; source/profile/authority rules stay
 	// in their existing validators. Pinned recovery NEVER regenerates source.
@@ -241,16 +235,6 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	}
 	if b.AgentArtifact.Size < 1 || b.AgentVersion == "" || len(b.AgentVersion) > 256 || strings.ContainsRune(b.AgentVersion, 0) || len(b.Runtimes) == 0 || b.DeploymentBudgetBytes <= 0 || b.MaxArtifactBytes <= 0 || b.MaxArtifactBytes == math.MaxInt64 {
 		return nil, errors.New("explicit bootstrap build/storage/artifact limits required")
-	}
-	if cfg.InputStaging != nil && b.DeploymentBudgetBytes > plan.Bundle.Bundle.Members[0].Work.Budget.Approval.Baseline.SpoolBytes {
-		return nil, errors.New("automatic bootstrap deployment exceeds original baseline")
-	}
-	var fresh kaggle.PreparedSource
-	if cfg.Input != nil && owner.PreparedSource == nil {
-		fresh, err = kaggle.GenerateNotebook(plan, cpuBootstrapSpec(cfg, owner.SubmissionKey))
-		if err != nil {
-			return nil, err
-		}
 	}
 	origin, err := url.Parse(cfg.HTTP.Origin)
 	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" || (origin.Path != "" && origin.Path != "/") {
@@ -277,12 +261,59 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 		r.Header.Set("Authorization", authorization)
 		return nil
 	}
-	base := kaggle.CPUHTTPConfig{Endpoint: cfg.HTTP.Origin, Client: client, Authorize: authorize, QualifiedInput: nil, Source: fresh, MaxSourceBytes: cfg.HTTP.MaxSourceBytes, MaxOutputBytes: cfg.HTTP.MaxOutputBytes, Owner: cfg.HTTP.Owner, Slug: cfg.HTTP.Slug, Internet: *cfg.HTTP.Internet, DownloadOrigins: cfg.HTTP.DownloadOrigins}
+	base := kaggle.CPUHTTPConfig{Endpoint: cfg.HTTP.Origin, Client: client, Authorize: authorize, QualifiedInput: nil, MaxSourceBytes: cfg.HTTP.MaxSourceBytes, MaxOutputBytes: cfg.HTTP.MaxOutputBytes, Owner: cfg.HTTP.Owner, Slug: cfg.HTTP.Slug, Internet: *cfg.HTTP.Internet, DownloadOrigins: cfg.HTTP.DownloadOrigins}
 	if cfg.InputStaging != nil {
 		base.InputStaging = cfg.InputStaging.value(cfg.Bootstrap.AgentArtifact)
 	} else {
 		inputSnapshot := cfg.Input.value()
 		base.QualifiedInput = &inputSnapshot
+	}
+	if _, err = kaggle.NewCPUHTTP(base); err != nil {
+		transport.CloseIdleConnections()
+		return nil, err
+	}
+	return &cpuPreparedService{cfg: cfg, base: base, interval: interval, close: transport.CloseIdleConnections}, nil
+}
+
+// Bind only metadata already owned by the controller; never reread configuration,
+// authorization, CA files or current bootstrap bytes after planning effects.
+func (prepared *cpuPreparedService) bind(ctx context.Context, c *controller.Controller, ownerID string) (*cpuManagedService, error) {
+	cfg, base := prepared.cfg, prepared.base
+	cfg.OwnerID = ownerID
+	owner, err := c.ManagedSession(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	envelope, err := c.FiniteBundle(ctx, owner.BundleID)
+	if err != nil {
+		return nil, err
+	}
+	if envelope.BundleDigest != owner.BundleDigest || envelope.Bundle.KaggleCPU == nil || envelope.Bundle.KaggleCPU.OwnerID != owner.ID {
+		return nil, errors.New("CPU service requires its original sealed fixed-profile owner")
+	}
+	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
+	if err = kaggle.ValidateCPUStagePlan(plan); err != nil {
+		return nil, err
+	}
+	prefix, err := kaggle.CPUOutputPrefix(cfg.Bootstrap.SavedWorkingRoot, cfg.Bootstrap.PublicationRoot)
+	if err != nil {
+		return nil, err
+	}
+	var expected kaggle.CPUSourceBinding
+	if cfg.Input != nil {
+		expected, err = kaggle.CPUInputBinding(plan, cfg.Input.value(), owner.SubmissionKey)
+		if err != nil {
+			return nil, err
+		}
+		expected.PublicationPrefix = prefix
+		if owner.PreparedSource == nil {
+			base.Source, err = kaggle.GenerateNotebook(plan, cpuBootstrapSpec(cfg, owner.SubmissionKey))
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else if cfg.Bootstrap.DeploymentBudgetBytes > plan.Bundle.Bundle.Members[0].Work.Budget.Approval.Baseline.SpoolBytes {
+		return nil, errors.New("automatic bootstrap deployment exceeds original baseline")
 	}
 	checked := base
 	checked.KnownExecution = owner.Execution
@@ -290,7 +321,6 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 		checked.KnownExecution = owner.CandidateExecution
 	}
 	if _, err = kaggle.NewCPUHTTP(checked); err != nil {
-		transport.CloseIdleConnections()
 		return nil, err
 	}
 	setup := func(_ context.Context, current controller.ManagedSession, p kaggle.StagePlan, pinned *kaggle.PreparedSource) (kaggle.CPUHTTPConfig, error) {
@@ -361,5 +391,148 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 		}
 		return result, nil
 	}
-	return &cpuManagedService{ownerID: cfg.OwnerID, interval: interval, setup: setup, close: transport.CloseIdleConnections}, nil
+	return &cpuManagedService{ownerID: cfg.OwnerID, interval: prepared.interval, setup: setup, close: prepared.close}, nil
+}
+
+// Preserve the original fixed-owner loader for existing callers/tests.
+func loadCPUManagedService(ctx context.Context, c *controller.Controller, file string) (*cpuManagedService, error) {
+	prepared, err := prepareCPUManagedService(file)
+	if err != nil || prepared == nil {
+		return nil, err
+	}
+	if prepared.cfg.PlanRequest != nil {
+		prepared.close()
+		return nil, errors.New("CPU plan entry requires the explicit planning approval snapshot")
+	}
+	service, err := prepared.bind(ctx, c, prepared.cfg.OwnerID)
+	if err != nil {
+		prepared.close()
+	}
+	return service, err
+}
+
+// This is a finite set of frozen command entries, not a registry/scheduler.
+// Planning uses only the existing server-owned ManagedConfig approval.
+type cpuServiceEntry struct {
+	prepared *cpuPreparedService
+	bound    *cpuManagedService
+	managed  controller.ManagedConfig
+}
+
+func loadCPUManagedServices(ctx context.Context, c *controller.Controller, files []string, planning *controller.ManagedConfig) (entries []*cpuServiceEntry, resultErr error) {
+	if len(files) > 64 {
+		return nil, errors.New("at most 64 CPU service configuration files allowed")
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			for _, entry := range entries {
+				entry.prepared.close()
+			}
+		}
+	}()
+	owners, requests, bundles := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, file := range files {
+		prepared, err := prepareCPUManagedService(file)
+		if err != nil {
+			return entries, err
+		}
+		if prepared == nil {
+			continue
+		}
+		entry := &cpuServiceEntry{prepared: prepared}
+		entries = append(entries, entry)
+		ownerID := prepared.cfg.OwnerID
+		if request := prepared.cfg.PlanRequest; request != nil {
+			ownerID = request.Identity().OwnerID
+			if requests[request.RequestID] || bundles[request.BundleID] {
+				return entries, errors.New("duplicate configured CPU request or bundle identity")
+			}
+			requests[request.RequestID], bundles[request.BundleID] = true, true
+		}
+		if owners[ownerID] {
+			return entries, errors.New("duplicate configured CPU owner identity")
+		}
+		owners[ownerID] = true
+	}
+	// Every file/auth/CA/client is frozen before even read-only owner binding
+	// or plan preflight, and all preflights finish before any runner can start.
+	for _, entry := range entries {
+		cfg := entry.prepared.cfg
+		if cfg.PlanRequest == nil {
+			bound, err := entry.prepared.bind(ctx, c, cfg.OwnerID)
+			if err != nil {
+				return entries, err
+			}
+			entry.bound = bound
+			continue
+		}
+		if planning == nil {
+			return entries, errors.New("CPU plan entry requires explicit planning configuration")
+		}
+		entry.managed = *planning
+		err := c.ValidateKaggleCPUPlanSetup(ctx, entry.managed, *cfg.PlanRequest, cfg.Bootstrap.AgentArtifact, cfg.Bootstrap.DeploymentBudgetBytes)
+		if err != nil {
+			if _, expired := err.(*controller.KaggleCPUPlanExpiredError); !expired {
+				return entries, err
+			}
+		}
+	}
+	complete = true
+	return entries, nil
+}
+
+func appendCPUServiceFile(files *[]string, value string) error {
+	if len(*files) >= 64 {
+		return errors.New("at most 64 CPU service configuration files allowed")
+	}
+	*files = append(*files, value)
+	return nil
+}
+
+func cpuPlanWaitError(err error) bool {
+	return err == controller.ErrFiniteUnavailable || err == controller.ErrManagedUnavailable || err == controller.ErrControllerCapacity
+}
+
+func (entry *cpuServiceEntry) run(ctx context.Context, c *controller.Controller) error {
+	if entry.bound != nil {
+		return c.RunKaggleCPUSessions(ctx, entry.bound.ownerID, entry.bound.setup, entry.bound.interval)
+	}
+	request := *entry.prepared.cfg.PlanRequest
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Cache lookup MUST precede fresh-expiry handling. A short admitted
+		// local metadata call finishes before this joined entry releases root
+		// authority; actual binding/provider IO uses the original context.
+		_, err := c.CreateKaggleCPUSession(context.WithoutCancel(ctx), entry.managed, request)
+		if err == nil {
+			if err = ctx.Err(); err != nil {
+				return err
+			}
+			// Create's idempotency cache contains the old sealed snapshot. Bind
+			// reloads the CURRENT owner/phase/pin through ManagedSession.
+			bound, err := entry.prepared.bind(ctx, c, request.Identity().OwnerID)
+			if err != nil {
+				return err
+			}
+			return c.RunKaggleCPUSessions(ctx, bound.ownerID, bound.setup, bound.interval)
+		}
+		if _, expired := err.(*controller.KaggleCPUPlanExpiredError); expired {
+			log.Printf("CPU plan %q expired; configured entry idle", request.RequestID)
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		if !cpuPlanWaitError(err) {
+			return err
+		}
+		timer := time.NewTimer(entry.prepared.interval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
 }

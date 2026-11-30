@@ -55,7 +55,10 @@ func run() (resultErr error) {
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
 	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
-	cpuServiceFile := flag.String("kaggle-cpu-service-config", "", "optional supplied-owner CPU service configuration JSON")
+	var cpuServiceFiles []string
+	flag.Func("kaggle-cpu-service-config", "optional CPU service configuration JSON (repeatable; at most 64 files)", func(value string) error {
+		return appendCPUServiceFile(&cpuServiceFiles, value)
+	})
 	maxArtifactBytes := flag.Int64("max-artifact-bytes", 1<<20, "maximum bytes per artifact (positive int64 below MaxInt64; resource policy still applies)")
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
 		return err
@@ -97,6 +100,10 @@ func run() (resultErr error) {
 	if !pool.AppendCertsFromPEM(b) {
 		return fmt.Errorf("invalid CA")
 	}
+	serverCertificate, e := tls.LoadX509KeyPair(*cert, *key)
+	if e != nil {
+		return e
+	}
 	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes})
 	if e != nil {
 		return e
@@ -118,14 +125,16 @@ func run() (resultErr error) {
 	if e = c.InstallWorkflows(ctx); e != nil {
 		return e
 	}
-	cpuService, e := loadCPUManagedService(ctx, c, *cpuServiceFile)
+	cpuEntries, e := loadCPUManagedServices(ctx, c, cpuServiceFiles, cpuApproval)
 	if e != nil {
 		return e
 	}
-	if cpuService != nil {
-		defer cpuService.close()
-	}
-	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert}}
+	defer func() {
+		for _, entry := range cpuEntries {
+			entry.prepared.close()
+		}
+	}()
+	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, Certificates: []tls.Certificate{serverCertificate}}}
 	validation := make(chan error, 1)
 	go func() { validation <- c.RunValidators(ctx) }()
 	var workflows <-chan error
@@ -135,15 +144,17 @@ func run() (resultErr error) {
 		go func() { done <- c.RunWorkflows(ctx, *approval) }()
 	}
 	var cpuSessions <-chan error
-	if cpuService != nil {
-		done := make(chan error, 1)
+	if len(cpuEntries) != 0 {
+		done := make(chan error, len(cpuEntries))
 		cpuSessions = done
-		go func() { done <- c.RunKaggleCPUSessions(ctx, cpuService.ownerID, cpuService.setup, cpuService.interval) }()
+		for _, entry := range cpuEntries {
+			go func() { done <- entry.run(ctx, c) }()
+		}
 	}
 	served := make(chan error, 1)
-	go func() { served <- server.ListenAndServeTLS(*cert, *key) }()
+	go func() { served <- server.ListenAndServeTLS("", "") }()
 	validationDone, workflowsDone, serverDone := false, approval == nil, false
-	cpuDone := cpuService == nil
+	cpuRemaining := len(cpuEntries)
 	select {
 	case e = <-validation:
 		validationDone = true
@@ -152,7 +163,7 @@ func run() (resultErr error) {
 	case e = <-served:
 		serverDone = true
 	case e = <-cpuSessions:
-		cpuDone = true
+		cpuRemaining--
 	case <-ctx.Done():
 		e = nil
 	}
@@ -179,8 +190,9 @@ func run() (resultErr error) {
 	if !workflowsDone {
 		record(<-workflows)
 	}
-	if !cpuDone {
+	for cpuRemaining > 0 {
 		record(<-cpuSessions)
+		cpuRemaining--
 	}
 	if !serverDone {
 		record(<-served)

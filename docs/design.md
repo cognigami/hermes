@@ -386,7 +386,14 @@ privacy and version presence plus raw status without turning omissions/defaults 
 They fetch one bounded page/request, retain independent response-close failures and never infer
 READY, follow cursors automatically or select a file version from current/latest metadata. The operator/service configuration selects exactly one supplied-input or automatic-input mode.
 Automatic mode supplies only static dataset identity and approved upload origins; its agent comes
-from the existing bootstrap identity. Dynamic upload state/callbacks are never request/config data.
+from the existing bootstrap identity. Dynamic upload state/callbacks are never request/config data. A service entry can instead name one
+explicit preapproved planning request, using existing planning approval limits and absolute bounds.
+A bounded set of repeated service files is frozen before any caller starts; each independently
+resolves that same request through existing selection/request replay, reloads current owner state
+and enters the ordinary fixed-owner service. Hard setup/identity errors cannot masquerade as
+capacity waits. Actual unissued expiry idles only that entry; issued replay never renews cutoffs.
+All callers join before transport/controller close. This adds no scheduler, planning ledger,
+account discovery, generated request windows or external-slot reuse.
 
 An explicit Go-library `InputStaging` configuration now composes these helpers with the existing
 managed owner. The controller overwrites dynamic manifest/checkpoint/persistence/file callbacks

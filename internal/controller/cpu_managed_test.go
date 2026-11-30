@@ -289,6 +289,11 @@ func TestManagedCPUOneSaveCandidateRestartPinnedSourceAndMemberFinalNotSlot(t *t
 	request := f.f.request
 	request.RequestID = "second-managed"
 	request.BundleID = "second-managed-bundle"
+	// Restart does not restore fresh planning approval. Reapply it before
+	// checking the independent held-slot constraint.
+	if e = c.ConfigureKaggleCPUPlanning(ctx, f.f.profile, "cpu-budget", []contracts.FiniteRuntimeRef{f.f.runtime}); e != nil {
+		t.Fatal(e)
+	}
 	if _, e = c.CreateKaggleCPUSession(ctx, ManagedConfig{MaxSessions: 1, WorkersPerSession: 1}, request); !errors.Is(e, ErrManagedUnavailable) {
 		t.Fatal("member finals freed notebook session slot", e)
 	}

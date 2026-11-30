@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controller/kaggle"
 	"time"
 )
 
@@ -94,6 +95,134 @@ func (c *Controller) fixedCPUConfig(tx *sql.Tx) (contracts.KaggleCPUProfile, con
 	}
 	return profile, h, runtimes, nil
 }
+
+// KaggleCPUPlanExpiredError denotes only an actual fresh CPU start-cutoff
+// expiry. Callers may recognize the direct type, never a mixed error tree.
+// Existing request replay remains the sole authority for already issued rights.
+type KaggleCPUPlanExpiredError struct{ cause error }
+
+func (e *KaggleCPUPlanExpiredError) Error() string { return "fixed CPU plan start bound expired" }
+func (e *KaggleCPUPlanExpiredError) Unwrap() error { return e.cause }
+
+// Static fresh authority checks precede waitable capacity/selection outcomes.
+// Expiry is checked separately, after every hard static constraint.
+func (c *Controller) kaggleCPUPlanAuthority(tx *sql.Tx, cfg ManagedConfig, r contracts.FiniteExportRequest, now time.Time) (contracts.KaggleCPUProfile, contracts.HostApproval, []contracts.FiniteRuntimeRef, contracts.ResourcePolicy, error) {
+	profile, h, runtimes, err := c.fixedCPUConfig(tx)
+	var policy contracts.ResourcePolicy
+	if err != nil {
+		return profile, h, runtimes, policy, err
+	}
+	if r.MemberLimit > h.MaxAssignments || cfg.WorkersPerSession > h.MaxAssignments {
+		return profile, h, runtimes, policy, fmt.Errorf("%w: fixed group process/member bound", ErrFiniteInvalid)
+	}
+	policy, err = c.policy(tx)
+	if err != nil {
+		return profile, h, runtimes, policy, err
+	}
+	if _, collision := approvalForHost(policy, r.HostID); collision || c.allowedWorker(r.WorkerID) {
+		return profile, h, runtimes, policy, fmt.Errorf("%w: group identity collides with native identity", ErrFiniteInvalid)
+	}
+	if r.HandoffDeadline.After(now.Add(time.Duration(profile.MaxSessionSeconds) * time.Second)) {
+		return profile, h, runtimes, policy, fmt.Errorf("%w: original fixed session time bounds", ErrFiniteInvalid)
+	}
+	return profile, h, runtimes, policy, nil
+}
+
+func kaggleCPUPlanIdentityAvailable(tx *sql.Tx, r contracts.FiniteExportRequest, id string) error {
+	var conflicts int
+	for _, check := range []struct {
+		query string
+		args  []any
+	}{
+		{"SELECT count(*) FROM finite_exports WHERE bundle_id=?", []any{r.BundleID}},
+		{"SELECT count(*) FROM managed_sessions WHERE id=?", []any{id}},
+		{"SELECT count(*) FROM host_bindings WHERE host_id=? OR worker_id=?", []any{r.HostID, r.WorkerID}},
+	} {
+		if err := tx.QueryRow(check.query, check.args...).Scan(&conflicts); err != nil {
+			return err
+		}
+		if conflicts != 0 {
+			return fmt.Errorf("%w: existing fixed CPU identity requires original request replay", ErrFiniteInvalid)
+		}
+	}
+	return nil
+}
+
+// ValidateKaggleCPUPlanSetup checks metadata/catalog authority only. It does not
+// issue/adopt an owner, inspect payloads, select work or reserve capacity. A
+// direct expiry may be treated as idle only after these other checks succeed.
+func (c *Controller) ValidateKaggleCPUPlanSetup(ctx context.Context, cfg ManagedConfig, request KaggleCPUPlanRequest, agent contracts.Artifact, deploymentBudgetBytes int64) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if err := agent.Validate(); err != nil {
+		return err
+	}
+	if agent.Size < 1 || deploymentBudgetBytes < 1 {
+		return fmt.Errorf("%w: explicit agent and deployment storage required", ErrFiniteInvalid)
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = artifactExists(tx, agent); err != nil {
+		return err
+	}
+	owner, err := managedLoad(tx, request.Identity().OwnerID)
+	var h contracts.HostApproval
+	now := time.Now().UTC()
+	fresh := errors.Is(err, sql.ErrNoRows)
+	if fresh {
+		_, h, _, _, err = c.kaggleCPUPlanAuthority(tx, cfg, request.FiniteRequest(), now)
+		if err != nil {
+			return err
+		}
+		if err = kaggleCPUPlanIdentityAvailable(tx, request.FiniteRequest(), request.Identity().OwnerID); err != nil {
+			return err
+		}
+	} else {
+		if err != nil {
+			return err
+		}
+		if owner.ProviderKind != fixedCPUPlannedKind || owner.BundleID != request.BundleID {
+			return fmt.Errorf("%w: existing CPU owner binding", ErrFiniteInvalid)
+		}
+		var body []byte
+		if err = tx.QueryRow("SELECT manifest FROM finite_exports WHERE bundle_id=?", owner.BundleID).Scan(&body); err != nil {
+			return err
+		}
+		var envelope contracts.FiniteBundleEnvelope
+		if err = contracts.Decode(bytes.NewReader(body), &envelope); err != nil {
+			return err
+		}
+		plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
+		if err = kaggle.ValidateCPUStagePlan(plan); err != nil {
+			return err
+		}
+		if envelope.BundleDigest != owner.BundleDigest || envelope.Bundle.KaggleCPU.OwnerID != owner.ID {
+			return fmt.Errorf("%w: original CPU bundle binding", ErrFiniteInvalid)
+		}
+		h = envelope.Bundle.Members[0].Work.Budget.Approval
+		if request.MemberLimit > h.MaxAssignments || cfg.WorkersPerSession > h.MaxAssignments {
+			return fmt.Errorf("%w: original CPU process/member bound", ErrFiniteInvalid)
+		}
+	}
+	if (fresh || owner.PreparedSource == nil) && deploymentBudgetBytes < agent.Size {
+		return fmt.Errorf("%w: deployment storage cannot hold approved agent", ErrFiniteInvalid)
+	}
+	if deploymentBudgetBytes > h.Baseline.SpoolBytes {
+		return fmt.Errorf("%w: deployment exceeds original CPU baseline storage", ErrFiniteInvalid)
+	}
+	if fresh && !request.StopNewUnitsAt.After(now) {
+		return &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
+	}
+	return nil
+}
+
 func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConfig, request KaggleCPUPlanRequest) (ManagedSession, error) {
 	var owner ManagedSession
 	if e := cfg.Validate(); e != nil {
@@ -109,32 +238,25 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 		WorkersPerSession int
 	}{request, cfg.WorkersPerSession}
 	body, e := c.mutate(ctx, "managed-kaggle-cpu4", request.RequestID, input, func(tx *sql.Tx) (any, error) {
+		now := time.Now().UTC()
+		profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, r, now)
+		if e != nil {
+			return nil, e
+		}
+		if e = kaggleCPUPlanIdentityAvailable(tx, r, id); e != nil {
+			return nil, e
+		}
+		if !r.StopNewUnitsAt.After(now) {
+			return nil, &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
+		}
 		var held int
-		if e := tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1 AND provider_kind='kaggle_cpu4_planned'").Scan(&held); e != nil {
+		if e = tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1 AND provider_kind='kaggle_cpu4_planned'").Scan(&held); e != nil {
 			return nil, e
 		}
 		if held >= cfg.MaxSessions {
 			return nil, ErrManagedUnavailable
 		}
-		profile, h, runtimes, e := c.fixedCPUConfig(tx)
-		if e != nil {
-			return nil, e
-		}
-		if r.MemberLimit > h.MaxAssignments || cfg.WorkersPerSession > h.MaxAssignments {
-			return nil, fmt.Errorf("%w: fixed group process/member bound", ErrFiniteInvalid)
-		}
-		policy, e := c.policy(tx)
-		if e != nil {
-			return nil, e
-		}
-		if _, collision := approvalForHost(policy, r.HostID); collision || c.allowedWorker(r.WorkerID) {
-			return nil, fmt.Errorf("%w: group identity collides with native identity", ErrFiniteInvalid)
-		}
-		now := time.Now().UTC()
 		session := contracts.KaggleCPUSession{Profile: profile, OwnerID: id, IssuedAt: now}
-		if !r.StopNewUnitsAt.After(now) || r.HandoffDeadline.After(now.Add(time.Duration(profile.MaxSessionSeconds)*time.Second)) {
-			return nil, fmt.Errorf("%w: original fixed session time bounds", ErrFiniteInvalid)
-		}
 		h.HostID = r.HostID
 		h.WorkerID = r.WorkerID
 		// The ordinary allocation FK uses this existing immutable identity map.

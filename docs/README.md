@@ -7,9 +7,9 @@ The first-release design covers one macOS coordinator, independently supervised 
 **Status:** connected execution, durable acceptance, leaf recovery, resource admission, native finite
 exchange and local workflow continuation are implemented and reviewed within supplied-input scope.
 Fixed-profile CPU planning, compact publication, notebook-source/HTTP components and explicit local
-managed CPU integration and opt-in activation for one sealed owner are implemented. Explicit automatic
-input staging passes local HTTPS/restart/fault tests; live automatic-staging readiness and mount
-semantics remain unqualified.
+managed CPU integration and opt-in fixed-owner or finite-preapproved-plan service entries are
+implemented. Explicit planning callers and automatic input staging have local HTTPS/restart/fault
+evidence; live automatic-staging readiness and mount semantics remain unqualified.
 An ordinary NumPy study passes native local execution and real Kaggle finite execution. One
 supplied-input session also passed automatic managed-library submission, exact-version correlation,
 collection and independent numerical acceptance, including recovery with original source/execution.

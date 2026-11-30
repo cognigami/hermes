@@ -277,6 +277,9 @@ func (c *Controller) completeFiniteBundle(tx *sql.Tx, bundle contracts.FiniteBun
 		return empty, fmt.Errorf("%w: %v", ErrFiniteInvalid, e)
 	}
 	if !stop.After(time.Now()) {
+		if bundle.KaggleCPU != nil {
+			return empty, &KaggleCPUPlanExpiredError{cause: ErrFiniteUnavailable}
+		}
 		return empty, fmt.Errorf("%w: start bound expired during sealing", ErrFiniteUnavailable)
 	}
 	if _, e = tx.Exec("UPDATE finite_exports SET digest=?,manifest=? WHERE revision=?", digest, encoded(envelope), revision); e != nil {
