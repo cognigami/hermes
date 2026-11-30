@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -197,6 +198,7 @@ type CPUHTTPConfig struct {
 	Client          *http.Client
 	Authorize       func(*http.Request) error
 	QualifiedInput  *ProvisionedCPUInput
+	InputStaging    *CPUInputStagingConfig
 	Source          PreparedSource
 	MaxSourceBytes  int
 	Owner           string
@@ -208,10 +210,11 @@ type CPUHTTPConfig struct {
 }
 
 type CPUHTTP struct {
-	cfg       CPUHTTPConfig
-	client    *http.Client
-	origin    string
-	downloads map[string]bool
+	cfg            CPUHTTPConfig
+	client         *http.Client
+	origin         string
+	downloads      map[string]bool
+	inputStageUsed atomic.Bool
 }
 type CPUHTTPError struct {
 	Status     int
@@ -240,6 +243,14 @@ func NewCPUHTTP(cfg CPUHTTPConfig) (*CPUHTTP, error) {
 	if cfg.Source.Text != "" && (len(cfg.Source.Text) > cfg.MaxSourceBytes || !utf8.ValidString(cfg.Source.Text) || contracts.Hash([]byte(cfg.Source.Text)) != cfg.Source.SHA256) {
 		return nil, errors.New("invalid immutable prepared source")
 	}
+	if cfg.InputStaging != nil {
+		if cfg.QualifiedInput != nil {
+			return nil, errors.New("supplied and automatic input configuration are mutually exclusive")
+		}
+		copy := cfg.InputStaging.clone()
+		cfg.InputStaging = &copy
+	}
+	cfg.DownloadOrigins = append([]string(nil), cfg.DownloadOrigins...)
 	if cfg.QualifiedInput != nil {
 		copy := *cfg.QualifiedInput
 		copy.Inventory = append([]contracts.Artifact(nil), copy.Inventory...)
@@ -266,7 +277,10 @@ func NewCPUHTTP(cfg CPUHTTPConfig) (*CPUHTTP, error) {
 	return p, nil
 }
 func (p *CPUHTTP) Kind() string { return CPUHTTPProtocol }
-func (p *CPUHTTP) Stage(_ context.Context, plan StagePlan) (StageResult, error) {
+func (p *CPUHTTP) Stage(ctx context.Context, plan StagePlan) (StageResult, error) {
+	if p.cfg.InputStaging != nil {
+		return p.stageCPUInput(ctx, plan)
+	}
 	result := StageResult{Key: plan.Key, BundleDigest: plan.Bundle.BundleDigest}
 	if e := ValidateCPUStagePlan(plan); e != nil {
 		return result, e

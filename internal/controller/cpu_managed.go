@@ -7,6 +7,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -62,17 +63,104 @@ func (c *Controller) advanceKaggleCPUOwner(ctx context.Context, wanted string, s
 		if e != nil {
 			return nil, e
 		}
+		// Only durable original evidence may become an exact recovery candidate.
+		cfg.KnownExecution = known
+		if cfg.InputStaging != nil {
+			if cfg.QualifiedInput != nil {
+				return nil, errors.New("automatic and supplied input modes conflict")
+			}
+			staging := *cfg.InputStaging
+			staging.UploadOrigins = append([]string(nil), staging.UploadOrigins...)
+			if owner.Phase == ManagedStaging {
+				if pinned != nil || cfg.Source != (kaggle.PreparedSource{}) {
+					return nil, errors.New("automatic staging cannot prepare notebook source before readiness")
+				}
+				state, err := c.prepareManagedCPUInput(ctx, owner, staging.Agent, staging.Dataset)
+				if err != nil {
+					return nil, err
+				}
+				manifest, err := c.managedCPUInputManifest(ctx, owner, state)
+				if err != nil {
+					return nil, err
+				}
+				allowed := append([]kaggle.CPUInputFile(nil), manifest.Files...)
+				staging.Manifest, staging.Checkpoint = manifest, state.Clone()
+				staging.SaveCheckpoint = func(checkpointCtx context.Context, next kaggle.CPUInputCheckpoint) (kaggle.CPUInputCheckpoint, error) {
+					return c.saveManagedCPUInput(checkpointCtx, owner, next)
+				}
+				staging.OpenArtifact = func(openCtx context.Context, artifact contracts.Artifact) (*os.File, error) {
+					if err := openCtx.Err(); err != nil {
+						return nil, err
+					}
+					permitted := false
+					for _, file := range allowed {
+						permitted = permitted || file.Artifact == artifact
+					}
+					if !permitted {
+						return nil, errors.New("artifact is outside original input manifest")
+					}
+					tx, err := c.db.BeginTx(context.WithoutCancel(openCtx), nil)
+					if err != nil {
+						return nil, err
+					}
+					err = c.managedCPUInputOwner(tx, owner)
+					if err == nil {
+						err = artifactExists(tx, artifact)
+					}
+					tx.Rollback()
+					if err != nil {
+						return nil, err
+					}
+					if err = openCtx.Err(); err != nil {
+						return nil, err
+					}
+					file, err := c.store.Open(artifact.Digest)
+					if err != nil {
+						return nil, err
+					}
+					info, err := file.Stat()
+					if err != nil || !info.Mode().IsRegular() || info.Size() != artifact.Size {
+						return nil, errors.Join(errors.New("input artifact is not the original regular file"), err, file.Close())
+					}
+					return file, nil
+				}
+				cfg.InputStaging = &staging
+				return kaggle.NewCPUHTTP(cfg)
+			}
+			state, _, err := c.loadManagedCPUInputOriginal(ctx, owner, staging.Agent, staging.Dataset)
+			if err != nil {
+				return nil, err
+			}
+			if !state.CreateAcknowledged || owner.Input == nil || owner.Input.Validate() != nil || owner.Input.Owner != state.Dataset.Owner || owner.Input.Slug != state.Dataset.Slug || owner.Input.Version != 1 {
+				return nil, errors.New("automatic input readiness is not bound to original dataset")
+			}
+			profileDigest, err := contracts.Digest(plan.Bundle.Bundle.KaggleCPU.Profile)
+			if err != nil {
+				return nil, err
+			}
+			cfg.QualifiedInput = &kaggle.ProvisionedCPUInput{Ref: *owner.Input, BundleDigest: owner.BundleDigest, ProfileDigest: profileDigest, Inventory: append([]contracts.Artifact(nil), plan.Bundle.Bundle.Blobs...)}
+			cfg.InputStaging = nil
+		} else {
+			_, automatic, err := c.managedCPUInputOriginalSnapshot(ctx, owner)
+			if err != nil {
+				return nil, err
+			}
+			if automatic {
+				return nil, errors.New("original automatic input mode cannot become supplied input")
+			}
+		}
 		if pinned != nil {
 			cfg.Source = *pinned
 		}
-		// Only durable original evidence may become an exact recovery candidate.
-		cfg.KnownExecution = known
 		provider, e := kaggle.NewCPUHTTP(cfg)
 		if e != nil {
 			return nil, e
 		}
 		if cfg.QualifiedInput == nil {
 			return nil, kaggle.ErrAttachmentUnverified
+		}
+		if owner.Input != nil && cfg.QualifiedInput.Ref != *owner.Input {
+			return nil, errors.New("prepared input differs from original staged reference")
 		}
 		intent := kaggle.SubmissionIntent{Key: owner.SubmissionKey, Stage: plan, Input: cfg.QualifiedInput.Ref}
 		if e = provider.ValidatePreparedIntent(intent); e != nil {
@@ -137,7 +225,15 @@ func (c *Controller) pinManagedCPUSource(ctx context.Context, claimed ManagedSes
 	if e != nil {
 		return e
 	}
-	if owner.ProviderKind != fixedCPUPlannedKind || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision || owner.Phase != ManagedStaging {
+	validPhase := owner.Phase == ManagedStaging
+	if owner.Phase == ManagedStaged && owner.Input != nil && owner.Input.Validate() == nil {
+		var private []byte
+		if e = tx.QueryRow("SELECT input_stage FROM managed_sessions WHERE id=?", owner.ID).Scan(&private); e != nil {
+			return e
+		}
+		validPhase = private != nil
+	}
+	if owner.ProviderKind != fixedCPUPlannedKind || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision || !validPhase {
 		return fmt.Errorf("%w: stale source preparation", ErrManagedInvalid)
 	}
 	if owner.PreparedSource != nil {

@@ -17,12 +17,26 @@ import (
 // must finish after cancellation; manifest publication still uses the original
 // cancellable context and ordinary charged artifact ingress.
 func (c *Controller) managedCPUInputOwner(tx *sql.Tx, claimed ManagedSession) error {
+	return c.managedCPUInputClaim(tx, claimed, true)
+}
+
+// Read-only recovery may inspect the same original input after staging. Writes
+// and preparation remain restricted to the original staging operation.
+func (c *Controller) managedCPUInputClaim(tx *sql.Tx, claimed ManagedSession, stagingOnly bool) error {
 	owner, err := managedLoad(tx, claimed.ID)
 	if err != nil {
 		return err
 	}
-	if claimed.ProviderKind != fixedCPUPlannedKind || claimed.Phase != ManagedStaging || claimed.ActiveInstance != c.instance ||
-		owner.ProviderKind != fixedCPUPlannedKind || owner.Phase != ManagedStaging || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision ||
+	if stagingOnly && claimed.Phase != ManagedStaging {
+		return errors.New("private input writes require staging ownership")
+	}
+	switch claimed.Phase {
+	case ManagedStaging, ManagedStaged, ManagedSubmitting, ManagedRunning, ManagedCollecting:
+	default:
+		return errors.New("private input read requires an active original operation")
+	}
+	if claimed.ProviderKind != fixedCPUPlannedKind || claimed.ActiveInstance != c.instance ||
+		owner.ProviderKind != fixedCPUPlannedKind || owner.Phase != claimed.Phase || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision ||
 		owner.BundleID != claimed.BundleID || owner.BundleDigest != claimed.BundleDigest || owner.StageKey != claimed.StageKey {
 		return errors.New("stale or foreign private input checkpoint operation")
 	}
@@ -265,4 +279,58 @@ func (c *Controller) saveManagedCPUInput(ctx context.Context, claimed ManagedSes
 		return empty, err
 	}
 	return next.Clone(), nil
+}
+
+func (c *Controller) managedCPUInputOriginalSnapshot(ctx context.Context, claimed ManagedSession) (kaggle.CPUInputCheckpoint, bool, error) {
+	tx, err := c.db.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return kaggle.CPUInputCheckpoint{}, false, err
+	}
+	defer tx.Rollback()
+	if err = c.managedCPUInputClaim(tx, claimed, false); err != nil {
+		return kaggle.CPUInputCheckpoint{}, false, err
+	}
+	return managedCPUInputRead(tx, claimed.ID)
+}
+
+func (c *Controller) loadManagedCPUInputOriginal(ctx context.Context, claimed ManagedSession, agent contracts.Artifact, dataset kaggle.CPUInputDatasetSpec) (kaggle.CPUInputCheckpoint, kaggle.CPUInputManifest, error) {
+	var empty kaggle.CPUInputManifest
+	state, exists, err := c.managedCPUInputOriginalSnapshot(ctx, claimed)
+	if err != nil {
+		return state, empty, err
+	}
+	if !exists {
+		return state, empty, errors.New("original automatic input preparation is absent")
+	}
+	manifest, err := c.managedCPUInputManifest(ctx, claimed, state)
+	if err != nil {
+		return state, empty, err
+	}
+	plan, err := c.managedPlan(context.WithoutCancel(ctx), claimed)
+	if err != nil {
+		return state, empty, err
+	}
+	if state.Dataset != dataset {
+		return state, empty, errors.New("original automatic dataset intent changed")
+	}
+	if err = manifest.Validate(plan, agent); err != nil {
+		return state, empty, err
+	}
+	tx, err := c.db.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return state, empty, err
+	}
+	defer tx.Rollback()
+	if err = c.managedCPUInputClaim(tx, claimed, false); err != nil {
+		return state, empty, err
+	}
+	for _, file := range manifest.Files {
+		if err = artifactExists(tx, file.Artifact); err != nil {
+			return state, empty, err
+		}
+	}
+	if err = artifactExists(tx, state.Manifest); err != nil {
+		return state, empty, err
+	}
+	return state.Clone(), manifest, nil
 }

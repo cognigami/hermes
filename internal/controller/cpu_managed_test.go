@@ -304,26 +304,52 @@ func TestManagedCPUSourceAdmissionOneSlotAndChargedOrphanRetry(t *testing.T) {
 	policy.Revision++
 	policy.TransferSlots = 1
 	ingressPolicyChange(t, f.f.c, policy)
-	failPin := func(ctx context.Context, owner ManagedSession, plan kaggle.StagePlan, pinned *kaggle.PreparedSource) (kaggle.CPUHTTPConfig, error) {
-		cfg, e := f.setup(ctx, owner, plan, pinned)
+	f.f.cfg.ResourcePolicy = &policy
+	var before int64
+	if e := f.f.c.db.QueryRow("SELECT bytes FROM controller_retained WHERE id=1").Scan(&before); e != nil {
+		t.Fatal(e)
+	}
+	previousHook := f.f.c.testCommitBoundary
+	defer func() { f.f.c.testCommitBoundary = previousHook }()
+	published := 0
+	f.f.c.testCommitBoundary = func(operation string, committed bool) error {
+		if previousHook != nil {
+			if err := previousHook(operation, committed); err != nil {
+				return err
+			}
+		}
+		if operation != "artifact-publication" || !committed {
+			return nil
+		}
+		// Commit has released its SQL transaction. Fault ownership only after
+		// this exact source is verified, catalogued and charged, before pinning.
+		var count int
+		if err := f.f.c.db.QueryRow("SELECT count(*) FROM artifacts WHERE digest=?", f.source.SHA256).Scan(&count); err != nil {
+			return err
+		}
+		if count != 1 {
+			return nil
+		}
+		published++
 		tx, err := f.f.c.db.Begin()
 		if err != nil {
-			return cfg, err
+			return err
 		}
-		current, err := managedLoad(tx, owner.ID)
-		if err == nil {
-			current.OperationRevision++
-			err = managedSave(tx, current)
+		defer tx.Rollback()
+		current, err := managedLoad(tx, f.owner.ID)
+		if err != nil {
+			return err
 		}
-		if err == nil {
-			err = tx.Commit()
-		} else {
-			tx.Rollback()
+		current.OperationRevision++
+		if err = managedSave(tx, current); err != nil {
+			return err
 		}
-		return cfg, errors.Join(e, err)
+		return tx.Commit()
 	}
-	if _, e := cmAdvance(t, f.f.c, f, failPin, nil); e == nil {
-		t.Fatal("faulted source pin succeeded")
+	failed, faultErr := cmAdvance(t, f.f.c, f, f.setup, nil)
+	f.f.c.testCommitBoundary = previousHook
+	if !errors.Is(faultErr, ErrManagedInvalid) || published != 1 || failed.PreparedSource != nil {
+		t.Fatal("post-publication source pin fault did not occur", published, faultErr)
 	}
 	if f.saves.Load() != 0 || ingressCount(t, f.f.c, "assignment_output_blobs") != 0 {
 		t.Fatal("source used output credit or provider side effect")
@@ -333,8 +359,12 @@ func TestManagedCPUSourceAdmissionOneSlotAndChargedOrphanRetry(t *testing.T) {
 	if e := f.f.c.db.QueryRow("SELECT count(*) FROM artifacts WHERE digest=?", f.source.SHA256).Scan(&count); e != nil || count != 1 {
 		t.Fatal("verified orphan source not retained", count, e)
 	}
-	f.f.c.db.QueryRow("SELECT bytes FROM controller_retained WHERE id=1").Scan(&retained)
-	f.f.c.Close()
+	if e := f.f.c.db.QueryRow("SELECT bytes FROM controller_retained WHERE id=1").Scan(&retained); e != nil || retained-before != int64(len(f.source.Text)) {
+		t.Fatal("orphan source was not fully charged", retained-before, e)
+	}
+	if e := f.f.c.Close(); e != nil {
+		t.Fatal(e)
+	}
 	c, e := Open(f.f.cfg)
 	if e != nil {
 		t.Fatal(e)
@@ -345,9 +375,11 @@ func TestManagedCPUSourceAdmissionOneSlotAndChargedOrphanRetry(t *testing.T) {
 		t.Fatal("single-slot preparation failed", owner, e)
 	}
 	var after int64
-	c.db.QueryRow("SELECT bytes FROM controller_retained WHERE id=1").Scan(&after)
-	if after != retained {
-		t.Fatal("source retry double charged", retained, after)
+	if e = c.db.QueryRow("SELECT bytes FROM controller_retained WHERE id=1").Scan(&after); e != nil {
+		t.Fatal(e)
+	}
+	if after != retained || f.saves.Load() != 0 || ingressCount(t, c, "assignment_output_blobs") != 0 {
+		t.Fatal("source retry double charged, dispatched or used output credit", retained, after)
 	}
 }
 func TestManagedCPUSourceCapacityDeniedBeforeProviderIO(t *testing.T) {

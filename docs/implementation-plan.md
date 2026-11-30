@@ -102,7 +102,8 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S9-Stop | Controller metadata shutdown regressions | S9 native/CLI gates | coordinator (production); existing test worker | Validator and workflow short metadata steps detached from automatic SQL cancellation while actual application work remains cancellable. Original-context guards precede new reservations/successor work. Existing commit-seam tests cover durable intent/acceptance, deferred successor replay and unchanged mixed SQL/fatal failures; selected controller regressions including production startup/restart pass (10.979s), and the final assembled full gate passes |
 | S10-Cancel | Native connected shutdown error ownership | Existing agent lifetime/completion channel and CLI exit contract | source worker (bounded investigation); coordinator (decision/integration) | Implemented and reviewed: retain late owned completion, control/delivery, execution/reporting and close failures through existing channels/joins. Share one strict pure-cancellation rule across both commands; genuine errors remain visible. Deterministic bounded regressions and the assembled full gate pass. No new lifecycle framework, provider operation or physical deployment |
 | S10-R9 | Representative metadata efficiency acceptance | S9/S10 regression gates; design §15 R9 | existing test worker (bounded source/test plan); coordinator (interface/integration) | Complete within supplied-synthetic local scope, source/measurement reviewed: 128 native-validated small results with one shared verified 16-MiB preparation artifact; zero canonical payload-open attempts during measured status/ACK replay/idle validation/fresh polls/reopen. Held admitted transfer and native validator coexist with control/status/report responses and 257 bounded polls reaching work beyond 256 ineligible packages. Positive and failed-open controls prevent a vacuous zero count. Full build/lint/test, explicit Python/native and arm64 compilation pass; no production metrics framework, new SLO, physical-host or broad workload claim |
-| S10-Input | Automatic managed input staging preparation | Existing supplied-input owner/state machine; design §15 managed contract | existing source worker (read-only source/wire facts); coordinator (decision/interfaces) | Public SDK investigation complete (§20), server guarantees remain unresolved. Pure immutable CPU input-manifest builder/validation and checked per-path byte totals are implemented, reviewed and tested; reuse the existing CPU-stage validator, including sealed concurrency approval. Private checkpoint/recovery and local upload/create wire codecs are source-ready; focused tests pass for migration, immutable catalog preparation, monotonic restart recovery, private capability isolation and stale-CAS rejection. Combined source review is clear and build/lint/full regression gate pass (controller 207.942s fresh); explicit Python/native integration also passes. Checkpoint and wire support remain local building blocks, not active automatic staging. One-attempt Start/Create, exact-origin unsigned whole-file PUT with owned body/file cleanup, and read-only metadata/status/exact-version file-page clients now pass local HTTPS/fault tests and source review. Their assembled full regression gate passes; no provider qualification, automatic resume or service activation is implied. No provider effect, Stage/source-order integration or automatic staging activation yet. Pending new account qualification does not block local work; no new scheduler/store or changed release scope |
+| S10-Input | Automatic managed input staging preparation | Existing supplied-input owner/state machine; design §15 managed contract | existing source worker (read-only source/wire facts); coordinator (decision/interfaces) | Public SDK investigation complete (§20), server guarantees remain unresolved. Pure immutable CPU input-manifest builder/validation and checked per-path byte totals are implemented, reviewed and tested; reuse the existing CPU-stage validator, including sealed concurrency approval. Private checkpoint/recovery and local upload/create wire codecs are source-ready; focused tests pass for migration, immutable catalog preparation, monotonic restart recovery, private capability isolation and stale-CAS rejection. Combined source review is clear and build/lint/full regression gate pass (controller 207.942s fresh); explicit Python/native integration also passes. Checkpoint and wire support remain local building blocks, not active automatic staging. One-attempt Start/Create, exact-origin unsigned whole-file PUT with owned body/file cleanup, and read-only metadata/status/exact-version file-page clients now pass local HTTPS/fault tests and source review. Their assembled full regression gate passes; no provider qualification, automatic resume or service activation is implied. Stage/source-order library integration is recorded in S10-Stage below; normal service activation and live automatic-staging qualification remain absent. Pending new account qualification does not block local work; no new scheduler/store or changed release scope |
+| S10-Stage | Checkpointed automatic input staging in library execution | Private input state, one-attempt transport/inspection | existing provider worker (Stage algorithm); existing controller worker (factory/pin ordering); coordinator (contracts/integration) | Implemented and source-reviewed within local HTTPS scope. Single-use automatic provider snapshots prevent repeated effects even when saves are idempotent; intent/handle/completion checkpoints preserve unknown effects on restart. Controller injects original catalog/checkpoint authority, defers source until the ready/staged claim, pins before Save and preserves supplied mode. Focused faults, build/lint and the full suite pass (controller 212.640s fresh). Normal service activation, live readiness/mount qualification and resume guarantees remain absent |
 | S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | In progress: local integrated contracts, actual supplied-input Python/Kaggle normal-command path and shutdown regressions pass. Assemble §15 coverage and distinguish remaining implementation from unexercised target evidence. Physical-Mac/LAN/current installed-service qualification remains unreleased; no certified deployment claim |
 
 The stable S9/S10 shutdown slice passes build (`1796054098367`), lint (`1796054100118`),
@@ -269,10 +270,12 @@ and recover a lost response without creating work twice. State precisely which t
 mark unexercised host/cloud behavior, deferred Windows/GPU and machine-loss/manual restore limitations honestly.
 Do not duplicate contract definitions or promise disaster recovery not implemented and exercised.
 
-### S10-Input — Proposed managed input preparation
+### S10-Input — Managed input preparation and remaining qualification
 
-Public-source findings and their limits are recorded in discovery §20. This is proposed sequencing,
-not implemented automatic staging or permission for another account operation. The coordinator
+Public-source findings and their limits are recorded in discovery §20. Manifest/checkpoint,
+transport/inspection and explicit Go-library Stage/factory composition are implemented with local
+HTTPS/fault evidence. This is not normal operator activation, live qualification or permission
+for another account operation. The coordinator
 has asked for a separate private synthetic upload-and-compute qualification; no new provider
 operation is authorized by the investigation. Local preparation/design and fault tests may continue.
 
@@ -283,14 +286,20 @@ operation is authorized by the investigation. Local preparation/design and fault
   catalog agent: `hermes-agent` plus deterministic `blobs/<digest>` paths. Its local pure builder is
   implemented local building block; it does not read payloads, upload or grant runtime authority. Build, lint, focused provider tests and the full regression suite pass after replacing duplicated CPU shape checks with the existing CPU-stage validator and adding an overapproved-concurrency regression.
 - The private owner `input_stage` value and fenced local prepare/load/save checkpoint helpers are
-  implemented and tested. Later transport integration uses a library-owned checkpoint operation
+  implemented and tested. Transport integration uses a library-owned checkpoint operation
   under the held CAS. Persist intent before external Start/Create and returned
   capabilities/identity before further fallible I/O. Do not expose this value in public owner JSON,
   artifact downloads, generated source, ordinary status or error strings.
-- Reuse final StageResult.Input/Ready; an exact observed private v1 may remain unready. Render and
-  pin the original notebook source only after qualified input readiness and before submission.
-  Preserve opaque pinned-source recovery and make supplied-input versus automatic-staging setup
-  explicitly exclusive rather than adding a second scheduling path.
+- Library Stage/factory wiring now passes local HTTPS restart/fault tests. An exact observed
+  private v1 may remain unready; source is absent until the later ready/staged claim, then pinned
+  before submission. Dynamic callbacks/state come from original controller authority, static
+  agent/dataset/mode changes are rejected, and opaque pinned recovery is preserved. Same-instance
+  automatic Stage reuse fails closed. Proposed readiness predicates are not server/mount proof.
+- Final stable library slice passes build `1796068582574`, lint `1796068584518`, focused provider
+  tests `1796068586456` and full tests `1796068592036`: controller 212.640s and controller-command
+  7.050s fresh; unchanged packages were cached. Explicit Python six cases/0.684s, native acceptance/
+  0.580s and Darwin/arm64 compile-only checks pass. Source review is clear after fixing repeated
+  Stage effects and restoring the orphan-pin fixture's actual post-publication fault point.
 - A lost initiate/create reply without a known handle/exact correlated identity stays unknown.
   Do not inherit CLI retries, treat status/404/absence as noncreation, create another version or
   replace expired upload sessions without separately established authority/guarantees.
@@ -308,8 +317,9 @@ agent 15.057s fresh; unchanged packages may be cached), explicit Python six case
 native acceptance/0.573s, and Darwin/arm64 compilation only. Selected R9 cases pass in 12.275s;
 one observed run completed the 257-poll scan in 463.889ms while status/control/report responses
 were 4.139/9.916/1.319ms under their shared existing test bound—not a production latency SLO.
-Next local preparation investigates automatic input staging against public pinned SDK source;
-no new upload/provider operation or change to the supplied-input service is implied.
+Local Go-library input staging now passes the bounded tests recorded above. Normal command/service
+configuration still selects supplied input; automatic configuration integration and live readiness/
+mount qualification remain to do. No new account operation is implied.
 The existing native tests and real single-member Kaggle trials do not replace physical Mac/LAN/
 installed-service evidence. Automatic input-dataset staging, replenishment/rollover and qualified
 external-capacity reuse are also not implemented by the current one-supplied-owner service;

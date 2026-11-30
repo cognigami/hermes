@@ -43,7 +43,7 @@ func managedCPUExpectedCause(err error) bool {
 			return managedCPUExpectedCause(cause)
 		}
 	}
-	for _, expected := range []error{context.Canceled, context.DeadlineExceeded, ErrManagedUnavailable, ErrControllerCapacity, kaggle.ErrAttachmentUnverified, kaggle.ErrSubmissionUnresolved, kaggle.ErrCursorExpired} {
+	for _, expected := range []error{context.Canceled, context.DeadlineExceeded, ErrManagedUnavailable, ErrControllerCapacity, kaggle.ErrAttachmentUnverified, kaggle.ErrSubmissionUnresolved, kaggle.ErrCPUInputUnresolved, kaggle.ErrCursorExpired} {
 		if err == expected {
 			return true
 		}

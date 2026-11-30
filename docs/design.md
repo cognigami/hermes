@@ -382,8 +382,28 @@ Returned status/byte evidence does not itself grant upload completion or dataset
 Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
 privacy and version presence plus raw status without turning omissions/defaults into observations.
 They fetch one bounded page/request, retain independent response-close failures and never infer
-READY, follow cursors automatically or select a file version from current/latest metadata. These helpers are not connected
-to automatic `Stage` activation or the operator configuration.
+READY, follow cursors automatically or select a file version from current/latest metadata. The normal operator/service configuration still selects supplied input only.
+
+An explicit Go-library `InputStaging` configuration now composes these helpers with the existing
+managed owner. The controller overwrites dynamic manifest/checkpoint/persistence/file callbacks
+with original catalog authority, prevents source preparation during staging (even if an input
+identity is already known), and pins source only on the later ready/staged claim before submission.
+Supplied-input behavior remains separate; switching mode or changing original agent/dataset
+bindings is rejected. Pending staging errors cannot mask independent persistence/cleanup failures.
+
+An automatic-input provider snapshot is single-use: another `Stage` on that instance fails closed.
+Each managed claim constructs a fresh provider from its protected current checkpoint; a stale
+snapshot or an idempotent checkpoint write is not permission to repeat an external effect.
+Automatic staging checkpoints intent before each new blob/create effect and handles before byte
+transfer. Only a handle created in the current owned call is sent once; a previous started or known
+incomplete upload remains unresolved without qualified resume. An unacknowledged create intent is
+not repeated. Positive acknowledgments do not manufacture privacy, version or readiness. Original
+context and execution cutoffs guard new effects; read-only inspection does not renew issued rights.
+
+The library's strict private-v1/status/history/full-file-inventory readiness mapping is proposed
+and tested with local HTTPS fixtures only. It is not a qualified server/mount guarantee or an
+automatic operator-path deployment. No ZIP fallback, unknown-session replacement, latest-version
+selection, reusable external capacity or automatic resume is introduced.
 
 **Managed Kaggle execution is the normal first-release path.** The controller's platform adapter stages permitted inputs/runtime, submits private notebook sessions, tracks exact external versions and progress, collects available outputs and routes each member through ordinary publication/validation. Operators approve resource policy and budgets upfront; individual routine submissions and collections do not require manual intervention. A study/application supplies numerical runtimes and validators; the platform adapter does not import Perry scientific logic.
 
