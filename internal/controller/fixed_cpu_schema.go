@@ -8,8 +8,8 @@ const fixedCPUKind = "kaggle_cpu4"
 const fixedCPUPlannedKind = "kaggle_cpu4_planned"
 const nativeFiniteKind = "registered_native"
 
-// Upgrade only the existing authority key/partition metadata. Original native
-// keys, unique constraints, bundle bytes, assignments and budgets are preserved.
+// Upgrade the existing authority metadata and private staging column. Original
+// keys, constraints, owner manifests, bundle bytes and budgets are preserved.
 func (c *Controller) initFixedCPUSchema() error {
 	tx, e := c.db.Begin()
 	if e != nil {
@@ -36,6 +36,11 @@ func (c *Controller) initFixedCPUSchema() error {
 	}
 	if !columns["provider_kind"] {
 		if _, e = tx.Exec("ALTER TABLE managed_sessions ADD COLUMN provider_kind TEXT NOT NULL DEFAULT 'fake-native-darwin'"); e != nil {
+			return e
+		}
+	}
+	if !columns["input_stage"] {
+		if _, e = tx.Exec("ALTER TABLE managed_sessions ADD COLUMN input_stage BLOB"); e != nil {
 			return e
 		}
 	}

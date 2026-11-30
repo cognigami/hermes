@@ -15,7 +15,7 @@ var ErrManagedUnavailable = errors.New("managed fake session unavailable")
 var ErrManagedInvalid = errors.New("invalid managed session")
 
 const managedSchema = `
-CREATE TABLE IF NOT EXISTS managed_sessions(id TEXT PRIMARY KEY,bundle_digest TEXT NOT NULL UNIQUE REFERENCES finite_exports(digest),phase TEXT NOT NULL,next_due INTEGER NOT NULL,slot_held INTEGER NOT NULL,active_instance TEXT NOT NULL,operation_revision INTEGER NOT NULL,manifest BLOB NOT NULL,provider_kind TEXT NOT NULL DEFAULT 'fake-native-darwin');
+CREATE TABLE IF NOT EXISTS managed_sessions(id TEXT PRIMARY KEY,bundle_digest TEXT NOT NULL UNIQUE REFERENCES finite_exports(digest),phase TEXT NOT NULL,next_due INTEGER NOT NULL,slot_held INTEGER NOT NULL,active_instance TEXT NOT NULL,operation_revision INTEGER NOT NULL,manifest BLOB NOT NULL,provider_kind TEXT NOT NULL DEFAULT 'fake-native-darwin',input_stage BLOB);
 CREATE INDEX IF NOT EXISTS managed_due ON managed_sessions(active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
 CREATE INDEX IF NOT EXISTS managed_slots ON managed_sessions(slot_held);
 CREATE INDEX IF NOT EXISTS managed_active ON managed_sessions(active_instance,id) WHERE active_instance!='';
