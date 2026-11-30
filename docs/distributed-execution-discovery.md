@@ -836,6 +836,60 @@ examples, the account token, shared caches and historical service settings were 
 Logical deletion is not physical-erasure, notebook-termination or capacity-release proof; discarding
 an isolated test database is not a production state-purge or external-slot-release procedure.
 
+## 20. Automatic input staging: public-source investigation
+
+This investigation made no account/provider calls or uploads. The current supplied-input service
+still performs no dataset upload: its CPU setup requires qualified input and renders/pins source
+before `Provider.Stage`, whose real implementation checks that supplied authority. Implementing an
+upload method alone would not resolve that ordering. Automatic staging remains proposed work,
+not a newly qualified or implemented feature.
+
+CLI `kaggle==2.2.5` declares `kagglesdk>=0.1.38,<1.0`, not an exact SDK lock. A coordinator
+metadata-only, offline inspection of the current cached utility environment observed SDK `0.1.38`
+and `six==1.17.0`; it did not import/authenticate Kaggle and does not establish the historical
+trial dependency resolution. The public SDK tag `v0.1.38` resolves to
+`46efde203816039e34205bb6cd62ad57d946c25a`.
+
+Verified source facts at that pin:
+
+- The HTTP client posts to `/v1/<service>/<method>` under the explicit API origin. Generated
+  request `endpoint()` legacy paths are not the service routing used by that client.
+- `blobs.BlobApiService/StartBlobUpload` takes type `DATASET`, name and content length, with
+  optional content type/modification time. It returns a token and upload URL, not a content
+  digest or idempotency guarantee. These returned values are protected capabilities.
+- The CLI uploads with a separate unauthenticated session to that URL. Its resumable PUT probe,
+  Range handling, expiration behavior and six-day local-state heuristic are client behavior,
+  not independently verified server guarantees. Hermes must not inherit automatic new-session
+  creation on a 404 or ambiguous initiation merely because the CLI does so.
+- `datasets.DatasetApiService/CreateDataset` has explicit `isPrivate` (SDK default false),
+  uploaded-file tokens and recursive directory entries. Its response has optional reference,
+  URL/status/error fields but no exact numeric version. Upload/create success is not READY or
+  exact-version/private evidence. Immutable-v1 staging would not call `CreateDatasetVersion`.
+- `GetDataset` and `GetDatasetStatus` select only owner/slug. Metadata can include privacy,
+  current version and version history; status is a separate call with default
+  `NOT_YET_PERSISTED`, not READY. `ListDatasetFiles` and `DownloadDataset` accept an explicit
+  dataset version. No atomic exact-version READY or notebook mounted-version guarantee was
+  found in these source types.
+- The CLI uploads basenames and archives directories. The SDK's recursive
+  `ApiUploadDirectoryInfo` is a possible archive-free path, but its presence alone does not
+  qualify relative-path preservation or notebook layout. ZIP expansion has prior trial evidence;
+  neither ZIP necessity nor safe archive omission follows from these source facts.
+
+No create idempotency key, expected-version precondition or lost-acknowledgment noncreation
+promise was found. Ordinary timeout/429/404/absent listing cannot authorize a second creation.
+Exact response forms, private/version/inventory/readiness correlation, upload origin/resume
+semantics and mounted bytes still need an explicitly authorized synthetic qualification. The
+proposal is to reuse the existing owner/StageKey/CAS/lifetime and original deadlines, keeping
+private upload checkpoints outside public owner JSON and generated source; coordinator interface
+decisions and sequencing remain in the implementation plan until implemented.
+
+Public references:
+- [Pinned SDK HTTP client](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kaggle_http_client.py)
+- [Pinned blob DTOs](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/blobs/types/blob_api_service.py)
+- [Pinned dataset DTOs](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_api_service.py)
+- [Pinned dataset status enums](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_enums.py)
+- [CLI v2.2.5 upload/resume implementation](https://github.com/Kaggle/kaggle-cli/blob/v2.2.5/src/kaggle/api/kaggle_api_extended.py)
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

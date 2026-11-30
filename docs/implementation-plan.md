@@ -102,6 +102,7 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S9-Stop | Controller metadata shutdown regressions | S9 native/CLI gates | coordinator (production); existing test worker | Validator and workflow short metadata steps detached from automatic SQL cancellation while actual application work remains cancellable. Original-context guards precede new reservations/successor work. Existing commit-seam tests cover durable intent/acceptance, deferred successor replay and unchanged mixed SQL/fatal failures; selected controller regressions including production startup/restart pass (10.979s), and the final assembled full gate passes |
 | S10-Cancel | Native connected shutdown error ownership | Existing agent lifetime/completion channel and CLI exit contract | source worker (bounded investigation); coordinator (decision/integration) | Implemented and reviewed: retain late owned completion, control/delivery, execution/reporting and close failures through existing channels/joins. Share one strict pure-cancellation rule across both commands; genuine errors remain visible. Deterministic bounded regressions and the assembled full gate pass. No new lifecycle framework, provider operation or physical deployment |
 | S10-R9 | Representative metadata efficiency acceptance | S9/S10 regression gates; design §15 R9 | existing test worker (bounded source/test plan); coordinator (interface/integration) | Complete within supplied-synthetic local scope, source/measurement reviewed: 128 native-validated small results with one shared verified 16-MiB preparation artifact; zero canonical payload-open attempts during measured status/ACK replay/idle validation/fresh polls/reopen. Held admitted transfer and native validator coexist with control/status/report responses and 257 bounded polls reaching work beyond 256 ineligible packages. Positive and failed-open controls prevent a vacuous zero count. Full build/lint/test, explicit Python/native and arm64 compilation pass; no production metrics framework, new SLO, physical-host or broad workload claim |
+| S10-Input | Automatic managed input staging preparation | Existing supplied-input owner/state machine; design §15 managed contract | existing source worker (read-only source/wire facts); coordinator (decision/interfaces) | Public SDK investigation complete (§20), server guarantees remain unresolved. Pure immutable CPU input-manifest builder/validation and checked per-path byte totals are implemented, reviewed and tested; reuse the existing CPU-stage validator, including sealed concurrency approval. No upload, private checkpoint, Stage/source-order integration or automatic staging activation yet. New account qualification permission pending; no new scheduler/store or changed release scope |
 | S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | In progress: local integrated contracts, actual supplied-input Python/Kaggle normal-command path and shutdown regressions pass. Assemble §15 coverage and distinguish remaining implementation from unexercised target evidence. Physical-Mac/LAN/current installed-service qualification remains unreleased; no certified deployment claim |
 
 The stable S9/S10 shutdown slice passes build (`1796054098367`), lint (`1796054100118`),
@@ -267,6 +268,35 @@ resource policy, stop/resume and manual reconciliation—including the duplicate
 and recover a lost response without creating work twice. State precisely which targets/capabilities were exercised;
 mark unexercised host/cloud behavior, deferred Windows/GPU and machine-loss/manual restore limitations honestly.
 Do not duplicate contract definitions or promise disaster recovery not implemented and exercised.
+
+### S10-Input — Proposed managed input preparation
+
+Public-source findings and their limits are recorded in discovery §20. This is proposed sequencing,
+not implemented automatic staging or permission for another account operation. The coordinator
+has asked for a separate private synthetic upload-and-compute qualification; no new provider
+operation is authorized by the investigation. Local preparation/design and fault tests may continue.
+
+- Keep one existing managed owner, StageKey, operation/instance CAS and staging phases. Seal first;
+  preparation/upload time consumes original execution bounds. No pre-seal selection authority,
+  second scheduler or upload registry is proposed.
+- Derive a nonsecret immutable input manifest from the sealed bundle blobs and separately approved
+  catalog agent: `hermes-agent` plus deterministic `blobs/<digest>` paths. Its local pure builder is
+  implemented local building block; it does not read payloads, upload or grant runtime authority. Build, lint, focused provider tests and the full regression suite pass after replacing duplicated CPU shape checks with the existing CPU-stage validator and adding an overapproved-concurrency regression.
+- Proposed later integration uses one private owner `input_stage` value and one library-owned
+  checkpoint operation under the held CAS. Persist intent before external Start/Create and returned
+  capabilities/identity before further fallible I/O. Do not expose this value in public owner JSON,
+  artifact downloads, generated source, ordinary status or error strings.
+- Reuse final StageResult.Input/Ready; an exact observed private v1 may remain unready. Render and
+  pin the original notebook source only after qualified input readiness and before submission.
+  Preserve opaque pinned-source recovery and make supplied-input versus automatic-staging setup
+  explicitly exclusive rather than adding a second scheduling path.
+- A lost initiate/create reply without a known handle/exact correlated identity stays unknown.
+  Do not inherit CLI retries, treat status/404/absence as noncreation, create another version or
+  replace expired upload sessions without separately established authority/guarantees.
+- Choose direct recursive files only if qualification establishes the required relative paths;
+  do not silently fall back to ZIP. Any chosen representation must fit explicit local scratch,
+  catalog and transfer accounting, separately from remote deployment baseline. Exact readiness/
+  privacy/version/inventory/mount acceptance and upload-origin/resume contracts remain unresolved.
 
 ### S10 — Integrated first-release acceptance
 
