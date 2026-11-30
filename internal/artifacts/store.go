@@ -30,6 +30,10 @@ type Store struct {
 	syncFile      func(*os.File) error
 	syncDirectory func(string) error
 	removeIngress func(string) error
+	// TestObserveOpen observes canonical payload-open attempts, including failed
+	// ones. Integration tests set it before concurrent use; production leaves it
+	// nil. It cannot replace IO, change errors or authorize access.
+	TestObserveOpen func(digest string)
 }
 
 // New must run under the caller's exclusive store authority before any live
@@ -201,6 +205,9 @@ func (s *Store) Contains(digest string, size int64) error {
 
 // Open returns a read-only handle. Callers must authorize access separately.
 func (s *Store) Open(digest string) (*os.File, error) {
+	if s.TestObserveOpen != nil {
+		s.TestObserveOpen(digest)
+	}
 	if !validDigest(digest) {
 		return nil, errors.New("invalid SHA256 digest")
 	}

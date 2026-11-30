@@ -94,7 +94,7 @@ stage-service-trial goos goarch settings:
 test-controller pattern:
     #!/bin/sh
     set -eu
-    go test ./internal/controller -run "$1" -count=1
+    go test ./internal/controller -run "$1" -count=1 -v
 
 test *paths:
     #!/bin/sh

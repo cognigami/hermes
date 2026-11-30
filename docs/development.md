@@ -151,6 +151,25 @@ The fixture accepts only its small synthetic files (at most 1 MiB). It writes cl
 
 The local store in `internal/artifacts` exposes `New(root,maxSize)`, `Publish(ctx,digest,size,reader)`, `Contains(digest,size)` and `Open(digest)`. The parent directory of the store root must already exist on a trusted local filesystem. Only successful publication (verified bytes, no-replace publication and sync) permits committing metadata references. Construct the store under its controller/agent root authority before any publisher starts: reopening then discards only reserved regular ingress scratch from the previous, stopped publisher process. Cleanup enumerates names in batches once at open, never reads/hashes canonical payloads or scans on each admission. Unexpected objects in that private temporary namespace fail closed. `Publish` returning `artifacts.ErrIngressCleanup` means private scratch could not be removed: keep its affected transfer/storage reservation until successful exclusive reopen, even if a canonical blob exists. Canonical blobs, including unreferenced ones, remain retained; this is not garbage collection or proof that application children stopped. `Contains` is a metadata-only lookup, not a full rehash or proof that a concurrent publication has completed its directory sync. The controller must persist successful `Publish` outcomes before allowing new metadata references; mere path visibility is insufficient. The store has concurrency, invalid-input and ordinary reader-failure tests and a focused correctness review. Additional tests inject file/directory-sync errors and terminate a child process after file sync, after no-replace linking, and after directory sync before return; retry must preserve complete bytes and succeed without replacement. These exercise process-loss boundaries, not power loss or filesystem failure certification. The controller transaction/acknowledgment boundary is exercised separately by the connected integration tests below. See tests beside that package.
 
+## Controller efficiency acceptance
+
+`just test-controller '^TestController(RepresentativeMetadataHasNoPayloadOpens|MetadataResponsiveDuringTransferValidationAndScan)$'`
+runs the uncached R9 workload and prints its measurements. It uses 128 independently native-validated
+small results with one shared, boundary-verified 16-MiB preparation artifact, not 128 large outputs.
+After positive successful/failed open controls, ordinary status, cached candidate/final acknowledgments,
+idle validation, fresh empty polls and normal controller reopen/recovery must make zero canonical
+payload-open attempts and must not repeat validation. The per-store test observer is installed before
+metadata recovery; constructor directory/scratch enumeration is not a payload-open measurement.
+
+The separate responsiveness case holds an admitted transfer and a real native validator outside SQL.
+While both remain held, status, drain/control-status and a candidate replay must complete under the
+existing two-second test context while 257 bounded polls pass 256 resource-ineligible packages and
+reach eligible work. The native child retains its original five-second timeout. Measurements include
+launch gates; the test bound is not a production latency SLO. Legitimate payload I/O in this phase is
+not included in the metadata-only zero-open phase. All owned operations join before root closure.
+These supplied-synthetic local checks do not establish arbitrary workload throughput, physical-host
+or LAN performance, hard resource limits or Kaggle scheduling capacity.
+
 ## Connected local slice (S2)
 
 The implemented entrypoints are `dist/local/hermes-controller`, `dist/local/hermes-agent` and

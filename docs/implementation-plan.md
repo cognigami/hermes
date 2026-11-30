@@ -101,6 +101,7 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S9-Native | Application-neutral connected agent startup | S9-CLI interface; existing native execution | existing source worker; coordinator | Source implemented/reviewed, focused commands pass: normal agent runtime/profile IDs and artifact-size bound now expose existing configuration with preserved defaults and literal argv. Compiled child integration accepts custom IDs and stages a real input above 1 MiB. Fixture transfer reservation corrected to cover that input. This exposed an existing validator metadata-cancellation race; reuse detached short metadata contexts while the actual child remains cancellable, with deterministic commit/cancellation regressions and the combined full gate passing. No new policy, backend or physical-host deployment |
 | S9-Stop | Controller metadata shutdown regressions | S9 native/CLI gates | coordinator (production); existing test worker | Validator and workflow short metadata steps detached from automatic SQL cancellation while actual application work remains cancellable. Original-context guards precede new reservations/successor work. Existing commit-seam tests cover durable intent/acceptance, deferred successor replay and unchanged mixed SQL/fatal failures; selected controller regressions including production startup/restart pass (10.979s), and the final assembled full gate passes |
 | S10-Cancel | Native connected shutdown error ownership | Existing agent lifetime/completion channel and CLI exit contract | source worker (bounded investigation); coordinator (decision/integration) | Implemented and reviewed: retain late owned completion, control/delivery, execution/reporting and close failures through existing channels/joins. Share one strict pure-cancellation rule across both commands; genuine errors remain visible. Deterministic bounded regressions and the assembled full gate pass. No new lifecycle framework, provider operation or physical deployment |
+| S10-R9 | Representative metadata efficiency acceptance | S9/S10 regression gates; design §15 R9 | existing test worker (bounded source/test plan); coordinator (interface/integration) | Complete within supplied-synthetic local scope, source/measurement reviewed: 128 native-validated small results with one shared verified 16-MiB preparation artifact; zero canonical payload-open attempts during measured status/ACK replay/idle validation/fresh polls/reopen. Held admitted transfer and native validator coexist with control/status/report responses and 257 bounded polls reaching work beyond 256 ineligible packages. Positive and failed-open controls prevent a vacuous zero count. Full build/lint/test, explicit Python/native and arm64 compilation pass; no production metrics framework, new SLO, physical-host or broad workload claim |
 | S10 | Integrated first-release acceptance | S9 | coordinator + independent reviewers | In progress: local integrated contracts, actual supplied-input Python/Kaggle normal-command path and shutdown regressions pass. Assemble §15 coverage and distinguish remaining implementation from unexercised target evidence. Physical-Mac/LAN/current installed-service qualification remains unreleased; no certified deployment claim |
 
 The stable S9/S10 shutdown slice passes build (`1796054098367`), lint (`1796054100118`),
@@ -270,6 +271,18 @@ Do not duplicate contract definitions or promise disaster recovery not implement
 ### S10 — Integrated first-release acceptance
 
 Coordinator assembles macOS controller/LAN agent plus Linux finite/Kaggle CPU evidence under the released authority.
+The representative-size controller-efficiency exercise now passes. Its final stable gate is build
+`1796056259865`, lint `1796056260223`, full tests `1796056261030` (controller 212.587s fresh,
+agent 15.057s fresh; unchanged packages may be cached), explicit Python six cases/0.694s plus
+native acceptance/0.573s, and Darwin/arm64 compilation only. Selected R9 cases pass in 12.275s;
+one observed run completed the 257-poll scan in 463.889ms while status/control/report responses
+were 4.139/9.916/1.319ms under their shared existing test bound—not a production latency SLO.
+Next local preparation investigates automatic input staging against public pinned SDK source;
+no new upload/provider operation or change to the supplied-input service is implied.
+The existing native tests and real single-member Kaggle trials do not replace physical Mac/LAN/
+installed-service evidence. Automatic input-dataset staging, replenishment/rollover and qualified
+external-capacity reuse are also not implemented by the current one-supplied-owner service;
+full §15 managed acceptance cannot be marked complete on that narrower proof.
 Run the design §15 behavioral scenarios across integrated paths, not isolated mocks alone: controller outage,
 agent restart, acknowledgment loss, retained candidate races, drain, disk-full, resource escalation,
 finite partial import, shared Kaggle collection/rollover and unattended successor/explicit stop.

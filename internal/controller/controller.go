@@ -31,6 +31,9 @@ type Config struct {
 	Validator                               string
 	ValidatorArgv                           []string
 	MaxArtifactBytes                        int64
+	// Tests observe payload-open attempts before metadata recovery begins.
+	// There is no operator configuration or production monitoring surface.
+	testArtifactOpen func(digest string)
 }
 type Controller struct {
 	cfg                Config
@@ -122,6 +125,7 @@ func Open(cfg Config) (*Controller, error) {
 	if e != nil {
 		return nil, e
 	}
+	c.store.TestObserveOpen = cfg.testArtifactOpen
 	c.db, e = sql.Open("sqlite", filepath.Join(cfg.Root, "metadata.sqlite"))
 	if e != nil {
 		return nil, e
