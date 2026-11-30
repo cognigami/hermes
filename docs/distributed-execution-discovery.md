@@ -838,11 +838,12 @@ an isolated test database is not a production state-purge or external-slot-relea
 
 ## 20. Automatic input staging: public-source investigation
 
-This investigation made no account/provider calls or uploads. The current supplied-input service
-still performs no dataset upload: its CPU setup requires qualified input and renders/pins source
-before `Provider.Stage`, whose real implementation checks that supplied authority. Implementing an
-upload method alone would not resolve that ordering. Automatic staging remains proposed work,
-not a newly qualified or implemented feature.
+This investigation made no account/provider calls or uploads. At its start, the supplied-input
+service performed no dataset upload: setup required qualified input and rendered/pinned source
+before `Provider.Stage`, which checked that supplied authority. An upload method alone could not
+resolve that ordering. These findings informed the later checkpointed Stage/factory and explicit
+service integration now described in the current design/development documents; this source
+investigation itself established no live automatic-staging qualification.
 
 CLI `kaggle==2.2.5` declares `kagglesdk>=0.1.38,<1.0`, not an exact SDK lock. A coordinator
 metadata-only, offline inspection of the current cached utility environment observed SDK `0.1.38`
@@ -879,16 +880,61 @@ No create idempotency key, expected-version precondition or lost-acknowledgment 
 promise was found. Ordinary timeout/429/404/absent listing cannot authorize a second creation.
 Exact response forms, private/version/inventory/readiness correlation, upload origin/resume
 semantics and mounted bytes still need an explicitly authorized synthetic qualification. The
-proposal is to reuse the existing owner/StageKey/CAS/lifetime and original deadlines, keeping
-private upload checkpoints outside public owner JSON and generated source; coordinator interface
-decisions and sequencing remain in the implementation plan until implemented.
+resulting implementation reuses the existing owner/StageKey/CAS/lifetime and original deadlines,
+keeping private upload checkpoints outside public owner JSON and generated source. Current
+contracts live in the design/development documents; live server/mount qualification is still separate.
 
 Public references:
-- [Pinned SDK HTTP client](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kaggle_http_client.py)
-- [Pinned blob DTOs](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/blobs/types/blob_api_service.py)
-- [Pinned dataset DTOs](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_api_service.py)
-- [Pinned dataset status enums](https://github.com/Kaggle/kaggle-sdk-python/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_enums.py)
+- [Pinned SDK HTTP client](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kaggle_http_client.py)
+- [Pinned blob DTOs](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/blobs/types/blob_api_service.py)
+- [Pinned dataset DTOs](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_api_service.py)
+- [Pinned dataset status enums](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/datasets/types/dataset_enums.py)
 - [CLI v2.2.5 upload/resume implementation](https://github.com/Kaggle/kaggle-cli/blob/v2.2.5/src/kaggle/api/kaggle_api_extended.py)
+
+## 21. External termination and reusable capacity: public-source investigation
+
+No account/session/API calls or cancellations were performed. The bounded inspection covered
+SDK `0.1.38` at `46efde203816039e34205bb6cd62ad57d946c25a` and current public MCP documentation.
+[PyPI package metadata](https://pypi.org/pypi/kagglesdk/0.1.38/json) identifies the official
+`Kaggle/kagglesdk` repository. Current MCP pages are not version-pinned SDK guarantees.
+
+Verified source facts and their limits:
+
+- `kernels.KernelsApiService/CancelKernelSession` takes numeric `kernelSessionId`. Its response
+  contains only optional `errorMessage`; it does not echo exact execution/version/session identity,
+  completed termination or reusable capacity. The public MCP tool says to cancel a notebook session
+  and describes an optional error message on failure. Neither inspected source promises that a
+  successful response or enum `CANCEL_ACKNOWLEDGED` means all processes/descendants exited or a slot
+  became available. No lost-ACK/idempotency/429/absence guarantee was found in these sources.
+- Save response fields include `versionNumber` and `kernelId`, but no `kernelSessionId`.
+  This does not establish a conversion between these different identities. Hermes cannot use
+  a version number or notebook ID as a cancellation target without qualified exact correlation.
+- `GetAcceleratorQuotaStatistics` has an empty request and returns `quotaRefreshTime`, `gpuQuota`
+  and `tpuQuota`. Accelerator fields describe time used/reserved and allowed weekly time, not
+  CPU or free concurrent-session slots. No CPU count, active-session ceiling/free count, atomic
+  reservation or freshness guarantee appears in the inspected response. Such observations cannot
+  increase configured allowance or release a CPU owner.
+- The `GetKernelSessionLogsStream` docstring says a running/recent session streams SSE until
+  `END_OF_LOG` or disconnect; when the session has already terminated it instead returns the
+  persisted worker log as `application/json`. This documents terminated-to-fallback behavior,
+  not the converse, complete descendant exit or slot release. Request identity alternatives
+  include session ID or owner/slug/version label. Content type, EOF and disconnect are diagnostic
+  leads, not new terminal authority. No active-session/capacity enumeration method was found in
+  the inspected pinned kernels client method set; this is not a claim about all server APIs.
+
+The outcome is **no qualified release mechanism from these sources alone**. Exact-session mapping,
+completed cancellation/termination, logs-fallback meaning, slot accounting/freshness and ambiguous
+responses require official clarification and/or separately authorized provider qualification and
+an explicit evidence policy. No cancellation adapter, quota allocator or replacement manager was
+added merely because a client method exists. Existing held-slot barriers remain; no such evidence
+can replace ordinary uncertain-member reconciliation, renew issued rights or expand quota.
+
+Public references:
+- [Pinned kernels client/docstrings](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kernels/services/kernels_api_service.py)
+- [Pinned kernels DTOs and serializers](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kernels/types/kernels_api_service.py)
+- [Pinned worker-status names](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kernels/types/kernels_enums.py)
+- [Current public MCP tool documentation](https://www.kaggle.com/docs/mcp) (ordinary extraction was
+  JavaScript-only; readable public text retrieved through Jina).
 
 ## Sources
 
