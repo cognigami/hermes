@@ -523,6 +523,14 @@ Its only fields are `schema_version`, `request_id`, `bundle_id`, `member_limit`,
 argv, worker/session/host identity, policy or managed capacity limits. Group worker/session/host identities derive from its
 single owner. No registration, poll or receipt is fabricated. Each group is an independent capacity
 domain; current configuration does not rewrite an earlier sealed profile, budget or deadline.
+The request has no run/workflow filter: planning uses the existing global eligible-work selector.
+Accepted work, owned/uncertain work and retained pending candidates are not new remainder. After
+valid final reconciliation, positively never-started work may be selected by another explicit
+request into a distinct still-available approved slot; interruption does not invent retry policy.
+Request replay can recover a committed owner after restart without current new-planning approval,
+but cannot renew its original rights. Ordinary finals, raw provider completion and listing EOF do
+not release held external slots. The fixed-owner service does not issue future planning requests;
+applications/operators may compose these existing APIs without another scheduler or remainder store.
 
 A sealed bundle's optional `kaggle_cpu` snapshot binds profile, owner and original issuance time.
 With it, SDK `finite-run` also requires `--approved-kaggle-cpu-profile <file>` containing the exact
