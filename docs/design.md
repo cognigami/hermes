@@ -373,6 +373,17 @@ Local wire codecs describe explicit private dataset creation and blob upload fie
 pinned SDK, but perform no RPC. Decoded HTTPS targets still require independent exact-origin
 approval before use; request reconstruction is not permission to repeat an ambiguous effect.
 Directory preservation, readiness/version correlation and resume behavior remain unqualified.
+Private local-tested HTTP plumbing makes one blob-initiation or private-dataset-create attempt
+without following returned capabilities or retrying ambiguous effects. A separate whole-file PUT
+helper requires an explicitly approved exact HTTPS origin, sends no API authorization/cookies,
+and does not follow redirects or resume. Its owned body guard joins source reads before releasing
+the catalog file; a response arriving before the authorized bytes were consumed remains an error.
+Returned status/byte evidence does not itself grant upload completion or dataset readiness authority.
+Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
+privacy and version presence plus raw status without turning omissions/defaults into observations.
+They fetch one bounded page/request, retain independent response-close failures and never infer
+READY, follow cursors automatically or select a file version from current/latest metadata. These helpers are not connected
+to automatic `Stage` activation or the operator configuration.
 
 **Managed Kaggle execution is the normal first-release path.** The controller's platform adapter stages permitted inputs/runtime, submits private notebook sessions, tracks exact external versions and progress, collects available outputs and routes each member through ordinary publication/validation. Operators approve resource policy and budgets upfront; individual routine submissions and collections do not require manual intervention. A study/application supplies numerical runtimes and validators; the platform adapter does not import Perry scientific logic.
 

@@ -317,14 +317,23 @@ func cpuRetry(header http.Header) time.Duration {
 	return 0
 }
 func (p *CPUHTTP) api(ctx context.Context, method string, input any) (*http.Response, error) {
+	return p.apiService(ctx, "kernels.KernelsApiService", method, input)
+}
+
+// Service and method are private call-site constants, never operator choices.
+func (p *CPUHTTP) apiService(ctx context.Context, service, method string, input any) (*http.Response, error) {
 	body, e := json.Marshal(input)
 	if e != nil {
 		return nil, e
 	}
-	if len(body) > 6*MaxPreparedSourceBytes+contracts.MaxMetadataBytes {
+	maximum := contracts.MaxMetadataBytes
+	if service == "kernels.KernelsApiService" {
+		maximum = 6*MaxPreparedSourceBytes + contracts.MaxMetadataBytes
+	}
+	if len(body) > maximum {
 		return nil, errors.New("RPC request bound exceeded")
 	}
-	request, e := http.NewRequestWithContext(ctx, "POST", p.origin+"/v1/kernels.KernelsApiService/"+method, bytes.NewReader(body))
+	request, e := http.NewRequestWithContext(ctx, "POST", p.origin+"/v1/"+service+"/"+method, bytes.NewReader(body))
 	if e != nil {
 		return nil, e
 	}
