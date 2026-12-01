@@ -150,7 +150,7 @@ func (f *cmaFixture) serve(w http.ResponseWriter, r *http.Request) {
 		f.metadata.Add(1)
 		status := "NOT_YET_PERSISTED"
 		if f.ready.Load() {
-			status = "READY"
+			status = "Ready"
 		}
 		reply(map[string]any{"id": 91, "ref": ref, "isPrivate": true, "currentVersionNumber": 1, "versions": []map[string]any{{"versionNumber": 1, "status": status}}})
 	case "/v1/datasets.DatasetApiService/GetDatasetStatus":

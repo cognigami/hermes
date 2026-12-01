@@ -21,6 +21,86 @@ These recipes are also available directly as `just build`, `just lint [paths...]
 
 SQLite selection is **modernc.org/sqlite v1.44.3**, pinned through `deps` in `go.mod`/`go.sum` with its transitive dependencies. The driver is pure Go; the agent remains cgo-free and does not import controller storage. `internal/controller` owns its authority database, SQL and durability settings; the agent separately owns its local spool ledger. The connected local integration tests below exercise SQLite behavior; a fixture build alone is not durability evidence. No copied Dagu source or dependency is used.
 
+### Operator start, status, stop and recovery
+
+This is an ordered usage path, not permission to access an account, deploy a service or select
+new budgets. Use approved artifacts, application contracts, resource policy, target qualification
+and independently provisioned credentials. Start with the [Python example](#ordinary-python-study-example)
+for its application/validator interface, or supply your own approved application. Packaging guidance
+belongs in that example and [deployment.md](deployment.md), not a copied study or interpreter.
+The source recipes above produce the normal `dist/local/` commands; there is no `run-all` facade.
+
+1. **Choose the mode and explicit limits.** For connected native work, follow
+   [configuration and transport](#configuration-and-transport). For Kaggle, read
+   [planning approval](#local-upfront-configuration) and [service configuration](#opt-in-cpu-service-activation).
+   CPU count alone supplies no RAM, storage, session/time allowance or permission. Check actual
+   artifact sizes against both `--max-artifact-bytes` and approved ingress/storage reservations.
+2. **Bootstrap the catalog before enabling new planning.** Start the normal controller below
+   **without** its two Kaggle configuration flags. Publish the approved application executable,
+   agent and input files with `artifact-put`; retain the returned SHA256/size records. Submit a
+   fixed `contracts.Submission` with stable request/run/unit/package identities. Publication is
+   not runtime approval, and submission is not a scientific result.
+3. **Stop/join that controller; configure managed execution if approved.** Supply the verified
+   Linux runtime references in the planning file and one explicit service file per existing owner
+   or finite preapproved request. Restart the same root with the two flags shown below. New plans
+   require `input_staging`; an existing owner may instead use qualified supplied `input`.
+   Files are startup snapshots, not a hot-reload interface. Repeat `--kaggle-cpu-service-config`
+   for additional independently approved files; never generate an unbounded stream of plans.
+4. **Observe application and owner separately.** Use `status RUN_ID` for acceptance/quiescence
+   and `managed-status MANAGED_OWNER_ID` for staging/submission/collection/uncertainty. A raw ACK,
+   notebook status, phase name or source pin is not acceptance. Read the
+   [status and recovery rules](#managed-status-and-input-recovery) before intervening.
+5. **Stop only your owned controller, join it, then inspect offline.** Stop new work through
+   existing controls when needed; SIGTERM of the controller is not remote cancellation. Do not
+   inspect a live root as if its local lock or cloud children had been released.
+6. **Recover the same originals.** Restart the same root/configuration/request IDs with original
+   absolute cutoffs. Preserve source pins, exact hints, candidates, ACKs and private checkpoints.
+   An unknown upload/create/submit does not permit repeating its effect, changing bindings,
+   extending windows, widening upload origins or allocating substitute IDs. A fresh approved plan
+   is for genuinely new eligible work, not an escape from unresolved ownership or a held-slot cap.
+
+All uppercase shell variables below are **operator-supplied placeholders**, not defaults.
+`SERVER_*` identifies the controller's server certificate/key; `OPERATOR_*` identifies the separate
+operator mTLS certificate/key. Protect the root, logs and configuration files. The validator path,
+IDs and literal arguments must match the application; for the Python example use its persistent
+approved Python executable and separate `--validator-arg=-B` and
+`--validator-arg=/absolute/path/agent_validator.py`. Never copy the interpreter into a zipapp.
+
+```sh
+umask 077
+# Managed restart form. For first catalog bootstrap, omit BOTH Kaggle flags.
+dist/local/hermes-controller --root "$STATE_ROOT" --listen "$LISTEN_ADDRESS" \
+  --ca "$CONTROLLER_CA_PEM" --cert "$SERVER_CERT_PEM" --key "$SERVER_KEY_PEM" \
+  --workers "$APPROVED_WORKER_IDS" --resource-policy "$RESOURCE_POLICY_JSON" \
+  --runtime-id "$RUNTIME_ID" --validator-id "$VALIDATOR_ID" --profile-id "$PROFILE_ID" \
+  --validator "$VALIDATOR_EXECUTABLE" --max-artifact-bytes "$APPROVED_ARTIFACT_LIMIT_BYTES" \
+  --kaggle-cpu-planning-config "$CPU_PLANNING_JSON" \
+  --kaggle-cpu-service-config "$CPU_SERVICE_JSON" >"$PRIVATE_CONTROLLER_LOG" 2>&1 &
+CONTROLLER_PID=$!
+
+# During catalog bootstrap, omit both Kaggle flags above. Publish each required file.
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" artifact-put "$APPROVED_ARTIFACT_FILE"
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" submit "$SUBMISSION_JSON"
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" status "$RUN_ID"
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" managed-status "$MANAGED_OWNER_ID"
+
+# In the shell that owns this child; never discover/kill somebody else's process.
+kill -TERM "$CONTROLLER_PID"
+wait "$CONTROLLER_PID"
+dist/local/hermes-controller check-quiescence --root "$STATE_ROOT"
+```
+
+Global operator TLS flags go **before** the subcommand. For `plan_request` entries, the owner ID
+is `managed-` plus the lowercase SHA256 of the exact bundle-ID bytes (the rule in
+`KaggleCPUPlanRequest.Identity`); it is not the notebook or dataset slug. Preserve the original
+bundle/request identifiers rather than inventing another owner when a lookup fails. The offline
+inspector's `quiescent` result concerns local controller authority/owned children only, not Kaggle
+termination, output completeness or reusable external capacity.
+
 ### Explicit Darwin packages
 
 The supported target recipes are now `just build-agent <goos> <goarch>` and
@@ -98,8 +178,8 @@ selecting the observed in-place Python and an entrypoint checking the qualified 
 versions. Only that code archive was deployed; NumPy/native libraries remained with Kaggle's
 interpreter. The path and versions from that trial are not universal defaults. This packaging
 option needs no new runtime-reference field, copied interpreter or Go launcher shim. Using the existing
-native adapter does not select the Kaggle runner. That decision remains open in
-[design §12](design.md#managed-finite-sessions). Native build/lint/test defaults remain
+native adapter does not choose a different backend: the current Kaggle path retains the Go
+finite agent, as described in [design §12](design.md#managed-finite-sessions). Native build/lint/test defaults remain
 unchanged; run this separate recipe when checking the Python example.
 
 ## Metadata and immutable identity
@@ -199,8 +279,8 @@ this scope. The plan owns subsequent slice gates and implementation status.
   does not enlarge any spool reservation or resource allowance. Worker and execution-session
   identities persist in its spool; do not mint replacements to bypass unfinished ownership.
 - CLI: `hermes [--url ... --ca ... --cert ... --key ...] artifact-put <file>`,
-  `submit <manifest>`, `status <run>`, `control <json>`, `control-status <run:id|worker:id>`, or
-  `lost-spool <json>`. Put flags before the subcommand. A submitted manifest is
+  `submit <manifest>`, `status <run>`, `managed-status <managed-owner-id>`, `control <json>`,
+  `control-status <run:id|worker:id>`, or `lost-spool <json>`. Put flags before the subcommand. A submitted manifest is
   `contracts.Submission`, not the application fixture manifest. Retain its request ID and repeat
   exactly the same submission to recover a lost response.
 - Transport requires TLS 1.3 and CA-verified mutual certificates. Provisioned certificate common
@@ -263,7 +343,11 @@ service/host deployment certification.
 Aggregate run status also reports uncertain/exhausted/data-loss/waiting-retained-validation counts.
 Readiness uses indexed package metadata. Aggregate admission enforces approved logical reservations
 with fresh native-capacity checks; this is not a hard CPU/RAM quota or generic descendant containment.
-Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. Real managed Kaggle remains unavailable; [fixed-profile CPU planning](#fixed-profile-kaggle-cpu-planning) plans/materializes only, and the [local fake managed-session library](#local-fake-managed-session-library-s7-prerequisite) is a separate in-process integration slice. Workflow continuation is an optional service
+Registered native-Darwin finite exchange is implemented and reviewed; see [finite exchange](#registered-host-finite-exchange-s6) for its local approval, ownership and evidence limits. The separate [fixed-profile CPU planning](#fixed-profile-kaggle-cpu-planning) and
+[opt-in managed service](#opt-in-cpu-service-activation) have a bounded ordinary-Python Kaggle
+qualification; that does not enlarge this native slice's platform guarantees. The
+[local fake managed-session library](#local-fake-managed-session-library-s7-prerequisite) remains
+a separate integration fixture. Workflow continuation is an optional service
 configured by an explicit local adapter approval. Ordinary domain rejection is not
 retry authorization; resource escalation separately requires qualified same-attempt evidence,
 quiescence and retained-result reconciliation. S3's leaf-only controls and
@@ -611,15 +695,15 @@ separate opt-in CPU service below can advance explicit fixed-owner entries or fi
 planning-request entries, with automatic staging for new plans. It does not provision arbitrary
 future owners or establish actual provider qualification.
 Scoped contract/pure SDK, native regression, migration/resource and operator import/status tests
-over inert Linux artifacts, plus Linux compile-only checks, have passed. New planning HTTP/CLI
-integration is still gated as stated above. None establishes actual Linux/Kaggle execution, process
-enforcement, service behavior or permission for a cloud run. The registered native-Darwin S6 path
+over inert Linux artifacts, plus Linux compile-only checks, have passed. Planning HTTP/CLI integration has passed its scoped local gates. Planning/materialization alone
+establishes neither execution nor permission for a cloud run; separate managed qualification is
+summarized below. General process enforcement and platform/service guarantees remain bounded. The registered native-Darwin S6 path
 and fake-provider prerequisite remain separate and unchanged.
 
 ### Compact publication and separate bundle metadata
 
-**Tested source interfaces, not a qualified notebook layout:** in the explicit Kaggle CPU profile
-mode only, `finite-run --publication-root ABS_DIR` (`FiniteConfig.PublicationRoot`) publishes
+**Explicit source interfaces, with qualification limited to the exercised layout/application:**
+in the explicit Kaggle CPU profile mode only, `finite-run --publication-root ABS_DIR` (`FiniteConfig.PublicationRoot`) publishes
 directly into one dedicated compact directory. It must already exist, be real and canonical,
 physically disjoint from the private SDK root in both directions, and initially empty except for
 a recoverable empty guard-only startup prefix. No mirror or arbitrary additional output root is
@@ -663,9 +747,10 @@ transaction/authority contract. There is no generic rollback detection or inode-
 
 ### Pure notebook source and explicit HTTP protocol components
 
-These source/protocol components have a bounded local managed-library composition and a separate
-opt-in single-owner service below. Neither establishes actual provider qualification or permission
-for cloud dispatch. The library composition fixtures and scoped correctness/engineering reviews pass. The pure Go
+These source/protocol components have a bounded local managed-library composition and the
+opt-in finite-entry service below. Source fixtures and correctness/engineering reviews pass;
+separate real normal-command evidence is scoped under service activation. Calling a component
+or copying these examples grants no cloud-dispatch permission. The pure Go
 `GenerateNotebook(StagePlan, TrustedBootstrapSpec)` returns the shared `PreparedSource` through
 `CPUInputBinding` and `BindCPUPreparedSource`. The single source stamp/SHA binds the submission
 key, exact private input reference, bundle/profile and permitted input-manifest identities.
@@ -684,9 +769,9 @@ final dependencies. Only the exact `.hermes-publication.lock` and
 A supplied lock length must be zero; an absent length remains unknown, not proof of an empty
 file. Retained pending files may contain bounded interrupted bytes. Unknown/log/foreign paths inside
 the prefix still fail, preserving prior usable entries/cursor; outside-prefix files are ignored.
-Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures. One generated
-notebook also ran with a compact publication prefix and official CLI exact-version retrieval;
-that does not exercise the assembled managed HTTP collector or qualify every mapping/layout.
+Literal compact/nested/`blobs` and housekeeping mappings pass pure/loopback fixtures. Separate
+live normal-command qualification exercised one configured compact prefix and the managed HTTP
+collector. This does not qualify every mapping/layout.
 See the [deployment boundary](deployment.md#kaggle-qualification-boundary).
 
 The source uses explicit approved mounted agent/runtime/support source paths and verifies their
@@ -718,8 +803,8 @@ original bounds and `WorkersPerSession`. Private state stays outside SavedWorkin
 publication inside it. There is no controller client, registration, refill, network installer,
 credential forwarding or cached-output dump. The child environment is allowlisted. One real synthetic
 trial exercised the configured writable layout and deployed agent/Go-runtime execution; this is not
-general application, layout, mounted-version or enforcement qualification. Python/Perry application
-execution remains untested. The Go agent is the current implementation, not a Kaggle requirement;
+general application, layout, mounted-version or enforcement qualification. The ordinary Python example has separate live qualification; arbitrary Python/Perry application
+compatibility remains unqualified. The Go agent is the current implementation, not a Kaggle requirement;
 the notebook-only alternative remains unresolved and unimplemented (see design §12).
 
 The CPU HTTP submission regression includes the observed Save response pairing
@@ -741,7 +826,8 @@ and source/output bounds. Additional signed-download origins must be explicitly 
 lookup, installed CLI/account discovery or automatic invocation in this constructor; service
 activation requires the separate explicit configuration below.
 `QualifiedInput` is a typed **upfront local qualification**, not an API readiness observation:
-when absent, stage readiness stays false with `ErrAttachmentUnverified`. A configured exact
+when neither it nor explicit `InputStaging` is configured, readiness stays false with
+`ErrAttachmentUnverified`. A configured exact
 private reference/profile/bundle/inventory binding may satisfy local readiness; it still proves
 neither an atomic provider-ready version nor the notebook's mounted attachment.
 
@@ -787,7 +873,8 @@ One supplied Python/NumPy application has passed live executable deployment and 
 managed-library submission/collection/validation; recovery also retained original source and
 execution. General Linux/application compatibility, mounted-version guarantees, whole-cloud
 termination, hard quotas, descendants and installed target services remain unqualified. No
-live-provider command or credential setup is supplied here.
+credential discovery or account provisioning is supplied here. The normal-command templates
+above and explicit configuration below require operator-provisioned authority and credentials.
 The separate fake-provider guarantees below must not be transferred to this protocol.
 
 ### Local CPU-managed composition (library only)
@@ -834,8 +921,9 @@ Pinned recovery still uses the supplied opaque original source, never a regenera
 An automatic protocol provider snapshot accepts only one `Stage`; each owned claim builds a fresh
 one from protected current state. Ambiguous prior starts, incomplete uploads and unacknowledged
 create intents remain unresolved without retry/resume. See [managed finite sessions](design.md#managed-finite-sessions) for
-checkpoint, original-bound and proposed local-only readiness limits. These Go-library fixtures
-exercise local HTTPS and restart/fault behavior, not live server or mounted-version qualification.
+checkpoint, original-bound and readiness limits. These Go-library fixtures exercise local HTTPS
+and restart/fault behavior; the separate scoped live evidence does not establish universal
+server or mounted-version guarantees.
 The normal command configuration below exposes this mode only when explicitly selected.
 
 `ManagedSession.CandidateExecution` is a separate optional `*kaggle.Ref`: a durable **unverified
@@ -859,9 +947,9 @@ reservation, while immutable issued history and retained-byte charges remain. Th
 release the external notebook session slot. Raw complete/error status and pagination EOF still
 supply no whole-environment exit or complete-output proof; even all member-final ACKs cannot
 manufacture external terminal evidence. The CPU source/profile planning model is already explicit
-upfront authority, not a per-notebook inventory or approval handshake. Actual input attachment,
-provider termination and real execution qualification remain separate unresolved technical
-boundaries, not permissions granted by calling this compiled library API.
+upfront authority, not a per-notebook inventory or approval handshake. Attachment guarantees beyond
+the exercised case, provider termination and broader execution qualification remain separate
+technical boundaries, not permissions granted by calling this compiled library API.
 
 This composition passes local TLS/restart/source-pin/candidate/cursor fixtures, scoped correctness
 and assembled engineering review, and repository checks. No actual account/API, notebook source, Python, Linux or Kaggle
@@ -877,7 +965,15 @@ uses only its owned managed-limit snapshot. Neither discovers credentials, gener
 identities/windows nor establishes external-capacity reuse. Existing `input` mode uses already
 supplied input; explicit `input_staging` mode can upload original catalog files and create its
 specified private dataset. Automatic staging has local HTTPS/restart/fault evidence,
-not live server/readiness/mount qualification or permission to use an account.
+plus a separately authorized end-to-end normal-command qualification of the unchanged Python
+example: automatic private input staging, notebook submission/collection and independent native
+validation yielded `Accepted=1`, `Quiescent=true`, and the same **347-byte** result with SHA256
+`5f62c9e322994438833ba26af487f53eaf5f4823816d27454ad214e79f44193b`.
+This establishes that bounded application/path, not universal mounted-version, account-capacity,
+process-tree or platform guarantees. Historical evidence belongs in
+[distributed-execution-discovery.md](distributed-execution-discovery.md); this guide is not a trial journal.
+The current release explicitly excludes automatic Kaggle external-slot recycling. Fresh plans must
+fit explicit available approvals; a held slot is not freed by acceptance or deletion.
 An empty flag constructs no CPU client/setup/cadence and reads no CPU configuration, authorization
 or CA file. Version and no-TLS inspection fast paths retain their existing behavior.
 
@@ -918,10 +1014,84 @@ from another or from credentials. Supplied mode requires prequalified exact priv
 mode requires the original approved agent and bundle artifacts in the controller catalog; their
 bytes are published through ordinary charged ingress before staging. Both modes require explicit
 agent build, application runtime/support inventory and mounted paths; the loader does not invent
-mount locations or make automatic mode's proposed readiness predicates into qualification.
+mount locations or establish universal readiness/attachment guarantees. `bootstrap.agent_version`
+is the actual version reported by the exact approved binary, not an operator label: the qualified
+development agent reports `dev`. Do not replace that with a descriptive string. Verify any
+replacement build/version/target/SHA as a new explicit approval; do not execute a Linux binary on
+macOS to guess its version.
 A finite bundle's application runtime is **not**
 an implicit agent binary. Existing sealed profile/resource policy remains the sole capacity,
 process/storage/lifetime and admission authority; this file adds no such defaults or policy.
+
+For automatic input, the following is a **mode/transport fragment, not a complete service file**:
+add the required `bootstrap` object defined above, using actual published artifact records and
+approved paths/argv. Replace every angle-bracket placeholder. Do not add `owner_id` or `input`
+to this new-plan form. Its absolute cutoffs are fixed once, before first issuance; use separate
+service files with distinct preapproved request/bundle/notebook/dataset identities for additional
+finite plans. There is no continuous refill switch or default account allowance.
+
+Automatic manifest paths are fixed: `hermes-agent` and `blobs/<artifact-digest>`. Under the approved
+mounted `bootstrap.input_root`, bind `agent_path` to the former and runtime `argv[0]` to its
+original digest path, with exact `reference`/artifact records. The observed dataset mount shape
+`/kaggle/input/datasets/OWNER/SLUG` is qualified for the exercised setup, not a universal mount
+promise. Choose private/deployment/publication directories only under separately verified writable
+parents, with the disjointness and baseline-copy rules in
+[the renderer contract](#pure-notebook-source-and-explicit-http-protocol-components). No guessed
+`/tmp`/temporary-directory fallback, interpreter relocation or hidden source download is supplied.
+
+```json
+{
+  "schema_version": 1,
+  "plan_request": {
+    "schema_version": 1,
+    "request_id": "<stable-approved-request-id>",
+    "bundle_id": "<stable-approved-bundle-id>",
+    "member_limit": 1,
+    "stop_new_units_at": "<original-absolute-RFC3339-stop>",
+    "terminate_at": "<original-absolute-RFC3339-terminate>",
+    "handoff_deadline": "<original-absolute-RFC3339-handoff>"
+  },
+  "interval_millis": 1000,
+  "http": {
+    "origin": "https://api.kaggle.com",
+    "owner": "<approved-notebook-owner>",
+    "slug": "<unique-approved-notebook-slug>",
+    "ca_file": "/absolute/public/provider-ca-bundle.pem",
+    "authorization_file": "/absolute/private/provider-authorization.json",
+    "timeout_millis": 240000,
+    "download_origins": ["https://www.kaggleusercontent.com:443"],
+    "max_source_bytes": 1048576,
+    "max_output_bytes": 20971520,
+    "internet": false
+  },
+  "input_staging": {
+    "dataset": {
+      "owner": "<approved-dataset-owner>",
+      "slug": "<distinct-unique-approved-input-slug>",
+      "title": "<approved-private-input-title>",
+      "license_name": "other"
+    },
+    "upload_origins": ["https://www.googleapis.com", "https://www.googleapis.com:443"]
+  }
+}
+```
+
+The numeric cadence/byte limits and **240-second per-HTTP-call timeout** above are explicit choices
+from a bounded qualification, **not defaults, entitlement or a throughput guarantee**. Size them
+from actual approved artifacts/resources and allow time for all staging, execution and collection
+inside the original finite window. A longer client timeout never extends issued cutoffs or permits
+another upload. Both `input_staging` and supplied `input` simultaneously—or neither—are invalid.
+For an existing-owner supplied-input configuration, use `owner_id` and the full exact `input`
+declaration instead of `plan_request` and `input_staging`; do not invent a supplied ref for an
+uncreated dataset or unsealed future bundle.
+
+Keep these three origins distinct: the API is `https://api.kaggle.com`; the observed upload origin
+is **`https://www.googleapis.com`**, not an inferred storage host; the qualified output download
+origin includes **`https://www.kaggleusercontent.com:443`**. Literal `:443` variants are independent
+allowlist entries and must be explicitly approved when used. No wildcard, suffix matching, scheme
+relaxation or automatic origin fallback is supported. An origin is not a signed upload/download
+URL: never paste capability-bearing paths, query values or credentials into examples, logs or
+messages. An unexpected returned origin is unresolved—not permission to widen an issued attempt.
 
 The explicit authorization file is strict JSON
 `{"schema_version":1,"authorization":"<complete Authorization header value>"}`,
@@ -993,16 +1163,58 @@ SDK finals still release only ordinary members, not the unresolved external note
 
 The loader/main entry is compiled and focused production-loader/start/stop fixtures pass using
 loopback TLS, fake authorization and inert supplied Linux artifact metadata. Corrected assembled
-controller/command/provider validation, scoped correctness/engineering reviews and repository checks pass. No notebook source, Python or Linux executable, actual
-account/API job, study/data, deployment or privileged service is executed or authorized by these
-fixtures or this activation interface.
+controller/command/provider validation, scoped correctness/engineering reviews and repository
+checks pass. These local fixtures execute no actual cloud job. The separately authorized live
+qualification above used normal service activation; configuring this interface itself grants no
+account, application/data-access, deployment or privileged-service permission.
+
+#### Managed status and input recovery
+
+`dist/local/hermes ... managed-status MANAGED_OWNER_ID` performs one read-only, operator-mTLS
+`GET /v1/managed-sessions/{id}`. Use the global `--url`, `--ca`, `--cert`, `--key` flags before the
+subcommand, as in the workflow above. It returns the existing safe `ManagedSession` JSON, checks
+the returned ID, and does not claim work or retry the HTTP request. It needs no CPU service/planning
+approval to read an existing owner. It exposes no upload token, capability URL or private
+`input_stage` column. Read-only status is not a credential/configuration or slot-release endpoint.
+
+Read the two status views together:
+
+| Observation | Meaning and action |
+| --- | --- |
+| Run `accepted=1`, `quiescent=true` for a one-unit run | Ordinary result bytes passed its pinned application validator and execution reconciliation. Keep acceptance distinct from owner progress. |
+| Owner `phase=collecting`, `slot_held=true`, `execution_terminal=false` after acceptance | Expected for the qualified CPU path; **not a failed study**. External termination and reusable capacity remain unproved. `collection_complete=false` may persist without such proof. |
+| `candidate_execution` without `execution` | Retained exact hint, not verified source/input/private execution. Preserve the pin/hint and original IDs; do not push again. |
+| Positive `input` while `phase=stage_intent` | Metadata identity observed, not readiness; source must still be absent. Do not fabricate source or skip staging. |
+| `last_error`, HTTP429, unknown upload/create/submit, or an unapproved origin | Preserve root/config/rights and inspect safe diagnostics. Uncertainty is not non-dispatch. Generic pending readiness may resolve through read-only observation; a prior incomplete effect is not replayable. |
+| A new plan waits at the held-session limit | Respect existing approvals. Do not delete SQLite/reset the root, mint replacement IDs, claim terminal status, or raise capacity to make it proceed. |
+
+On a failed PUT, the controller emits one static `operation=input_upload_put` diagnostic with
+numeric/boolean fields: `http_response_received`, `http_status`, `source_bytes_read`,
+`source_bytes_expected`, `net_error_timeout`, `canceled`, `deadline_exceeded`, `context_canceled`
+and `context_deadline_exceeded`. These describe the local error/context and **local source bytes
+consumed by the request body**, not bytes received or persisted by the server. Equal byte counts
+are not successful upload proof; status zero is absence of an observed response, not non-dispatch.
+The diagnostic contains no raw exception, URL, token or response body. Keep private controller logs
+protected; do not unwrap capability-bearing causes for logging.
+
+Each new upload records intent before initiation and its handle before PUT. A recovered started
+upload without a handle, a known incomplete PUT, or create intent without acknowledgment stays
+unresolved: no automatic retry/resume/probe/new session, rebind, dataset replacement, expanded origin
+allowlist or regenerated plan. A private create acknowledgment alone is not readiness. Already
+acknowledged inputs may resume read-only exact-version inspection; already verified output/ACK
+prefixes survive ordinary collection errors. Scientific validation failures, conflicts, data loss
+and uncertain ownership require their actual recovery policy, not a different cloud identity.
+Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
+use only separately authorized provider/operator procedures. Automatic external-slot recycling is
+excluded from this release, including after manual logical deletion.
 
 ## Local fake managed-session library (S7 prerequisite)
 
 **Scope:** this is a controller-library integration for the sole admitted kind
 `kaggle.FakeNativeDarwin`, not a real Kaggle adapter or public transport. There is
-no controller-main cadence, managed-session CLI/HTTP route, provider credential
-configuration or provider-runtime integration. Registered native-Darwin S6 host
+no fake-provider controller-main cadence, dispatch/configuration route or provider-runtime
+integration. The read-only operator `managed-status` route above can inspect existing owner
+metadata without activating this fake path. Registered native-Darwin S6 host
 inventory, upfront local catalog/runtime approval, ordinary resource policy and
 sealed finite-assignment gates still apply. This does not open Linux/container,
 cold-host, cloud or service admission.
@@ -1018,7 +1230,8 @@ cold-host, cloud or service admission.
   `NextDue` and `LastError` distinguish staging/submission, external bookkeeping
   and collection. `ActiveInstance`/`OperationRevision` fence one active local
   operation; they are not a remote process lease or unit-exit proof. This local
-  struct is not a new versioned public JSON endpoint.
+  struct is also the safe JSON projection used by the read-only operator status endpoint; its private
+input checkpoint is never included.
 - `AdvanceManagedSession(ctx, provider, c.CollectManagedOutputs)` performs **one**
   bounded operation on an indexed due owner and returns its retained snapshot,
   possibly alongside an operational error. The caller decides when to advance

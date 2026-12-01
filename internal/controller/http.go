@@ -17,6 +17,43 @@ import (
 
 func (c *Controller) Handler() http.Handler { return http.HandlerFunc(c.serve) }
 
+// managedRoute exposes only existing public owner metadata, after mTLS auth.
+// In particular it never loads the separate capability-bearing input_stage.
+func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
+	const prefix = "/v1/managed-sessions"
+	if r.URL.Path != prefix && !strings.HasPrefix(r.URL.Path, prefix+"/") {
+		return false
+	}
+	if !operator {
+		http.Error(w, "operator required", http.StatusForbidden)
+		return true
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return true
+	}
+	id := strings.TrimPrefix(r.URL.Path, prefix+"/")
+	if r.URL.Path == prefix || id == "" || len(id) > 256 || strings.ContainsAny(id, "/\x00\r\n") {
+		http.Error(w, "managed session ID required as one bounded path segment", http.StatusBadRequest)
+		return true
+	}
+	owner, err := c.ManagedSession(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "managed session not found", http.StatusNotFound)
+		} else {
+			// Do not echo request targets or private metadata through store errors.
+			log.Print("managed session metadata read failed")
+			http.Error(w, "managed session metadata unavailable", http.StatusInternalServerError)
+		}
+		return true
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(owner)
+	return true
+}
+
 // HandlerWithWorkflows enables workflow metadata routes after InstallWorkflows.
 // Approval is controller-local configuration; nil disables registration/execution,
 // but existing workflow status and control remain available.
@@ -48,6 +85,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	fail := func(e error) { http.Error(w, e.Error(), 400) }
 	w.Header().Set("Content-Type", "application/json")
 	if c.finiteRoute(w, r, operator, cpuPlanning) {
+		return
+	}
+	if c.managedRoute(w, r, operator) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {

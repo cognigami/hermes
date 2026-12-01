@@ -29,7 +29,7 @@ func run() error {
 	flag.Parse()
 	args := flag.Args()
 	if len(args) != 2 && !(len(args) == 3 && (args[0] == "finite-export" || args[0] == "kaggle-cpu-plan")) {
-		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
+		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | managed-status <id> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
 	}
 	client, e := agent.NewClient(*endpoint, *ca, *cert, *key)
 	if e != nil {
@@ -40,6 +40,9 @@ func run() error {
 		return err
 	}
 	if handled, err := runWorkflowCommand(ctx, client, args, os.Stdout); handled {
+		return err
+	}
+	if handled, err := runManagedCommand(ctx, client, args, os.Stdout); handled {
 		return err
 	}
 	switch args[0] {

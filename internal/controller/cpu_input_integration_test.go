@@ -191,7 +191,7 @@ func (f *ciFixture) serveInput(w http.ResponseWriter, r *http.Request) {
 		if !state.CreateAcknowledged {
 			f.t.Error("readiness before durable create acknowledgment")
 		}
-		status := "READY"
+		status := "Ready"
 		if !f.ready.Load() {
 			status = "NOT_YET_PERSISTED"
 		}

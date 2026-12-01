@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log"
+	"net"
 	"net/url"
 	"os"
 	"path"
@@ -187,6 +189,15 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 		}
 		put, putErr := putCPUInputBlobOnce(ctx, p.client, handle.CreateURL, approved, file.Artifact, owned)
 		if putErr != nil {
+			// Log only one-shot failure facts, never an error/target string. Read
+			// counts are local consumption, not remote delivery or commit proof.
+			var networkError net.Error
+			timedOut := errors.As(putErr, &networkError) && networkError.Timeout()
+			contextError := ctx.Err()
+			log.Printf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=%t canceled=%t deadline_exceeded=%t context_canceled=%t context_deadline_exceeded=%t",
+				put.Status != 0, put.Status, put.BytesRead, file.Artifact.Size, timedOut,
+				errors.Is(putErr, context.Canceled), errors.Is(putErr, context.DeadlineExceeded),
+				contextError == context.Canceled, contextError == context.DeadlineExceeded)
 			return result, cpuInputUnknown(&cpuInputHTTPError{cause: putErr})
 		}
 		if (put.Status != 200 && put.Status != 201) || put.BytesRead != file.Artifact.Size {
@@ -219,7 +230,12 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 		}
 		created, createErr := p.createCPUInputDatasetOnce(ctx, c.Manifest, state)
 		expected := c.Dataset.Owner + "/" + c.Dataset.Slug
-		positive := created.Ref != nil && *created.Ref == expected && (created.URL == nil || *created.URL == "https://www.kaggle.com/datasets/"+expected) && (created.Error == nil || *created.Error == "") && len(created.InvalidTags) == 0
+		canonicalURL := "https://www.kaggle.com/datasets/" + expected
+		exactURL := created.URL != nil && *created.URL == canonicalURL
+		// Retain the legacy exact ref. The observed /datasets/ form requires
+		// its independently matching canonical URL; status remains opaque.
+		positiveRef := created.Ref != nil && (*created.Ref == expected && (created.URL == nil || exactURL) || *created.Ref == "/datasets/"+expected && exactURL)
+		positive := positiveRef && (created.Error == nil || *created.Error == "") && len(created.InvalidTags) == 0
 		if !positive {
 			return result, cpuInputUnknown(createErr)
 		}
@@ -236,8 +252,9 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 	return p.inspectCPUInput(ctx, c, result)
 }
 
-// The literal READY/private/v1/file policy below is PROPOSED and locally
-// testable, not a qualified mapping of server states or mounted-version proof.
+// Observed wire values distinguish version-history "Ready" from the status
+// RPC's raw "READY". Exact private-v1 metadata and file inventory are still
+// not proof of the notebook's mounted version or file contents.
 func (p *CPUHTTP) inspectCPUInput(ctx context.Context, c CPUInputStagingConfig, result StageResult) (StageResult, error) {
 	owner, slug := c.Dataset.Owner, c.Dataset.Slug
 	expected := owner + "/" + slug
@@ -252,7 +269,7 @@ func (p *CPUHTTP) inspectCPUInput(ctx context.Context, c CPUInputStagingConfig, 
 	readyVersion := false
 	for _, version := range metadata.Versions {
 		if version.VersionNumber != nil && *version.VersionNumber == 1 {
-			if readyVersion || version.Status == nil || *version.Status != "READY" {
+			if readyVersion || version.Status == nil || *version.Status != "Ready" {
 				return result, ErrCPUInputUnresolved
 			}
 			readyVersion = true

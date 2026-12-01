@@ -1,10 +1,10 @@
-# Native macOS service packages
+# Deployment and qualification
 
-This is the authoritative package/lifecycle guide. [design.md](design.md) defines ownership and containment contracts; [development.md](development.md) defines development workflows. These assets are **not yet target-host qualified**. Script/plist tests and compilation do not certify launchd behavior, account permissions, machine restart or application containment. No privileged installation is authorized by this document.
+This is the authoritative package/lifecycle and deployment-qualification guide. [design.md](design.md) defines ownership and containment contracts; [development.md](development.md) provides the human operating workflow and command/configuration reference. A bounded native Intel-Mac installed-service trial and the example Kaggle path have passed within the scopes below. Other targets, reboot/login and general application containment remain unqualified. No privileged installation or cloud operation is authorized by this document.
 
 ## Package and execution boundary
 
-**Packaging checkpoint:** aggregate resource admission, controller-child inspection and both-kind uninstall guards passed independent review and repository checks before the S5 package/trial snapshot was assembled. All four Darwin packages were rebuilt and their checksums/lifecycle assets verified against the source at that checkpoint. Native amd64 version reporting and both installed-binary missing-state checks ran unprivileged: each check returned schema-version-1 `uncertain`, exit 1, without creating state. Those packages and the staged Intel trial are historical snapshots, not certification of current source; later development builds/tests do not refresh them. These assets are **not target-host qualified**: the operator-run native service exercise, reboot/logout qualification and hard tree-memory qualification have not been performed.
+**Packaging checkpoint:** aggregate resource admission, controller-child inspection and both-kind uninstall guards passed independent review and repository checks before the S5 package/trial snapshot was assembled. All four Darwin packages were rebuilt and their checksums/lifecycle assets verified against the source at that checkpoint. Native amd64 version reporting and both installed-binary missing-state checks ran unprivileged: each check returned schema-version-1 `uncertain`, exit 1, without creating state. Those packages and the original staged Intel trial are historical snapshots; later development builds/tests do not refresh them. A separately assembled current-source Intel-Mac installed-service trial subsequently passed the bounded lifecycle exercise described below. Reboot/logout and hard tree-memory qualification have not been performed.
 
 The persistent-service assets target native macOS `darwin/amd64` and `darwin/arm64`, with `GOAMD64=v1` / `GOARM64=v8.0`, respectively, and `CGO_ENABLED=0` infrastructure binaries. Controller and agent packages are separate. Supported target build recipes are `just build-agent darwin <amd64|arm64>` and `just build-controller darwin <amd64|arm64>`; see the [development workflow](development.md). At the packaging checkpoint, all four builds supplied the binary, lifecycle assets, `build-info.txt` and verified `SHA256SUMS`. Native amd64 agent and controller `--version` reported schema/protocol 1, version `dev`, `darwin/amd64`, ISA `v1`, Go `go1.25.5`, CGO disabled and explicit unknown/unsupported capabilities. Arm64 build settings were inspected, but those binaries were not executed. Separately, the current source snapshot passed `just check-darwin-arm64`: all command entrypoints were cross-compiled without executing them or changing packages/staged assets. Neither result establishes physical-host, runtime or service qualification.
 
@@ -20,9 +20,9 @@ Local synthetic compute can be rehearsed independently of Kaggle availability. T
 
 | Target or artifact | Established evidence | Remaining boundary |
 |---|---|---|
-| Development host, `darwin/amd64` | Real native synthetic application/validator processes, loopback mTLS/CLI, concurrent assignments, drain/recovery and finite exchange | Not installed-service, physical two-Mac LAN or arbitrary-application qualification |
+| Operator's current host, `darwin/amd64` | Native synthetic processes, loopback mTLS/CLI, finite exchange and bounded installed-service install/restart/stop/uninstall trial | No physical two-Mac LAN, reboot/login, agent-crash or arbitrary-application qualification |
 | Current source, `darwin/arm64` | Successful all-command cross-compilation via the [compile-only development check](development.md#darwinarm64-compile-only-development-check) | No native arm64 execution; this does not identify or qualify the Mac Mini |
-| S5 packages and staged Intel service trial | Historical target/build/checksum and fixture evidence described below | Not automatically rebuilt by development checks; actual service trial remains unexecuted |
+| S5 packages and staged Intel service trial | Historical build/checksum/fixture snapshot preserved; a separate corrected current-source trial passed | Development checks do not refresh historical bundles; success applies only to the exercised host and leaf scope |
 | Named iMac and Mac Mini | No physical-machine qualification established here | Actual OS, native architecture/ISA, access, runtime, resources and service behavior remain unverified |
 
 Use the following bounded progression after the operator releases the corresponding access/operations:
@@ -66,12 +66,19 @@ original deadlines, then restart with service configuration only. Automatic Pyth
 three graceful controller exits and offline local-quiescence inspection succeeded. This was
 foreground command operation, not installation or launchd execution.
 
-These trials do **not** qualify installed controller-service operation, automatic dataset
-staging, arbitrary Python/Perry applications, universal mount layouts or exact mounted-version
-semantics, hard resource limits, broad failure recovery, rollover, whole-notebook termination
-or reusable capacity. A genuine member final does not release the external
-notebook slot; raw provider completion and logical deletion are not whole-environment exit proof.
-Physical-Mac qualification remains separate and unperformed.
+The [automatic-input normal-command qualification](distributed-execution-discovery.md#23-automatic-input-normal-command-qualification--december-1)
+also passed: existing compiled commands uploaded the approved agent/code/CSV, created the private
+input dataset, submitted and correlated the notebook, downloaded output and obtained independent
+native numerical acceptance without manual import or salvage. The unchanged example uses image
+Python/NumPy and the Go finite agent. This exercises direct `blobs/<digest>` paths for this bootstrap,
+not a universal mount-layout or immutable mounted-version guarantee.
+
+The cloud trials do **not** qualify cloud execution from an installed controller service,
+arbitrary Python/Perry applications, hard resource limits, broad failure recovery, full rollover
+or whole-notebook termination. **Automatic Kaggle external-slot recycling is unsupported and
+excluded from this release.** A genuine member final does not release the external slot; raw
+completion, cancellation acknowledgment, EOF and logical deletion are not exit/capacity proof.
+The separate native Intel-Mac service trial qualifies only its bounded local leaf scope.
 
 A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/
 completion files is an unresolved, unimplemented alternative; see [design §12](design.md#managed-finite-sessions).
@@ -90,6 +97,23 @@ or changing immutable notebook source/assignment rights. Each download still sta
 fresh authenticated exact-version RPC, then an unauthenticated, cookie-free bounded GET.
 Never record or share the full redirect path/query: it contains a temporary file-access
 capability even when there are no query parameters.
+
+### Automatic input upload origins and time bounds
+
+Configure the authenticated API separately as `https://api.kaggle.com`. The observed upload
+origin is `https://www.googleapis.com`; an exact allowlist may explicitly include its `:443`
+spelling when approved. It is not `storage.googleapis.com`, and neither spelling is a default
+upload permission. PUT uses the protected returned target without API credentials, cookies,
+redirects, retries or resume. Never copy the capability path/query into instructions or logs.
+The observed saved-output origin remains the separate one documented above.
+
+The successful example declared a 240-second request timeout before issuing its new request.
+That is a qualification setting, not a recommended universal default or evidence that a prior
+failure was a timeout. Staging consumes the original finite execution window; choose explicit
+budgets for the deployment before sealing. Never extend old windows to compensate for upload time.
+Read-only `managed-status` and safe failed-PUT diagnostics are described in the operating guide.
+Use the same controller root and frozen request on restart; do not discard held accounting or
+unknown effects by creating new state. Trial cleanup is not a production recovery procedure.
 
 ## Installation contract
 

@@ -202,7 +202,33 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 			respond(map[string]any{})
 			return
 		}
-		respond(map[string]any{"ref": "owner/automatic-private", "url": "https://www.kaggle.com/datasets/owner/automatic-private"})
+		reply := map[string]any{"ref": "owner/automatic-private", "url": "https://www.kaggle.com/datasets/owner/automatic-private"}
+		if strings.HasPrefix(f.mode, "create-observed") {
+			reply["ref"], reply["status"] = "/datasets/owner/automatic-private", "Ok"
+		}
+		switch f.mode {
+		case "create-legacy-ref-only", "create-observed-missing-url":
+			delete(reply, "url")
+		case "create-observed-foreign-url", "create-legacy-foreign-url":
+			reply["url"] = "https://www.kaggle.com/datasets/other/automatic-private"
+		case "create-observed-empty-url":
+			reply["url"] = ""
+		case "create-observed-foreign-ref":
+			reply["ref"] = "/datasets/other/automatic-private"
+		case "create-observed-trailing-ref":
+			reply["ref"] = "/datasets/owner/automatic-private/"
+		case "create-url-only":
+			delete(reply, "ref")
+		case "create-url-as-ref":
+			reply["ref"] = reply["url"]
+		case "create-empty-ref":
+			reply["ref"] = ""
+		case "create-observed-error":
+			reply["error"] = "rejected"
+		case "create-observed-tags":
+			reply["invalidTags"] = []string{"rejected"}
+		}
+		respond(reply)
 	case "GetDataset":
 		if f.mode == "metadata-429" {
 			w.Header().Set("Retry-After", "7")
@@ -213,7 +239,7 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 		if !f.journal.CreateAcknowledged {
 			f.t.Error("inspection preceded original creation acknowledgment")
 		}
-		metadata := map[string]any{"id": 9, "ref": "owner/automatic-private", "ownerRef": "owner", "isPrivate": true, "currentVersionNumber": 1, "versions": []any{map[string]any{"versionNumber": 1, "status": "READY"}}}
+		metadata := map[string]any{"id": 9, "ref": "owner/automatic-private", "ownerRef": "owner", "isPrivate": true, "currentVersionNumber": 1, "versions": []any{map[string]any{"versionNumber": 1, "status": "Ready"}}}
 		switch f.mode {
 		case "omitted-private":
 			delete(metadata, "isPrivate")
@@ -223,6 +249,12 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 			metadata["currentVersionNumber"] = 2
 		case "missing-version-status":
 			metadata["versions"] = []any{map[string]any{"versionNumber": 1}}
+		case "uppercase-history-status":
+			metadata["versions"] = []any{map[string]any{"versionNumber": 1, "status": "READY"}}
+		case "lowercase-history-status":
+			metadata["versions"] = []any{map[string]any{"versionNumber": 1, "status": "ready"}}
+		case "numeric-history-status":
+			metadata["versions"] = []any{map[string]any{"versionNumber": 1, "status": 0}}
 		case "wrong-owner":
 			metadata["ownerRef"] = "other"
 		case "missing-versions":
@@ -234,6 +266,10 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 		switch f.mode {
 		case "numeric-status":
 			respond(map[string]any{"status": 0})
+		case "history-case-status":
+			respond(map[string]any{"status": "Ready"})
+		case "create-observed-not-ready":
+			respond(map[string]any{"status": "PENDING"})
 		case "opaque-status":
 			respond(map[string]any{"status": "future-state"})
 		case "missing-status":
@@ -456,7 +492,7 @@ func TestCPUInputStageRetainsHandleBesideCloseFailureBeforeAnyPUT(t *testing.T) 
 }
 
 func TestCPUInputStageProposedReadinessRejectsMissingOrDifferentEvidence(t *testing.T) {
-	for _, mode := range []string{"omitted-private", "public", "version-two", "wrong-owner", "missing-versions", "missing-version-status", "numeric-status", "opaque-status", "missing-status", "extra-file", "missing-file", "duplicate-file", "unknown-size", "size-mismatch", "cursor-cycle"} {
+	for _, mode := range []string{"omitted-private", "public", "version-two", "wrong-owner", "missing-versions", "missing-version-status", "uppercase-history-status", "lowercase-history-status", "numeric-history-status", "numeric-status", "history-case-status", "opaque-status", "missing-status", "extra-file", "missing-file", "duplicate-file", "unknown-size", "size-mismatch", "cursor-cycle"} {
 		t.Run(mode, func(t *testing.T) {
 			f := cpuStageNew(t)
 			if _, err := f.stage(); err != nil {
@@ -474,6 +510,90 @@ func TestCPUInputStageProposedReadinessRejectsMissingOrDifferentEvidence(t *test
 			cpuStageAssertSingleEffects(t, f)
 		})
 	}
+}
+
+func TestCPUInputStageCreateAcknowledgmentExactLegacyAndObservedRefs(t *testing.T) {
+	for _, mode := range []string{"", "create-legacy-ref-only", "create-observed"} {
+		t.Run("mode="+mode, func(t *testing.T) {
+			f := cpuStageNew(t)
+			f.mode = mode
+			result, err := f.stage()
+			state := f.state()
+			if err != nil || !result.Ready || result.Input == nil || result.Input.Version != 1 || !result.Input.Private || !state.DatasetCreateStarted || !state.CreateAcknowledged || f.creates != 1 {
+				t.Fatal("exact create identity was not acknowledged and separately inspected", mode, err)
+			}
+			starts, puts := append([]int(nil), f.starts...), append([]int(nil), f.puts...)
+			saves := f.saves
+			if _, err = f.stage(); err != nil || f.creates != 1 || f.saves != saves || !reflect.DeepEqual(starts, f.starts) || !reflect.DeepEqual(puts, f.puts) {
+				t.Fatal("acknowledged replay repeated creation/uploads", err)
+			}
+			cpuStageAssertSingleEffects(t, f)
+			cpuStageAssertClosed(t, f)
+		})
+	}
+	for _, mode := range []string{"create-observed-missing-url", "create-observed-empty-url", "create-observed-foreign-url", "create-legacy-foreign-url", "create-observed-foreign-ref", "create-observed-trailing-ref", "create-url-only", "create-url-as-ref", "create-empty-ref", "create-observed-error", "create-observed-tags"} {
+		t.Run(mode, func(t *testing.T) {
+			f := cpuStageNew(t)
+			f.mode = mode
+			result, err := f.stage()
+			state := f.state()
+			if !errors.Is(err, ErrCPUInputUnresolved) || result.Ready || result.Input != nil || !state.DatasetCreateStarted || state.CreateAcknowledged || f.creates != 1 || f.inspections != 0 {
+				t.Fatal("different/incomplete create identity became an acknowledgment", mode, err)
+			}
+			starts, puts := append([]int(nil), f.starts...), append([]int(nil), f.puts...)
+			saves := f.saves
+			f.mode = "create-observed" // A new positive reply is NOT permission to re-Create.
+			if _, err = f.stage(); err != ErrCPUInputUnresolved || f.creates != 1 || f.saves != saves || f.inspections != 0 || !reflect.DeepEqual(starts, f.starts) || !reflect.DeepEqual(puts, f.puts) || !reflect.DeepEqual(state, f.state()) {
+				t.Fatal("unknown create replay repeated an effect", err)
+			}
+			cpuStageAssertSingleEffects(t, f)
+			cpuStageAssertClosed(t, f)
+		})
+	}
+}
+
+func TestCPUInputStageObservedCreateOKIsNotReadiness(t *testing.T) {
+	f := cpuStageNew(t)
+	f.mode = "create-observed-not-ready"
+	result, err := f.stage()
+	state := f.state()
+	if !errors.Is(err, ErrCPUInputUnresolved) || result.Ready || result.Input == nil || !state.CreateAcknowledged || f.creates != 1 || f.inspections != 2 {
+		t.Fatal("create status Ok bypassed independent raw READY evidence", err)
+	}
+	cpuStageAssertSingleEffects(t, f)
+	cpuStageAssertClosed(t, f)
+}
+
+func TestCPUInputStageObservedCreateACKRetainedBesideIndependentCloseError(t *testing.T) {
+	f := cpuStageNew(t)
+	f.mode = "create-observed"
+	cfg := f.config()
+	base := cfg.Client.Transport
+	independent := errors.New("independent create response close failure")
+	cfg.Client.Transport = cpuInputRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		response, err := base.RoundTrip(r)
+		if err == nil && path.Base(r.URL.Path) == "CreateDataset" {
+			response.Body = cpuStageCloseBody{ReadCloser: response.Body, err: independent}
+		}
+		return response, err
+	})
+	p, err := NewCPUHTTP(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := p.Stage(context.Background(), f.plan)
+	state := f.state()
+	if !errors.Is(err, independent) || !errors.Is(err, ErrCPUInputUnresolved) || result.Ready || result.Input != nil || !state.CreateAcknowledged || f.creates != 1 || f.inspections != 0 {
+		t.Fatal("observed exact acknowledgment was lost or independent error hidden", err)
+	}
+	starts, puts := append([]int(nil), f.starts...), append([]int(nil), f.puts...)
+	saves := f.saves
+	result, err = f.stage()
+	if err != nil || !result.Ready || f.creates != 1 || f.saves != saves || !reflect.DeepEqual(starts, f.starts) || !reflect.DeepEqual(puts, f.puts) {
+		t.Fatal("positive acknowledgment recovery repeated effects", err)
+	}
+	cpuStageAssertSingleEffects(t, f)
+	cpuStageAssertClosed(t, f)
 }
 
 func TestCPUInputStageRejectedCallbacksAndStaticBindingsStopBeforeRPC(t *testing.T) {

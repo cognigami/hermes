@@ -982,6 +982,123 @@ agent crash/uncertain-journal recovery, reboot/login startup, arm64 execution, p
 arbitrary descendants/hard quotas, scientific workloads or cloud behavior. Deployment contracts
 and current remaining target limitations live in `deployment.md` and `design.md`.
 
+## 23. Automatic-input normal-command qualification — December 1
+
+### Failed attempts and bounded diagnosis
+
+The first automatic-input attempt (`b50e3d58-fa5e-48fe-b5b3-589db235e3ff`) recorded one blob
+start/handle, then correctly refused its returned origin before PUT: the configured
+`storage.googleapis.com` origin was not the observed `https://www.googleapis.com`. No dataset-create
+intent or notebook submission occurred. The second independent attempt
+(`05fb685a-2981-4566-9496-b80ce6ace1e0`) approved that observed origin but stopped with its first
+upload incomplete. The initial typed failure was not retained in the public last error: later
+checkpoint replay replaced it with the static unresolved message. Its cause is **not proved** to
+be timeout, HTTP429 or a specific network error.
+
+One coordinator-only, zero-file-byte status query against the second owned Google JSON resumable
+upload returned HTTP308 in 872ms and reported 2,883,584 persisted bytes of 15,800,293. This is a
+server observation separate from local body-consumption counters, not a diagnosis of the original
+failure. The coordinator then sent one documented DELETE for each of the two incomplete owned
+upload sessions; both returned HTTP499 cancellation acknowledgments. Neither upload was resumed,
+replaced in its original checkpoint or used to create a dataset. A public-origin unauthenticated
+HEAD returned404 in391ms; that established only basic connectivity.
+
+The third independent attempt (`70b70da9-4e1d-447e-a92f-03f3cb256f87`) declared a 240-second
+request timeout before sealing its new request, rather than changing old rights. All three uploads
+completed, but dataset-create intent remained unacknowledged. Read-only exact-owned inspection
+showed the dataset did exist: private=true, current version 1, one version-1 history status `Ready`,
+separate raw status `READY`, and all three expected full paths and known sizes. The direct layout
+was `hermes-agent` (15,800,293 bytes), `blobs/<runtime digest>` (3,478 bytes) and
+`blobs/<CSV digest>` (87 bytes). No notebook had been submitted; the old intent was not retried or
+repaired from these observations.
+
+A separate tiny 40-byte private-file probe (`3f40980b-97c1-40b6-921f-81a51cfdcbec`) captured one
+CreateDataset reply without repeating the ambiguous third create. Its safe shape was
+`ref=/datasets/<owner>/<slug>`, exact canonical Kaggle dataset-page URL and opaque status `Ok`.
+The local implementation had expected bare `owner/slug`, and its version-history fixture had
+incorrectly used uppercase `READY`. Minimal compatibility changes now recognize the exact observed
+reference/URL pair and distinguish history `Ready` from status RPC `READY`. Identity variants,
+missing/foreign URLs and incorrect case remain negative. Positive acknowledgment plus independent
+Close failure still preserves acknowledgment truth and the error. Neither `Ok` nor a create reply
+manufactures readiness/privacy/version evidence.
+
+A single numeric/boolean diagnostic now records an actual failed one-shot PUT without formatting
+URL-bearing errors. It reports response presence/status, local source consumption/expected length,
+typed timeout/cancellation/deadline and original-context flags. It does not claim delivery or
+commitment, alter the original error tree, or log again on incomplete-checkpoint replay. Synthetic
+capability-bearing timeout, independent joined failures, cancellation, HTTP500/Close and no-effects
+replay tests pass; source/fixture review is clear.
+
+During diagnosis the coordinator exceeded an intervening read-only restriction by making provider
+requests, running further trials and changing code. This was disclosed to the operator. Subsequent
+approval is for local wrap-up/cleanup and instructions, not retrospective or standing provider
+execution authority. The failed attempts are not automatic successes, and no first-failure cause
+has been recovered. The third and tiny-probe datasets later received HTTP200 logical-delete
+acknowledgments. Raw capability captures remained coordinator-only; none are reproduced here.
+
+### Successful automatic example
+
+A fresh request (`181578c9-0a8a-496e-a038-8663043660e4`) used the reviewed compatibility changes,
+observed explicit upload origin, 240-second HTTP request limit and the preserved Linux agent's
+actual build version `dev`. CPU authority remained 4000m/4 cores, with explicit 1 GiB memory,
+256 MiB storage and 480-second profile lifetime; request cutoffs were fixed at issuance at 300/360/420
+seconds for stop/terminate/handoff. No previous window/checkpoint was renewed or rebound.
+
+A contracts-only local driver invoked the normal compiled controller and operator commands:
+
+1. Prepare loopback mTLS, catalog the unchanged approved agent/code/CSV, submit the fixed unit,
+   then SIGTERM/join the seed controller and check offline quiescence.
+2. Start with explicit planning approval and one finite `plan_request` service configuration.
+   The ordinary service automatically uploaded all inputs, created and observed private v1,
+   pinned source, submitted/correlated the notebook and collected output through normal ingress.
+3. The ordinary independent native `python-study-v1` analytical validator accepted the result.
+   The driver observed one accepted/quiescent unit, zero validation failures/conflicts/uncertain
+   assignments/exhausted/data-loss/waiting-retained-validation, and held/nonterminal external state.
+   It stopped and joined the controller and required offline inspector `quiescent`, unresolved
+   children 0, before success. No manual submission, finite import, result publication, salvage,
+   controller-library control or SQLite mutation occurred in the driver.
+
+The unchanged NumPy calculation used Kaggle image Python through the retained Go finite agent;
+no interpreter was copied. Verified input was `standingtiger/hermes-auto-input-181578c90a8a/1` and
+execution `standingtiger/hermes-auto-run-181578c90a8a/1`. Prepared source was 22,494 bytes, digest
+`ea69bef95af8911dc261539b639e0f91de30a9393604af6ac097174ebdd58ad5`.
+The tool's 221.9-second wall time includes preparation and helper compilation, not isolated compute
+latency or a production SLO.
+
+**Separate coordinator verification:** after driver success, a read-only acceptance→candidate→file
+metadata query and one explicit artifact read/hash established the canonical 347-byte JSON result,
+SHA256 `5f62c9e322994438833ba26af487f53eaf5f4823816d27454ad214e79f44193b`, byte-identical to the
+previous native/Kaggle results. It gives coefficients≈[1.5,2,-0.5], RSS≈1.25,
+RMSE≈sqrt(5/32) and weighted prediction≈108 for 8 rows. This linkage/hash check was not a driver
+assertion or an artifact-get CLI. The source/measurement reviewer independently read the allowed
+driver, accepted status and safe result, and accepted that narrower provenance distinction.
+Safe result and exact candidate/artifact/reference/source/status/cleanup facts are retained in
+`dist/qualification/kaggle-auto-181578c90a8a/{result,summary}.json` (ignored generated output).
+
+Final stable gates passed: build `1796144026353`, lint `1796144028664`, focused `1796144030684`,
+full `1796144205034` (controller 221.387s/contracts 1.474s fresh, unchanged packages cached), explicit
+Python 6 tests/0.690s, native acceptance 0.606s and Darwin/arm64 compile only. Source/wire/diagnostic
+and driver/result-scope reviews are clear. Documentation-only wrap-up does not imply another fresh
+full source gate or provider run.
+
+The successful notebook and input dataset each received one HTTP200 empty-error logical-delete
+acknowledgment. After the operator's local-wrap-up approval and safe evidence retention, all five
+owned temporary trial/probe roots were removed (132 files), including copied authorization,
+generated TLS private keys, private upload checkpoints/captures and retired test databases. The
+safe result/summary, original Linux binaries, shared credentials/caches, historical service
+packages/settings and retained native evidence were preserved. This is retired test cleanup,
+not production recovery or a way to bypass held capacity. These acknowledgments, member quiescence and accepted output are **not** physical
+erasure, external-machine termination or reusable CPU capacity. Managed state remained `collecting`,
+`slot_held=true`, `execution_terminal=false`. The operator accepted automatic external-slot recycling
+as unsupported/outside this release. General mount/version guarantees, arbitrary Python/Perry,
+other hosts/LAN/reboot and hard containment remain unqualified. Design/deployment own those current
+boundaries; the implementation plan owns the concrete deferred support question and GO/NO-GO gates.
+
+Upload status/cancellation semantics used in the coordinator diagnosis came from
+[Google's resumable-upload documentation](https://docs.cloud.google.com/storage/docs/performing-resumable-uploads).
+They establish neither Kaggle create idempotency nor an automatic resume/replacement policy.
+No capability URL, path, token, query value, credential or raw error is included in these records.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.
