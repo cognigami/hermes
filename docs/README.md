@@ -2,7 +2,7 @@
 
 Hermes is a standalone Go-implemented execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions. Perry is the first intended consumer, not the owner of Hermes.
 
-The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows, GPU execution and automatic recycling of Kaggle external-session slots are outside this release.
+The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows, GPU execution and live refill of running Kaggle notebooks are outside this release. Autonomous successive finite notebooks within standing approved limits are required.
 
 **Status:** connected execution, durable acceptance, leaf recovery, resource admission, finite
 exchange, local application continuation and explicit finite managed CPU planning are implemented
@@ -13,9 +13,10 @@ and uses image Python, deploying application code rather than an interpreter.
 
 The bounded installed-service trial passes on this Intel Mac. Other Macs/LAN, arm64 execution,
 reboot/login, agent crash, arbitrary applications/Perry and general hard containment remain
-unqualified. Automatic Kaggle slot recycling is deliberately unsupported; the concrete deferred
-support/implementation gates are in the task ledger. Qualification remains supplied-synthetic,
-not permission to access study data or deploy. See [the current qualification boundaries](deployment.md)
+unqualified. Recovery fixes and standing successive-finite-session operation pass local synthetic
+integration, scoped independent review and assembled checks. Missing-output retirement policy remains
+undecided; real-account successive turnover is not qualified. Live notebook refill remains unsupported. Progress and scoped acceptance
+are in the task ledger. Qualification remains supplied-synthetic, not permission to access study data or deploy. See [the current qualification boundaries](deployment.md)
 and [historical automatic-input evidence](distributed-execution-discovery.md#23-automatic-input-normal-command-qualification--december-1).
 
 ## Start here

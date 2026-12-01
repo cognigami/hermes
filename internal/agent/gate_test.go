@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"golang.org/x/sys/unix"
 	"hermes/internal/artifacts"
@@ -133,10 +134,53 @@ func TestSlowLeafHelper(t *testing.T) {
 		time.Sleep(30 * time.Second)
 		return
 	}
+	if mode == "late-ready" {
+		var manifestPath string
+		for i, arg := range os.Args {
+			if arg == "--manifest" && i+1 < len(os.Args) {
+				manifestPath = os.Args[i+1]
+			}
+		}
+		body, e := os.ReadFile(manifestPath)
+		if e != nil {
+			t.Fatal(e)
+		}
+		var manifest struct {
+			Assignment contracts.Assignment `json:"assignment"`
+		}
+		if e = json.Unmarshal(body, &manifest); e != nil {
+			t.Fatal(e)
+		}
+		// Use the original serialized cutoff, not an assumed native startup
+		// duration or a renewed parent deadline. Readiness is deliberately late.
+		time.Sleep(time.Until(manifest.Assignment.StopNewUnitsAt))
+	}
 	if e := contracts.WriteMessage(os.Stdout, contracts.Message{SchemaVersion: 1, Type: "ready"}); e != nil {
 		t.Fatal(e)
 	}
-	if _, e := contracts.ReadMessage(contracts.MessageReader(os.Stdin)); e != nil {
+	witness := os.Getenv("HERMES_TEST_SLOW_WITNESS")
+	if mode == "late-ready" {
+		if e := os.WriteFile(witness, []byte("ready"), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	message, e := contracts.ReadMessage(contracts.MessageReader(os.Stdin))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if mode == "late-ready" {
+		if message.Type != "finish" {
+			t.Fatal("unit granted after original cutoff")
+		}
+		if e = contracts.WriteMessage(os.Stdout, contracts.Message{SchemaVersion: 1, Type: "finished"}); e != nil {
+			t.Fatal(e)
+		}
+		return
+	}
+	if message.Type != "execute_unit" {
+		t.Fatal("fixture never received an actual unit grant")
+	}
+	if e = os.WriteFile(witness, []byte("execute_unit"), 0600); e != nil {
 		t.Fatal(e)
 	}
 	time.Sleep(30 * time.Second)
@@ -146,35 +190,55 @@ func TestLeafFiniteDeadlineDuringPreparationAndUnit(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, mode := range []string{"prepare", "unit", "ignore-term"} {
+	for _, mode := range []string{"prepare", "unit", "ignore-term", "late-ready"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("HERMES_TEST_SLOW_LEAF", mode)
 			root := t.TempDir()
 			w := testWork()
 			now := time.Now()
-			w.Assignment.StopNewUnitsAt = now.Add(100 * time.Millisecond)
-			w.Assignment.TerminateAt = now.Add(250 * time.Millisecond)
-			w.Assignment.HandoffDeadline = now.Add(time.Second)
+			// Native startup and durable setup are not guaranteed within100ms.
+			// Provision the fixture's rights once; never renew them after launch.
+			w.Assignment.StopNewUnitsAt = now.Add(time.Second)
+			w.Assignment.TerminateAt = now.Add(1500 * time.Millisecond)
+			if mode == "late-ready" {
+				w.Assignment.TerminateAt = now.Add(2500 * time.Millisecond)
+			}
+			w.Assignment.HandoffDeadline = now.Add(3 * time.Second)
 			store, e := artifacts.New(filepath.Join(root, "blobs"), 1<<20)
 			if e != nil {
 				t.Fatal(e)
 			}
-			r := runner{testEnvironment: []string{"HERMES_TEST_SLOW_LEAF=" + mode}, cfg: Config{Root: root, RuntimeArgv: []string{binary, "-test.run=^TestSlowLeafHelper$", "--"}, ShutdownGrace: 30 * time.Millisecond}, j: journal{Work: w}, store: store, received: now}
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			witness := filepath.Join(root, "protocol-witness")
+			r := runner{testEnvironment: []string{"HERMES_TEST_SLOW_LEAF=" + mode, "HERMES_TEST_SLOW_WITNESS=" + witness}, cfg: Config{Root: root, RuntimeArgv: []string{binary, "-test.run=^TestSlowLeafHelper$", "--"}, ShutdownGrace: 30 * time.Millisecond}, j: journal{Work: w}, store: store, received: now}
+			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 			defer cancel()
 			start := time.Now()
-			if e = r.execute(ctx); e == nil {
-				t.Fatal("slow leaf completed unexpectedly")
+			e = r.execute(ctx)
+			if (e == nil) != (mode == "late-ready") {
+				t.Fatal("unexpected bounded helper outcome", e)
 			}
-			if time.Since(start) > time.Second || !r.j.Quiescent || !r.terminalPersisted {
+			if time.Since(start) > 3*time.Second || !r.j.ProcessStarted || !r.j.Quiescent || !r.terminalPersisted {
 				t.Fatal("deadline did not prove leaf exit")
 			}
 			want := 0
-			if mode != "prepare" {
+			if mode == "unit" || mode == "ignore-term" {
 				want = 1
 			}
 			if len(r.j.Started) != want {
 				t.Fatal("incorrect grant inventory", r.j.Started)
+			}
+			if mode == "late-ready" && r.lastWall.Before(w.Assignment.StopNewUnitsAt) {
+				t.Fatal("late-ready fixture never exercised original closed gate")
+			}
+			if mode != "prepare" {
+				proof, err := os.ReadFile(witness)
+				expected := "execute_unit"
+				if mode == "late-ready" {
+					expected = "ready"
+				}
+				if err != nil || string(proof) != expected {
+					t.Fatal("real helper never reached required protocol boundary", err)
+				}
 			}
 		})
 	}

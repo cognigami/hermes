@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/platform"
 	"io"
 	"os"
 	"os/exec"
@@ -49,7 +50,7 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 	var position int64
-	query := `SELECT rowid,digest,run_id,unit_id,manifest FROM candidates WHERE rowid>? AND state IN('pending','operational_failed') AND attempts<3 AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.candidate=candidates.digest) ORDER BY rowid LIMIT 1`
+	query := `SELECT c.rowid,c.digest,c.run_id,c.unit_id,c.manifest FROM candidates c LEFT JOIN candidate_retry_grants g ON g.candidate=c.digest WHERE c.rowid>? AND c.state IN('pending','operational_failed') AND c.attempts<3+coalesce(g.extra_attempts,0) AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.candidate=c.digest) ORDER BY c.rowid LIMIT 1`
 	e = tx.QueryRow(query, c.validatorCursor).Scan(&position, &digest, &run, &unit, &b)
 	if errors.Is(e, sql.ErrNoRows) && c.validatorCursor != 0 {
 		c.validatorCursor = 0
@@ -106,9 +107,23 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	}
 	tx, e = c.db.BeginTx(metadata, nil)
 	if e != nil {
-		return e
+		return errors.Join(operational, e)
 	}
 	defer tx.Rollback()
+	refund := 0
+	if ctx.Err() == context.Canceled && platform.IsPureCancellation(operational) && claim != nil {
+		// The owned invocation has returned. Refund shutdown interruption only
+		// after its positive exit/no-start proof AND completed scratch cleanup.
+		var exited, retained int
+		if e = tx.QueryRow("SELECT exited,(SELECT count(*) FROM controller_storage WHERE claim_id=?) FROM validator_claims WHERE id=? AND instance=?", claim.id, claim.id, claim.instance).Scan(&exited, &retained); e != nil {
+			return errors.Join(operational, e)
+		}
+		if exited == 1 && retained == 0 {
+			refund = 1
+		} else {
+			operational = errors.Join(operational, errors.New("validator shutdown cleanup is not proven"))
+		}
+	}
 	state := "valid"
 	reason := verdict.Reason
 	if operational != nil {
@@ -117,8 +132,11 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	} else if !verdict.Valid {
 		state = "rejected"
 	}
-	if _, e = tx.Exec("UPDATE candidates SET state=?,reason=? WHERE digest=?", state, reason, digest); e != nil {
-		return e
+	if refund == 1 {
+		state, reason = "pending", ""
+	}
+	if _, e = tx.Exec("UPDATE candidates SET state=?,reason=?,attempts=attempts-? WHERE digest=?", state, reason, refund, digest); e != nil {
+		return errors.Join(operational, e)
 	}
 	if state == "valid" {
 		inserted, err := tx.Exec("INSERT OR IGNORE INTO acceptances VALUES(?,?,?,?,?)", run, unit, digest, c.cfg.Validator, encoded(verdict))
@@ -143,12 +161,21 @@ func (c *Controller) validateNext(ctx context.Context) error {
 
 	}
 	if e = c.reconcileTerminal(tx); e != nil {
-		return e
+		return errors.Join(operational, e)
 	}
 	if e = c.reconcileResourceAssignment(tx, v.AssignmentID); e != nil {
-		return e
+		return errors.Join(operational, e)
 	}
-	return c.commit(tx, "acceptance")
+	if e = c.commit(tx, "acceptance"); e != nil {
+		if operational == nil {
+			return e
+		}
+		return errors.Join(operational, e)
+	}
+	if ctx.Err() == context.Canceled && operational != nil {
+		return operational
+	}
+	return nil
 }
 
 type limitedBuffer struct {

@@ -27,6 +27,7 @@ const MaxPreparedSourceBytes = 1 << 20
 var ErrAttachmentUnverified = errors.New("exact input attachment not locally provisioned/qualified")
 var ErrSubmissionUnresolved = errors.New("submission remains ambiguous; no repush permitted")
 var ErrCursorExpired = errors.New("transient output cursor expired; restart listing preserving verified ACK prefix")
+var ErrCPUCapacityRefused = errors.New("CPU execution was positively refused; original attempt retained with capacity cooldown")
 
 // ProvisionedCPUInput is immutable UPFRONT local deployment authority, not an
 // API readiness observation. It must cover the exact permitted bundle inventory.
@@ -194,19 +195,20 @@ func ValidateCPUSubmission(intent SubmissionIntent) error {
 // discovery or owner registry. KnownExecution is an exact durable caller hint,
 // never a latest-version guess after a lost Save response.
 type CPUHTTPConfig struct {
-	Endpoint        string
-	Client          *http.Client
-	Authorize       func(*http.Request) error
-	QualifiedInput  *ProvisionedCPUInput
-	InputStaging    *CPUInputStagingConfig
-	Source          PreparedSource
-	MaxSourceBytes  int
-	Owner           string
-	Slug            string
-	Internet        bool
-	KnownExecution  *Ref
-	DownloadOrigins []string
-	MaxOutputBytes  int64
+	Endpoint                string
+	Client                  *http.Client
+	Authorize               func(*http.Request) error
+	QualifiedInput          *ProvisionedCPUInput
+	InputStaging            *CPUInputStagingConfig
+	Source                  PreparedSource
+	MaxSourceBytes          int
+	Owner                   string
+	Slug                    string
+	Internet                bool
+	KnownExecution          *Ref
+	DownloadOrigins         []string
+	MaxOutputBytes          int64
+	CapacityRefusalCooldown time.Duration // Zero disables the narrow no-execution policy.
 }
 
 type CPUHTTP struct {
@@ -226,12 +228,70 @@ type CPUHTTPError struct {
 
 func (e *CPUHTTPError) Error() string { return fmt.Sprintf("Kaggle CPU protocol HTTP %d", e.Status) }
 func (e *CPUHTTPError) Unwrap() error { return e.bodyError }
+
+// Error text must never expose capability-bearing URLs or response fields.
+// Structured causes remain available for classification, never for logging.
+type cpuTransportError struct {
+	operation string
+	cause     error
+}
+
+func (e *cpuTransportError) Error() string { return e.operation }
+func (e *cpuTransportError) Unwrap() error { return e.cause }
+
+// CPUResponseReadError marks actual HTTP body read failures or direct EOF from
+// the bounded HTTP response decoder. It is incomplete remote representation,
+// not proof of a network cause; semantic JSON/protocol errors stay unmarked.
+type CPUResponseReadError struct{ cause error }
+
+func (e *CPUResponseReadError) Error() string { return "CPU remote response incomplete or read failed" }
+func (e *CPUResponseReadError) Unwrap() error { return e.cause }
+
+// CPUResponseCloseError remains an independent fatal ownership/cleanup result.
+type CPUResponseCloseError struct{ cause error }
+
+func (e *CPUResponseCloseError) Error() string { return "CPU response close failed" }
+func (e *CPUResponseCloseError) Unwrap() error { return e.cause }
+
+type cpuResponseReader struct{ io.Reader }
+
+func (r cpuResponseReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	return n, cpuResponseReadError(err)
+}
+
+// CPUOutputMetadataError may be called only at a CPU remote-response decode
+// boundary. Bare EOF denotes an incomplete representation; other errors and
+// joins retain their original classification, including semantic failures.
+func CPUOutputMetadataError(err error) error {
+	if err == io.EOF || err == io.ErrUnexpectedEOF {
+		return &CPUResponseReadError{cause: err}
+	}
+	return err
+}
+func cpuResponseReadError(err error) error {
+	if err == nil || err == io.EOF {
+		return err
+	}
+	return &CPUResponseReadError{cause: err}
+}
+func cpuResponseCloseError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &CPUResponseCloseError{cause: err}
+}
+func closeCPUResponse(body io.Closer, result *error) {
+	if err := cpuResponseCloseError(body.Close()); err != nil {
+		*result = errors.Join(*result, err)
+	}
+}
 func NewCPUHTTP(cfg CPUHTTPConfig) (*CPUHTTP, error) {
 	u, e := url.Parse(cfg.Endpoint)
 	if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return nil, errors.New("explicit HTTPS API origin required")
 	}
-	if cfg.Client == nil || cfg.Authorize == nil || cfg.MaxSourceBytes < 1 || cfg.MaxSourceBytes > MaxPreparedSourceBytes || cfg.MaxOutputBytes < 1 || cfg.MaxOutputBytes >= int64(1<<63-1) {
+	if cfg.Client == nil || cfg.Authorize == nil || cfg.MaxSourceBytes < 1 || cfg.MaxSourceBytes > MaxPreparedSourceBytes || cfg.MaxOutputBytes < 1 || cfg.MaxOutputBytes >= int64(1<<63-1) || cfg.CapacityRefusalCooldown < 0 {
 		return nil, errors.New("explicit client/auth/source/output bounds required")
 	}
 	if cfg.Owner == "" || cfg.Slug == "" || strings.ContainsAny(cfg.Owner+cfg.Slug, "/\\?#\r\n") || len(cfg.Owner) > 256 || len(cfg.Slug) > 256 {
@@ -353,16 +413,21 @@ func (p *CPUHTTP) apiService(ctx context.Context, service, method string, input 
 	}
 	request.Header.Set("Content-Type", "application/json")
 	if e = p.cfg.Authorize(request); e != nil {
-		return nil, e
+		return nil, &cpuTransportError{operation: "CPU API authorization failed", cause: e}
 	}
-	return p.client.Do(request)
+	response, err := p.client.Do(request)
+	if err != nil {
+		return response, &cpuTransportError{operation: "CPU API request failed", cause: err}
+	}
+	return response, nil
 }
-func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) error {
+func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) (result error) {
 	response, e := p.api(ctx, method, input)
 	if e != nil {
 		return e
 	}
-	defer response.Body.Close()
+	defer closeCPUResponse(response.Body, &result)
+	body := cpuResponseReader{Reader: response.Body}
 	var status *CPUHTTPError
 	if response.StatusCode != http.StatusOK {
 		status = &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header)}
@@ -372,15 +437,19 @@ func (p *CPUHTTP) rpc(ctx context.Context, method string, input, output any) err
 		if !ok {
 			return errors.New("invalid kernel response target")
 		}
-		e = decodeCPUKernel(response.Body, target, p.cfg.MaxSourceBytes)
+		e = decodeCPUKernel(body, target, p.cfg.MaxSourceBytes)
 	} else {
-		e = contracts.Decode(response.Body, output)
+		e = contracts.Decode(body, output)
 	}
+	e = CPUOutputMetadataError(e)
 	if status != nil {
 		status.bodyError = e
 		return status
 	}
-	return e
+	if e != nil {
+		return &cpuTransportError{operation: "CPU API response decode failed", cause: e}
+	}
+	return nil
 }
 func cpuRemoteRetryAfter(err error) time.Duration {
 	var remote *CPUHTTPError
@@ -412,6 +481,12 @@ func (p *CPUHTTP) Submit(ctx context.Context, intent SubmissionIntent) (Submissi
 	}
 	if saveError != nil {
 		return cpuFailedSubmission(result, saveError)
+	}
+	if p.cfg.CapacityRefusalCooldown > 0 && cpuQualifiedCapacityRefusal(saved) {
+		result.Disposition = NotDispatched
+		result.NoDispatchReason = CPUCapacityRefusal
+		result.RetryAfter = p.cfg.CapacityRefusalCooldown
+		return result, ErrCPUCapacityRefused
 	}
 	if result.CandidateExecution == nil {
 		return result, ErrSubmissionUnresolved
@@ -449,6 +524,10 @@ func cpuVersion(ref Ref) cpuVersionRequest {
 	return cpuVersionRequest{ref.Owner, ref.Slug, fmt.Sprintf("v%d", ref.Version)}
 }
 func (p *CPUHTTP) correlate(ctx context.Context, intent SubmissionIntent, ref Ref) error {
+	return p.correlateVersion(ctx, ref, intent.Input)
+}
+
+func (p *CPUHTTP) correlateVersion(ctx context.Context, ref Ref, input Ref) error {
 	var result cpuKernelResponse
 	if e := p.rpc(ctx, "GetKernel", cpuVersion(ref), &result); e != nil {
 		return e
@@ -457,7 +536,7 @@ func (p *CPUHTTP) correlate(ctx context.Context, intent SubmissionIntent, ref Re
 	// Pinned metadata flags are optional: missing false values remain Unknown,
 	// not inferred CPU/privacy evidence. Numeric-string wire variants are also
 	// unsupported here, not claimed impossible in actual service responses.
-	if m == nil || b == nil || m.Ref != ref.Owner+"/"+ref.Slug || m.CurrentVersionNumber == nil || *m.CurrentVersionNumber != ref.Version || m.IsPrivate == nil || !*m.IsPrivate || m.EnableGPU == nil || *m.EnableGPU || m.EnableTPU == nil || *m.EnableTPU || m.EnableInternet == nil || *m.EnableInternet != p.cfg.Internet || (m.MachineShape != "" && m.MachineShape != "None") || len(m.DatasetDataSources) != 1 || m.DatasetDataSources[0] != intent.Input.Owner+"/"+intent.Input.Slug || len(m.KernelDataSources)+len(m.CompetitionDataSources)+len(m.ModelDataSources) > 0 || b.Source != p.cfg.Source.Text || b.Language != "python" || b.KernelType != "script" {
+	if m == nil || b == nil || m.Ref != ref.Owner+"/"+ref.Slug || m.CurrentVersionNumber == nil || *m.CurrentVersionNumber != ref.Version || m.IsPrivate == nil || !*m.IsPrivate || m.EnableGPU == nil || *m.EnableGPU || m.EnableTPU == nil || *m.EnableTPU || m.EnableInternet == nil || *m.EnableInternet != p.cfg.Internet || (m.MachineShape != "" && m.MachineShape != "None") || len(m.DatasetDataSources) != 1 || m.DatasetDataSources[0] != input.Owner+"/"+input.Slug || len(m.KernelDataSources)+len(m.CompetitionDataSources)+len(m.ModelDataSources) > 0 || b.Source != p.cfg.Source.Text || b.Language != "python" || b.KernelType != "script" {
 		return errors.New("exact source/private/input/version correlation unresolved")
 	}
 	return nil
@@ -482,8 +561,15 @@ func (p *CPUHTTP) Status(ctx context.Context, ref Ref) (CPUStatus, error) {
 	} else if e == nil {
 		e = errors.New("kernel status response must be an object")
 	}
-	// The official response defaults to QUEUED, which may be omitted on wire.
-	// Preserve absence as raw unknown; no raw status is terminal evidence.
+	// Omitted QUEUED remains unknown. Only a recognized logical terminal status
+	// for our durably verified execution, freshly correlated with its original
+	// private source/input/version, settles execution-slot accounting. This is
+	// not physical VM death, member finality or a promise of next admission.
+	if e == nil && cpuLogicalTerminal(result.RawStatus) && p.cfg.KnownExecution != nil && *p.cfg.KnownExecution == ref {
+		e = p.correlateVersion(ctx, ref, p.cfg.Source.Binding.Input)
+		result.Observation.Terminal = e == nil
+	}
+	result.Observation.RetryAfter = cpuRemoteRetryAfter(e)
 	return result, e
 }
 func (p *CPUHTTP) Observe(ctx context.Context, ref Ref) (Observation, error) {
@@ -572,9 +658,12 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	if e != nil {
 		return nil, e
 	}
-	response.Body.Close()
+	closeErr := cpuResponseCloseError(response.Body.Close())
 	if response.StatusCode != http.StatusFound && response.StatusCode != http.StatusMovedPermanently {
-		return nil, &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header)}
+		return nil, errors.Join(&CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header)}, closeErr)
+	}
+	if closeErr != nil {
+		return nil, closeErr
 	}
 	location, e := url.Parse(response.Header.Get("Location"))
 	if e != nil || location.Scheme != "https" || location.Host == "" || location.User != nil || location.Fragment != "" || !p.downloads[location.Scheme+"://"+location.Host] {
@@ -583,32 +672,32 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	// Fresh exact-version RPC obtains each signed URL. No auth/cookies forwarded.
 	download, e := http.NewRequestWithContext(ctx, "GET", location.String(), nil)
 	if e != nil {
-		return nil, e
+		return nil, &cpuTransportError{operation: "CPU output download request failed", cause: e}
 	}
 	stream, e := p.client.Do(download)
 	if e != nil {
-		return nil, e
+		return nil, &cpuTransportError{operation: "CPU output download failed", cause: e}
 	}
 	if stream.StatusCode != http.StatusOK {
-		stream.Body.Close()
-		return nil, &CPUHTTPError{Status: stream.StatusCode, RetryAfter: cpuRetry(stream.Header)}
+		return nil, errors.Join(&CPUHTTPError{Status: stream.StatusCode, RetryAfter: cpuRetry(stream.Header)}, cpuResponseCloseError(stream.Body.Close()))
 	}
 	if stream.ContentLength > p.cfg.MaxOutputBytes {
-		stream.Body.Close()
-		return nil, errors.New("output stream bound exceeded")
+		return nil, errors.Join(errors.New("output stream bound exceeded"), cpuResponseCloseError(stream.Body.Close()))
 	}
 	closer := &cpuOutputReader{body: stream.Body, remaining: p.cfg.MaxOutputBytes, cancelDone: make(chan struct{})}
-	closer.stop = context.AfterFunc(ctx, func() { defer close(closer.cancelDone); stream.Body.Close() })
+	closer.stop = context.AfterFunc(ctx, func() { defer close(closer.cancelDone); closer.closeBody() })
 	return closer, nil
 }
 
 type cpuOutputReader struct {
-	body       io.ReadCloser
-	remaining  int64
-	stop       func() bool
-	cancelDone chan struct{}
-	closeOnce  sync.Once
-	closeError error
+	body           io.ReadCloser
+	remaining      int64
+	stop           func() bool
+	cancelDone     chan struct{}
+	closeOnce      sync.Once
+	closeError     error
+	bodyCloseOnce  sync.Once
+	bodyCloseError error
 }
 
 func (r *cpuOutputReader) Read(dst []byte) (int, error) {
@@ -620,14 +709,18 @@ func (r *cpuOutputReader) Read(dst []byte) (int, error) {
 	if r.remaining < 0 {
 		return n, errors.New("output stream bound exceeded")
 	}
-	return n, e
+	return n, cpuResponseReadError(e)
+}
+func (r *cpuOutputReader) closeBody() {
+	r.bodyCloseOnce.Do(func() { r.bodyCloseError = cpuResponseCloseError(r.body.Close()) })
 }
 func (r *cpuOutputReader) Close() error {
 	r.closeOnce.Do(func() {
 		if !r.stop() {
 			<-r.cancelDone
 		}
-		r.closeError = r.body.Close()
+		r.closeBody()
+		r.closeError = r.bodyCloseError
 	})
 	return r.closeError
 }

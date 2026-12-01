@@ -85,10 +85,11 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		}
 		var chosen contracts.ResourceProfile
 		var rev int64
+		prospective := append(selected, ref)
 		if request.Fixed != nil {
-			chosen, rev, e = c.profileForEnvironment(tx, policy, host, request.Fixed.target(), 0, &request.Fixed.Session.Profile.Capacity, x.RunID, []contracts.UnitRef{ref})
+			chosen, rev, e = c.profileForEnvironment(tx, policy, host, request.Fixed.target(), 0, &request.Fixed.Session.Profile.Capacity, x.RunID, prospective)
 		} else {
-			chosen, rev, e = c.profileForInventory(tx, request.Worker, request.Session, request.RetainedSpoolBytes, request.Covered, x.RunID, []contracts.UnitRef{ref})
+			chosen, rev, e = c.profileForInventory(tx, request.Worker, request.Session, request.RetainedSpoolBytes, request.Covered, x.RunID, prospective)
 		}
 		if e != nil {
 			return empty, e
@@ -96,14 +97,9 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		if chosen.ID == "" {
 			continue
 		}
-		if len(selected) == 0 {
-			profile = chosen
-			revision = rev
-		}
-		if chosen.ID != profile.ID {
-			continue
-		}
-		selected = append(selected, ref)
+		profile = chosen
+		revision = rev
+		selected = prospective
 		if len(selected) == 64 {
 			break
 		}

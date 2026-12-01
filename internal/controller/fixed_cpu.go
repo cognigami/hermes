@@ -228,9 +228,7 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 	if e := cfg.Validate(); e != nil {
 		return owner, e
 	}
-	id := request.Identity().OwnerID
-	r := request.FiniteRequest()
-	if e := r.Validate(); e != nil {
+	if e := request.FiniteRequest().Validate(); e != nil {
 		return owner, e
 	}
 	input := struct {
@@ -238,87 +236,101 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 		WorkersPerSession int
 	}{request, cfg.WorkersPerSession}
 	body, e := c.mutate(ctx, "managed-kaggle-cpu4", request.RequestID, input, func(tx *sql.Tx) (any, error) {
-		now := time.Now().UTC()
-		profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, r, now)
-		if e != nil {
-			return nil, e
-		}
-		if e = kaggleCPUPlanIdentityAvailable(tx, r, id); e != nil {
-			return nil, e
-		}
-		if !r.StopNewUnitsAt.After(now) {
-			return nil, &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
-		}
-		var held int
-		if e = tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1 AND provider_kind='kaggle_cpu4_planned'").Scan(&held); e != nil {
-			return nil, e
-		}
-		if held >= cfg.MaxSessions {
-			return nil, ErrManagedUnavailable
-		}
-		session := contracts.KaggleCPUSession{Profile: profile, OwnerID: id, IssuedAt: now}
-		h.HostID = r.HostID
-		h.WorkerID = r.WorkerID
-		// The ordinary allocation FK uses this existing immutable identity map.
-		// This is budget-domain binding, NOT registration/inventory/authentication.
-		if _, e = tx.Exec("INSERT INTO host_bindings(host_id,worker_id) VALUES(?,?)", h.HostID, h.WorkerID); e != nil {
-			return nil, e
-		}
-		budget := contracts.HostBudget{SchemaVersion: contracts.Version, PolicyRevision: policy.Revision, Approval: h, Profiles: policy.Profiles}
-		admission := &fixedCPUAdmission{Session: session, Budget: budget}
-		inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,admission_key,admission_kind,manifest) VALUES(?,?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, id, fixedCPUKind, []byte("{}"))
-		if e != nil {
-			return nil, e
-		}
-		revision, e := inserted.LastInsertId()
-		if e != nil {
-			return nil, e
-		}
-		bundle := contracts.FiniteBundle{SchemaVersion: contracts.Version, BundleID: r.BundleID, WorkerID: r.WorkerID, SessionID: r.SessionID, HostID: r.HostID, ExportRevision: revision, RuntimeRefs: runtimes, KaggleCPU: &session}
-		bounds := &reservationBounds{r.StopNewUnitsAt, r.TerminateAt, r.HandoffDeadline}
-		seen := map[int64]bool{}
-		for scanned := 0; scanned < contracts.MaxUnits && len(bundle.Members) < r.MemberLimit; scanned++ {
-			work, e := c.reserveReadyAssignment(tx, reservationInventory{Worker: r.WorkerID, Session: r.SessionID, Key: fmt.Sprintf("finite:%s:%d:%d", r.BundleID, revision, len(bundle.Members)), Bounds: bounds, Fixed: admission})
-			if e != nil {
-				return nil, e
-			}
-			if work.Assignment == nil {
-				cursor := c.readyCursor[r.WorkerID]
-				if cursor == 0 || seen[cursor] {
-					break
-				}
-				seen[cursor] = true
-				continue
-			}
-			seen = map[int64]bool{}
-			digest, e := contracts.Digest(*work.Assignment)
-			if e != nil {
-				return nil, e
-			}
-			if _, e = tx.Exec("INSERT INTO finite_members VALUES(?,?,?)", work.Assignment.AssignmentID, revision, digest); e != nil {
-				return nil, e
-			}
-			if _, e = tx.Exec("INSERT INTO finite_member_ack(assignment_id) VALUES(?)", work.Assignment.AssignmentID); e != nil {
-				return nil, e
-			}
-			bundle.Members = append(bundle.Members, contracts.FiniteMember{Work: work, AssignmentDigest: digest})
-		}
-		if len(bundle.Members) == 0 {
-			return nil, ErrFiniteUnavailable
-		}
-		envelope, e := c.completeFiniteBundle(tx, bundle, &budget, r.StopNewUnitsAt, policy, revision)
-		if e != nil {
-			return nil, e
-		}
-		owner := ManagedSession{ID: id, BundleID: r.BundleID, BundleDigest: envelope.BundleDigest, ProviderKind: fixedCPUPlannedKind, StageKey: id + "-input", SubmissionKey: id + "-execution", WorkersPerSession: cfg.WorkersPerSession, Phase: ManagedSealed, SlotHeld: true, NextDue: now}
-		if e = managedInsert(tx, owner); e != nil {
-			return nil, e
-		}
-		return owner, nil
+		return c.createKaggleCPUSessionTx(tx, cfg, request, time.Now().UTC())
 	})
 	if e != nil {
 		return owner, e
 	}
 	e = contracts.Decode(bytes.NewReader(body), &owner)
 	return owner, e
+}
+
+// Shared finite sealing transaction. Callers own request-cache identity and the
+// single transaction; this helper performs no provider or payload IO.
+func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time) (ManagedSession, error) {
+	r := request.FiniteRequest()
+	id := request.Identity().OwnerID
+	profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, r, now)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	if e = kaggleCPUPlanIdentityAvailable(tx, r, id); e != nil {
+		return ManagedSession{}, e
+	}
+	if !r.StopNewUnitsAt.After(now) {
+		return ManagedSession{}, &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
+	}
+	retryAt, e := kaggleCPUCapacityRetryAt(tx)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	if now.Before(retryAt) {
+		return ManagedSession{}, ErrManagedUnavailable
+	}
+	var held int
+	if e = tx.QueryRow("SELECT count(*) FROM managed_sessions WHERE slot_held=1 AND provider_kind='kaggle_cpu4_planned'").Scan(&held); e != nil {
+		return ManagedSession{}, e
+	}
+	if held >= cfg.MaxSessions {
+		return ManagedSession{}, ErrManagedUnavailable
+	}
+	session := contracts.KaggleCPUSession{Profile: profile, OwnerID: id, IssuedAt: now}
+	h.HostID = r.HostID
+	h.WorkerID = r.WorkerID
+	// The ordinary allocation FK uses this existing immutable identity map.
+	// This is budget-domain binding, NOT registration/inventory/authentication.
+	if _, e = tx.Exec("INSERT INTO host_bindings(host_id,worker_id) VALUES(?,?)", h.HostID, h.WorkerID); e != nil {
+		return ManagedSession{}, e
+	}
+	budget := contracts.HostBudget{SchemaVersion: contracts.Version, PolicyRevision: policy.Revision, Approval: h, Profiles: policy.Profiles}
+	admission := &fixedCPUAdmission{Session: session, Budget: budget}
+	inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,admission_key,admission_kind,manifest) VALUES(?,?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, id, fixedCPUKind, []byte("{}"))
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	revision, e := inserted.LastInsertId()
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	bundle := contracts.FiniteBundle{SchemaVersion: contracts.Version, BundleID: r.BundleID, WorkerID: r.WorkerID, SessionID: r.SessionID, HostID: r.HostID, ExportRevision: revision, RuntimeRefs: runtimes, KaggleCPU: &session}
+	bounds := &reservationBounds{r.StopNewUnitsAt, r.TerminateAt, r.HandoffDeadline}
+	seen := map[int64]bool{}
+	for scanned := 0; scanned < contracts.MaxUnits && len(bundle.Members) < r.MemberLimit; scanned++ {
+		work, e := c.reserveReadyAssignment(tx, reservationInventory{Worker: r.WorkerID, Session: r.SessionID, Key: fmt.Sprintf("finite:%s:%d:%d", r.BundleID, revision, len(bundle.Members)), Bounds: bounds, Fixed: admission})
+		if e != nil {
+			return ManagedSession{}, e
+		}
+		if work.Assignment == nil {
+			cursor := c.readyCursor[r.WorkerID]
+			if cursor == 0 || seen[cursor] {
+				break
+			}
+			seen[cursor] = true
+			continue
+		}
+		seen = map[int64]bool{}
+		digest, e := contracts.Digest(*work.Assignment)
+		if e != nil {
+			return ManagedSession{}, e
+		}
+		if _, e = tx.Exec("INSERT INTO finite_members VALUES(?,?,?)", work.Assignment.AssignmentID, revision, digest); e != nil {
+			return ManagedSession{}, e
+		}
+		if _, e = tx.Exec("INSERT INTO finite_member_ack(assignment_id) VALUES(?)", work.Assignment.AssignmentID); e != nil {
+			return ManagedSession{}, e
+		}
+		bundle.Members = append(bundle.Members, contracts.FiniteMember{Work: work, AssignmentDigest: digest})
+	}
+	if len(bundle.Members) == 0 {
+		return ManagedSession{}, ErrFiniteUnavailable
+	}
+	envelope, e := c.completeFiniteBundle(tx, bundle, &budget, r.StopNewUnitsAt, policy, revision)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	owner := ManagedSession{ID: id, BundleID: r.BundleID, BundleDigest: envelope.BundleDigest, ProviderKind: fixedCPUPlannedKind, StageKey: id + "-input", SubmissionKey: id + "-execution", WorkersPerSession: cfg.WorkersPerSession, Phase: ManagedSealed, SlotHeld: true, NextDue: now}
+	if e = managedInsert(tx, owner); e != nil {
+		return ManagedSession{}, e
+	}
+	return owner, nil
 }

@@ -90,6 +90,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	if c.managedRoute(w, r, operator) {
 		return
 	}
+	if c.unitOpsHTTP(w, r, operator) {
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {
 		digest := strings.TrimPrefix(r.URL.Path, "/v1/artifacts/")
 		if len(digest) != 64 {

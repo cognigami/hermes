@@ -18,6 +18,13 @@ import (
 
 var ErrProtocol = errors.New("controller protocol failure")
 
+// A response close is an independent owned IO result, not a retryable remote
+// operation. Keep its origin through outer joins and preserve the exact cause.
+type clientResponseCloseError struct{ cause error }
+
+func (e *clientResponseCloseError) Error() string { return "controller response closure failed" }
+func (e *clientResponseCloseError) Unwrap() error { return e.cause }
+
 type HTTPError struct {
 	Status int
 	Body   string
@@ -64,12 +71,16 @@ func (c *Client) Do(ctx context.Context, method, path string, body any, dst any)
 	req.Header.Set("Content-Type", "application/json")
 	return c.send(req, dst)
 }
-func (c *Client) send(req *http.Request, dst any) error {
+func (c *Client) send(req *http.Request, dst any) (resultErr error) {
 	r, e := c.HTTP.Do(req)
 	if e != nil {
 		return e
 	}
-	defer r.Body.Close()
+	defer func() {
+		if err := r.Body.Close(); err != nil {
+			resultErr = errors.Join(resultErr, &clientResponseCloseError{cause: err})
+		}
+	}()
 	if r.StatusCode != 200 {
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
 		return &HTTPError{Status: r.StatusCode, Body: string(b)}

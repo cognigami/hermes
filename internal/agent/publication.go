@@ -13,6 +13,9 @@ func (r *runner) publishBlob(ctx context.Context, digest string, size int64, src
 			return e
 		}
 	}
+	if e := r.reserveCharges(ctx, []spoolCharge{{key: "blob/" + digest, size: size}}); e != nil {
+		return e
+	}
 	var e error
 	if r.spool != nil {
 		e = r.spool.Publish(ctx, digest, size, r.j.Work.Assignment.AssignmentID, src)

@@ -2,7 +2,10 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"golang.org/x/sys/unix"
 	"hermes/internal/contracts"
 	"io"
 	"os"
@@ -56,6 +59,9 @@ func validateWork(w contracts.Work) error {
 	return nil
 }
 func (r *runner) stage(ctx context.Context, dir string) error {
+	if e := r.reserveInputs(ctx); e != nil {
+		return e
+	}
 	refs := workInputs(r.j.Work)
 	if len(refs) == 0 {
 		return nil
@@ -73,23 +79,45 @@ func (r *runner) stage(ctx context.Context, dir string) error {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
+		path := filepath.Join(input, a.Digest)
+		if r.spool != nil {
+			verified, e := r.spool.verifiedCopy(path, a.Size)
+			if e != nil {
+				return e
+			}
+			if verified {
+				continue
+			}
+		}
 		src, e := r.store.Open(a.Digest)
 		if e != nil {
 			return e
 		}
-		dst, e := os.OpenFile(filepath.Join(input, a.Digest), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+		info, e := src.Stat()
 		if e != nil {
-			src.Close()
+			return errors.Join(e, src.Close())
+		}
+		if !info.Mode().IsRegular() || info.Size() != a.Size {
+			return errors.Join(errors.New("cached immutable input size changed"), src.Close())
+		}
+		dst, e := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY|unix.O_NOFOLLOW, 0600)
+		if e != nil {
+			return errors.Join(e, src.Close())
+		}
+		hash := sha256.New()
+		_, e = io.CopyN(io.MultiWriter(dst, hash), src, a.Size)
+		if e == nil && hex.EncodeToString(hash.Sum(nil)) != a.Digest {
+			e = errors.New("private input copy digest mismatch")
+		}
+		if e == nil {
+			e = dst.Sync()
+		}
+		e = errors.Join(e, src.Close(), dst.Close())
+		if e != nil {
 			return e
 		}
-		_, e = io.Copy(dst, src)
-		src.Close()
-		closeError := dst.Close()
-		if e != nil {
+		if e = r.verifyCopy(ctx, path, a.Size); e != nil {
 			return e
-		}
-		if closeError != nil {
-			return closeError
 		}
 	}
 	return nil

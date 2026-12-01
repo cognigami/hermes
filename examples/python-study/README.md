@@ -37,6 +37,36 @@ orthogonal to all three design columns, giving independently known coefficients
 not a cryptographic checksum. Tests use both absolute and relative tolerances
 of `1e-10`; floating-point output is not required to be bit-identical.
 
+## Adapting a real application without rebuilding its old coordinator
+
+Keep the ordinary numerical function separate, as this example does. Do not wrap a whole legacy
+resume driver as one Hermes unit: that preserves its historical scans, barriers and manual phase
+forwarding rather than gaining per-result acceptance and independent recovery.
+
+- Publish authorized immutable inputs/preparation once, retain their returned digest/size records,
+  and expose independently useful atomic units with stable scientific identities. Runtime/profile
+  and execution-attempt changes are not new scientific work.
+- Submit bounded fixed graphs (currently at most 1024 units), using deterministic application
+  continuation for later graphs. A larger study must choose real graph/barrier boundaries; do not
+  blindly truncate it or construct one giant graph that exceeds the contract.
+- Define the runtime binding, application-owned domain validator and explicit compatible resource
+  requirements. This small example is qualified; arbitrary dependencies, real memory failure
+  detection and another application's validator duration are not inferred from it. The current
+  validator child limit is five seconds and operational attempts are bounded; a long collection
+  phase is not evidence that the validator itself exceeds that limit.
+- Routine producer/continuation lookups should consume retained accepted/terminal metadata and
+  pinned decision artifacts. Do not reconstruct completed contexts, enumerate historical output
+  trees or rehash accepted payloads just to decide what to schedule. Read actual dependency data
+  when computation needs it, with ordinary immutable-boundary verification and storage admission.
+- A failed notebook or unit is not a study stop. Keep independent eligible work progressing and
+  distinguish recoverable operational waits from unit/dependency blockers. Only the application's
+  declared policy or operator controls decide a study-level stop; never invent a scientific
+  unavailable result from missing output or infrastructure failure.
+
+[The design](../../docs/design.md) owns these scheduling/identity/acceptance contracts;
+[the operating guide](../../docs/development.md) owns supported commands and recovery procedures.
+Application integration must preserve those properties rather than reintroduce another scheduler.
+
 Input must have exactly the CSV header `x1,x2,y`, at least four finite numeric
 rows and a full-rank design. Missing values, wrong columns, NaN/infinity and
 rank-deficient predictors fail rather than produce default results. The CLI

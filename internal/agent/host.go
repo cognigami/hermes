@@ -26,6 +26,7 @@ type hostInventory struct {
 	SchemaVersion int                    `json:"schema_version"`
 	Entries       []activeEntry          `json:"entries"`
 	Pending       *contracts.PollRequest `json:"pending_poll,omitempty"`
+	Receiving     *activeEntry           `json:"receiving,omitempty"`
 }
 type host struct {
 	cfg       Config
@@ -36,6 +37,8 @@ type host struct {
 	mu        sync.Mutex
 	inventory hostInventory
 	active    map[string]*runner
+	// Test-only crash boundary on this owned receive, never process discovery.
+	testReceiveBoundary func(string) error
 }
 
 func openHost(cfg Config) (*host, error) {
@@ -148,6 +151,9 @@ func openHost(cfg Config) (*host, error) {
 	if e != nil {
 		return nil, e
 	}
+	if e = h.recoverReceive(); e != nil {
+		return nil, e
+	}
 	seen := map[string]bool{}
 	for _, entry := range h.inventory.Entries {
 		if entry.AssignmentID == "" || seen[entry.AssignmentID] {
@@ -231,6 +237,9 @@ func openHost(cfg Config) (*host, error) {
 				known = true
 			}
 		}
+		if h.inventory.Receiving != nil && d.Name() == contracts.Hash([]byte(h.inventory.Receiving.AssignmentID)) {
+			known = true
+		}
 		if !d.IsDir() || !known {
 			return nil, errors.New("unindexed active journal; execution uncertainty")
 		}
@@ -296,6 +305,10 @@ func (h *host) receive(w contracts.Work) (*runner, error) {
 	if a.WorkerID != h.cfg.WorkerID || a.SessionID != h.cfg.SessionID || a.Runtime != h.cfg.Runtime || (a.Profile != h.cfg.Profile && a.Allocation.Resources == (contracts.ResourceVector{})) {
 		return nil, errors.New("incompatible assignment")
 	}
+	d, _ := contracts.Digest(*a)
+	if h.inventory.Receiving != nil && *h.inventory.Receiving != (activeEntry{a.AssignmentID, d}) {
+		return nil, errors.New("unresolved receive requires original exact assignment replay")
+	}
 	if h.admission != nil && a.Allocation.Resources != (contracts.ResourceVector{}) {
 		if e := validateWorkAllocation(w); e != nil {
 			return nil, e
@@ -304,7 +317,6 @@ func (h *host) receive(w contracts.Work) (*runner, error) {
 			return nil, e
 		}
 	}
-	d, _ := contracts.Digest(*a)
 	if r := h.active[a.AssignmentID]; r != nil {
 		current, _ := contracts.Digest(*r.j.Work.Assignment)
 		if current != d {
@@ -324,13 +336,22 @@ func (h *host) receive(w contracts.Work) (*runner, error) {
 	if len(h.active) >= maxActiveJournals {
 		return nil, errors.New("active journal limit")
 	}
-	h.inventory.Entries = append(h.inventory.Entries, activeEntry{a.AssignmentID, d})
-	h.inventory.Revision++
-	if e := h.save(); e != nil {
+	if h.inventory.Receiving == nil {
+		h.inventory.Receiving = &activeEntry{a.AssignmentID, d}
+		if e := h.save(); e != nil {
+			return nil, e
+		}
+	}
+	if h.testReceiveBoundary != nil {
+		if e := h.testReceiveBoundary("intent"); e != nil {
+			return nil, e
+		}
+	}
+	if _, _, e := h.receivePrefix(); e != nil {
 		return nil, e
 	}
 	dir := h.assignmentRoot(a.AssignmentID)
-	if e := os.Mkdir(dir, 0700); e != nil {
+	if e := os.Mkdir(dir, 0700); e != nil && !errors.Is(e, os.ErrExist) {
 		return nil, e
 	}
 	if e := syncDirectory(filepath.Dir(dir)); e != nil {
@@ -342,16 +363,29 @@ func (h *host) receive(w contracts.Work) (*runner, error) {
 	if e := r.save(); e != nil {
 		return nil, e
 	}
+	if h.testReceiveBoundary != nil {
+		if e := h.testReceiveBoundary("journal"); e != nil {
+			return nil, e
+		}
+	}
 	h.active[a.AssignmentID] = r
 	if h.admission != nil {
 		if e := h.admission.register(r.j); e != nil {
 			return nil, e
 		}
 	}
+	h.inventory.Entries = append(h.inventory.Entries, activeEntry{a.AssignmentID, d})
+	h.inventory.Revision++
+	h.inventory.Receiving = nil
 	h.inventory.Pending = nil
 	h.inventory.Reconciled = true
 	if e := h.save(); e != nil {
 		return nil, e
+	}
+	if h.testReceiveBoundary != nil {
+		if e := h.testReceiveBoundary("active"); e != nil {
+			return nil, e
+		}
 	}
 	return r, nil
 }

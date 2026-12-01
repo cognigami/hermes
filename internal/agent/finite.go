@@ -179,6 +179,28 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	if h.inventory.Pending != nil {
 		return errors.New("unresolved connected poll must be reconciled before finite execution")
 	}
+	if h.inventory.Receiving != nil {
+		var original *contracts.Work
+		for _, member := range b.Members {
+			digest, err := contracts.Digest(*member.Work.Assignment)
+			if err != nil {
+				return err
+			}
+			if member.Work.Assignment.AssignmentID == h.inventory.Receiving.AssignmentID && digest == h.inventory.Receiving.Digest {
+				copy := member.Work
+				original = &copy
+				break
+			}
+		}
+		if original == nil {
+			return errors.New("incomplete finite receive requires original exact sealed member")
+		}
+		h.cfg.Runtime = original.Assignment.Runtime
+		h.cfg.RuntimeArgv = bindings[original.Assignment.Runtime].Argv
+		if _, e = h.receive(*original); e != nil {
+			return e
+		}
+	}
 	if e = h.requirePublicationLedger(); e != nil {
 		return e
 	}
@@ -479,21 +501,17 @@ func (r *runner) runFinite(ctx context.Context, source *os.Root, out *finiteOutp
 					continue
 				}
 				seen[artifact.Digest] = true
-				verified, e := r.spool.Verified(artifact.Digest, artifact.Size)
-				if e != nil {
-					executionErr = e
-					break
-				}
-				if verified {
-					continue
-				}
-				f, e := openRegular(source, "blobs/"+artifact.Digest)
-				if e != nil {
-					executionErr = e
-					break
-				}
-				e = r.publishBlob(inputCtx, artifact.Digest, artifact.Size, finiteContextReader{inputCtx, f})
-				f.Close()
+				e := r.inputCacheOnce(inputCtx, artifact, func() error {
+					f, err := openRegular(source, "blobs/"+artifact.Digest)
+					if err != nil {
+						return err
+					}
+					err = r.publishBlob(inputCtx, artifact.Digest, artifact.Size, finiteContextReader{inputCtx, f})
+					if closeErr := f.Close(); closeErr != nil {
+						return errors.Join(err, closeErr)
+					}
+					return err
+				})
 				if e != nil {
 					executionErr = e
 					break
@@ -506,6 +524,9 @@ func (r *runner) runFinite(ctx context.Context, source *os.Root, out *finiteOutp
 		}
 		r.mu.Lock()
 		if !r.j.ProcessStarted && !r.j.Quiescent {
+			if executionErr != nil && r.j.ResourceStop == nil {
+				r.j.LaunchFailed = true
+			}
 			r.j.Quiescent = true
 			r.j.GateClosed = true
 			if executionErr != nil {

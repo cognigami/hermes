@@ -64,7 +64,9 @@ func cmsNew(t *testing.T) *cmsFixture {
 		t.Fatal(err)
 	}
 	v := contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 256 << 20, SpoolBytes: 64 << 20}
-	p := &contracts.ResourcePolicy{SchemaVersion: 1, Revision: 1, ControllerHostID: "controller", Hosts: []contracts.HostApproval{{HostID: "controller", Limits: v, Baseline: contracts.ResourceVector{SpoolBytes: 8 << 20}, MaxAssignments: 1}}, Profiles: []contracts.ResourceProfile{{ID: "synthetic-local", Conservative: true, Allocation: contracts.Allocation{Resources: contracts.ResourceVector{CPUMilli: 1, MemoryBytes: 1, SpoolBytes: 1}}}}, TransferSlots: 1, ValidatorSlots: 1, TransferReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}, ValidatorReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}}
+	// Even inert/no-input work materializes package/unit metadata. Explicitly
+	// budget that fixture demand rather than relying on the former one-byte gap.
+	p := &contracts.ResourcePolicy{SchemaVersion: 1, Revision: 1, ControllerHostID: "controller", Hosts: []contracts.HostApproval{{HostID: "controller", Limits: v, Baseline: contracts.ResourceVector{SpoolBytes: 8 << 20}, MaxAssignments: 1}}, Profiles: []contracts.ResourceProfile{{ID: "synthetic-local", Conservative: true, Allocation: contracts.Allocation{Resources: contracts.ResourceVector{CPUMilli: 1, MemoryBytes: 1, SpoolBytes: 8 << 10}}}}, TransferSlots: 1, ValidatorSlots: 1, TransferReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}, ValidatorReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}}
 	cc := controller.Config{Root: filepath.Join(root, "controller"), Workers: []string{"worker"}, ResourcePolicy: p, Runtime: "synthetic-v1", Validator: "synthetic-v1", Profile: "synthetic-local", ValidatorArgv: []string{exe}, MaxArtifactBytes: 1 << 20}
 	c, err := controller.Open(cc)
 	if err != nil {

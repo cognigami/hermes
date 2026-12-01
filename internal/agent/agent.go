@@ -125,6 +125,10 @@ func (r *runner) save() error {
 	return nil
 }
 func retry(ctx context.Context, err error) error {
+	var closeFailure *clientResponseCloseError
+	if errors.As(err, &closeFailure) {
+		return err
+	}
 	if errors.Is(err, ErrProtocol) {
 		return err
 	}
@@ -222,7 +226,9 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		admitted, executionErr = r.waitAdmission(ctx)
 		if admitted && executionErr == nil {
 			fetchCtx, fetchCancel := context.WithDeadline(ctx, r.j.Work.Assignment.TerminateAt)
-			executionErr = r.fetchInputs(fetchCtx)
+			if executionErr == nil {
+				executionErr = r.fetchInputs(fetchCtx)
+			}
 			fetchCancel()
 			if executionErr == nil {
 				executionErr = r.execute(ctx)
@@ -232,6 +238,9 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 			r.j.Quiescent = true
 			if executionErr != nil {
 				r.j.OperationalReason = executionErr.Error()
+				if r.j.ResourceStop == nil {
+					r.j.LaunchFailed = true
+				}
 			}
 			saveErr := r.save()
 			r.terminalPersisted = saveErr == nil
@@ -245,8 +254,18 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 			}
 		}
 	}
-	if executionErr != nil && !r.j.ProcessStarted && r.j.ResourceStop != nil {
+	if executionErr != nil && !r.terminalPersisted && !r.j.ProcessStarted && !r.j.Uncertain {
 		r.mu.Lock()
+		// Preparation/fetch failed before any child intent. Report true no-start,
+		// but do not refund attempts as though a package ran successfully.
+		if r.j.ResourceStop == nil {
+			r.j.LaunchFailed = true
+		}
+		r.j.GateClosed = true
+		r.j.OperationalReason = executionErr.Error()
+		if len(r.j.OperationalReason) > 4096 {
+			r.j.OperationalReason = r.j.OperationalReason[:4096]
+		}
 		r.j.Quiescent = true
 		saveErr := r.save()
 		r.terminalPersisted = saveErr == nil
@@ -317,6 +336,7 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 	r.j.FinalSent = true
 	e := r.save()
 	controlled := r.j.Control.Revision > 0
+	localComplete := r.terminalPersisted && r.j.Quiescent && !r.j.Uncertain && r.j.FinalSent && r.j.Delivered == len(r.j.Candidates)
 	r.mu.Unlock()
 	if e != nil {
 		if executionErr != nil {
@@ -324,7 +344,15 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		}
 		return e
 	}
-	if executionErr != nil && !controlled && r.j.ResourceStop == nil {
+	if executionErr != nil && executionErr != errResourceStopped {
+		if _, local := executionErr.(*applicationFailure); local && localComplete {
+			if controlled && ctx.Err() == nil {
+				return nil
+			}
+			return &completedAssignmentFailure{cause: executionErr}
+		}
+		// A control revision or resource event is not permission to hide an
+		// independent store/cleanup/invariant failure in the same error tree.
 		return executionErr
 	}
 	return nil

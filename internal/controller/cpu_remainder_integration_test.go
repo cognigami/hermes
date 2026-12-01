@@ -312,7 +312,7 @@ func TestCPUFiniteRemainderDistinctSlotLostReplyReplayAndCap(t *testing.T) {
 	}
 }
 
-func TestCPUFiniteUncertaintyRawCompletionAndEOFDoNotAuthorizeRemainder(t *testing.T) {
+func TestCPUFiniteQualifiedExecutionTerminalDoesNotAuthorizeUncertainRemainder(t *testing.T) {
 	f := fcNew(t)
 	ctx := context.Background()
 	crSubmit(t, f.c, "uncertain-run", "uncertain-first", "uncertain-second")
@@ -333,6 +333,7 @@ func TestCPUFiniteUncertaintyRawCompletionAndEOFDoNotAuthorizeRemainder(t *testi
 	}
 	fixture := &cmFixture{f: f, owner: first, env: env, plan: plan, input: input, source: source, files: map[string][]byte{}}
 	fixture.correlate.Store(1)
+	fixture.numericStatus.Store(true)
 	server := httptest.NewTLSServer(http.HandlerFunc(fixture.serve))
 	defer server.Close()
 	fixture.server = server
@@ -351,16 +352,34 @@ func TestCPUFiniteUncertaintyRawCompletionAndEOFDoNotAuthorizeRemainder(t *testi
 	if _, err = f.c.ImportFiniteFinal(ctx, unknown); err != nil {
 		t.Fatal(err)
 	}
-	// These are the real managed observe/collect paths: literal COMPLETE and
-	// an empty output listing must remain nonterminal and incomplete.
+	// The actual observe/collect paths must not promote an unqualified numeric
+	// status or empty output listing into execution or member terminal proof.
+	beforeObservation := fixture.gets.Load()
 	for i := 0; i < 2; i++ {
 		if _, err = cmAdvance(t, f.c, fixture, fixture.setup, f.c.CollectManagedOutputs); err != nil {
 			t.Fatal(err)
 		}
 	}
 	current, err := f.c.ManagedSession(ctx, first.ID)
-	if err != nil || current.Phase != ManagedRunning || current.CollectionComplete || current.ExecutionTerminal || !current.SlotHeld {
-		t.Fatal("raw completion/EOF manufactured external or collection proof", err)
+	if err != nil || current.Phase != ManagedRunning || current.CollectionComplete || current.ExecutionTerminal || !current.SlotHeld || fixture.gets.Load() != beforeObservation {
+		t.Fatal("unqualified status/EOF manufactured execution or collection proof", err)
+	}
+	// Literal COMPLETE still cannot settle execution when fresh exact-version
+	// correlation fails. This is not a blanket ban on the new qualified policy.
+	fixture.numericStatus.Store(false)
+	fixture.correlate.Store(0)
+	current, err = cmAdvance(t, f.c, fixture, fixture.setup, f.c.CollectManagedOutputs)
+	var throttled *kaggle.CPUHTTPError
+	if !errors.As(err, &throttled) || throttled.Status != 429 || current.ExecutionTerminal || !current.SlotHeld || fixture.gets.Load() != beforeObservation+1 {
+		t.Fatal("raw COMPLETE without successful fresh correlation released capacity", err)
+	}
+	if _, err = cmAdvance(t, f.c, fixture, fixture.setup, f.c.CollectManagedOutputs); err != nil {
+		t.Fatal("unqualified empty collection changed ordinary ownership", err)
+	}
+	fixture.correlate.Store(1)
+	current, err = cmAdvance(t, f.c, fixture, fixture.setup, f.c.CollectManagedOutputs)
+	if err != nil || current.Phase != ManagedCollecting || current.CollectionComplete || !current.ExecutionTerminal || current.SlotHeld || fixture.gets.Load() != beforeObservation+2 {
+		t.Fatal("exact COMPLETE plus fresh original-source/input/version correlation did not settle only execution capacity", err)
 	}
 	unsupported := unknown
 	unsupported.Uncertain = false
@@ -386,9 +405,20 @@ func TestCPUFiniteUncertaintyRawCompletionAndEOFDoNotAuthorizeRemainder(t *testi
 	// The existing selector is a GLOBAL ready pool, not a run-scoped request.
 	// Uncertainty in one owner must not freeze a distinct eligible package.
 	crSubmit(t, f.c, "unrelated-run", "unrelated-ready")
-	second, secondBundle := crBundle(t, f.c, secondRequest)
+	second, err := f.c.CreateKaggleCPUSession(ctx, ManagedConfig{MaxSessions: 1, WorkersPerSession: 1}, secondRequest)
+	if err != nil {
+		t.Fatal("qualified release did not permit an independent owner within one approved slot", err)
+	}
+	secondBundle, err := f.c.FiniteBundle(ctx, second.BundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	crSelected(t, secondBundle, "unrelated-run", "unrelated-ready")
-	crHeld(t, f.c, first.ID, second.ID)
+	crHeld(t, f.c, second.ID)
+	original, err := f.c.ManagedSession(ctx, first.ID)
+	if err != nil || !original.ExecutionTerminal || original.SlotHeld || original.CollectionComplete {
+		t.Fatal("new independent admission changed original execution/collection evidence", err)
+	}
 	for _, unit := range member.Work.Assignment.Units {
 		crOwned(t, f.c, "uncertain-run", unit.UnitID, 1)
 	}

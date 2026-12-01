@@ -15,6 +15,32 @@ import (
 
 func (r *runner) execute(ctx context.Context) (resultErr error) {
 	r.terminalPersisted = false
+	launched := false
+	defer func() {
+		if launched {
+			return
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.j.ResourceStop == nil {
+			r.j.LaunchFailed = true
+		}
+		r.j.GateClosed, r.j.Quiescent, r.j.Uncertain = true, true, false
+		if resultErr != nil {
+			r.j.OperationalReason = resultErr.Error()
+			if len(r.j.OperationalReason) > 4096 {
+				r.j.OperationalReason = r.j.OperationalReason[:4096]
+			}
+		}
+		if err := r.save(); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		} else {
+			r.terminalPersisted = true
+		}
+	}()
+	if e := r.reserveInputs(ctx); e != nil {
+		return e
+	}
 	if r.j.Finite != nil {
 		if e := r.checkFiniteEnvironment(ctx); e != nil {
 			return e
@@ -80,29 +106,6 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		}
 		return gateErr
 	}
-	launched := false
-	defer func() {
-		if launched {
-			return
-		}
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		r.j.LaunchFailed = true
-		r.j.GateClosed = true
-		r.j.Quiescent = true
-		r.j.Uncertain = false
-		if resultErr != nil {
-			r.j.OperationalReason = resultErr.Error()
-			if len(r.j.OperationalReason) > 4096 {
-				r.j.OperationalReason = r.j.OperationalReason[:4096]
-			}
-		}
-		if saveErr := r.save(); saveErr != nil {
-			resultErr = errors.Join(resultErr, saveErr)
-		} else {
-			r.terminalPersisted = true
-		}
-	}()
 	r.j.ProcessStarted = true
 	e := r.save()
 	r.mu.Unlock()
@@ -151,7 +154,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			saveErr := r.save()
 			r.mu.Unlock()
 			if saveErr != nil {
-				err = fmt.Errorf("%v; journal: %w", err, saveErr)
+				err = errors.Join(err, saveErr)
 			}
 		}
 		// Interrupt protocol waits at termination too: successful signal delivery
@@ -170,6 +173,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		}
 	}
 	defer func() {
+		cleanupKillDelivered := false
 		close(stop)
 		if !monitorRead {
 			enforcementErr = <-monitor
@@ -177,6 +181,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		if !waited {
 			if enforcementErr == nil {
 				enforcementErr = r.signal(cmd, syscall.SIGKILL)
+				cleanupKillDelivered = enforcementErr == nil
 			}
 			beginWait()
 			// Signal delivery is not exit proof. Even successful Kill may leave an
@@ -208,13 +213,32 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 				reason = reason[:4096]
 			}
 			r.j.OperationalReason = reason
-			resultErr = errors.New(reason)
+			resultErr = errors.Join(resultErr, errors.New(reason), enforcementErr, waitErr)
 			if err := r.save(); err != nil {
-				resultErr = err
+				resultErr = errors.Join(resultErr, err)
 			}
 			return
 		}
 		r.j.Quiescent = true
+		// A typed stop deliberately terminates this owned leaf. Only the exact
+		// primary stop plus successful cleanup delivery and its matching OS exit
+		// is expected; a resource journal cannot excuse another primary/error.
+		status, hasStatus := cmd.ProcessState.Sys().(syscall.WaitStatus)
+		expectedResourceKill := resultErr == errResourceStopped && cleanupKillDelivered && hasStatus && status.Signaled() && status.Signal() == syscall.SIGKILL
+		if waitErr != nil && !expectedResourceKill && !errors.Is(resultErr, waitErr) {
+			if _, exitFailure := waitErr.(*exec.ExitError); exitFailure {
+				if _, app := resultErr.(*applicationFailure); app || resultErr == nil {
+					resultErr = applicationError(errors.Join(resultErr, waitErr))
+				} else {
+					resultErr = errors.Join(resultErr, waitErr)
+				}
+			} else {
+				resultErr = errors.Join(resultErr, waitErr)
+			}
+		}
+		if ctx.Err() != nil && resultErr != nil {
+			resultErr = errors.Join(resultErr, ctx.Err())
+		}
 		if resultErr != nil {
 			reason := resultErr.Error()
 			if r.j.Control.Revision > 0 {
@@ -230,8 +254,11 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			}
 			r.j.OperationalReason = reason
 		}
+		if enforcementErr != nil {
+			resultErr = errors.Join(resultErr, enforcementErr)
+		}
 		if err := r.save(); err != nil {
-			resultErr = err
+			resultErr = errors.Join(resultErr, err)
 		} else {
 			r.terminalPersisted = true
 		}
@@ -239,10 +266,16 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 	reader := contracts.MessageReader(stdout)
 	m, e := contracts.ReadMessage(reader)
 	if e != nil || m.Type != "ready" {
-		return fmt.Errorf("application ready: %v", e)
+		if e == nil {
+			e = errors.New("unexpected application ready message")
+		}
+		return applicationError(fmt.Errorf("application ready: %w", e))
 	}
 	for _, u := range a.Units {
 		if err := bounded.Err(); err != nil {
+			if ctx.Err() == nil {
+				return applicationError(err)
+			}
 			return err
 		}
 		granted, e := r.grant(u.UnitID)
@@ -253,14 +286,14 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			break
 		}
 		if e = contracts.WriteMessage(stdin, contracts.Message{SchemaVersion: 1, Type: "execute_unit", UnitID: u.UnitID}); e != nil {
-			return e
+			return applicationError(e)
 		}
 		m, e = contracts.ReadMessage(reader)
 		if e != nil {
-			return e
+			return applicationError(e)
 		}
 		if m.Type != "unit_result" || m.UnitID != u.UnitID {
-			return errors.New("unexpected unit result")
+			return applicationError(errors.New("unexpected unit result"))
 		}
 		candidate, e := r.collect(bounded, output, m.ManifestPath, u)
 		if e != nil {
@@ -276,15 +309,18 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			return e
 		}
 		if e = contracts.WriteMessage(stdin, contracts.Message{SchemaVersion: 1, Type: "published", UnitID: u.UnitID}); e != nil {
-			return e
+			return applicationError(e)
 		}
 	}
 	if e = contracts.WriteMessage(stdin, contracts.Message{SchemaVersion: 1, Type: "finish"}); e != nil {
-		return e
+		return applicationError(e)
 	}
 	m, e = contracts.ReadMessage(reader)
 	if e != nil || m.Type != "finished" {
-		return errors.New("missing finished")
+		if e == nil {
+			e = errors.New("missing finished")
+		}
+		return applicationError(e)
 	}
 	beginWait()
 	select {
@@ -328,28 +364,39 @@ func (r *runner) persistCandidate(candidate contracts.Candidate) error {
 	return nil
 }
 
-func (r *runner) collect(ctx context.Context, output, path string, u contracts.UnitRef) (contracts.Candidate, error) {
-	var c contracts.Candidate
+func (r *runner) collect(ctx context.Context, output, path string, u contracts.UnitRef) (c contracts.Candidate, resultErr error) {
 	root, e := os.OpenRoot(output)
 	if e != nil {
 		return c, e
 	}
-	defer root.Close()
+	defer func() {
+		if err := root.Close(); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
 	f, e := openRegular(root, path)
 	if e != nil {
 		return c, e
 	}
 	e = contracts.Decode(f, &c)
-	f.Close()
+	if e != nil {
+		var fileError *os.PathError
+		if !errors.As(e, &fileError) {
+			e = applicationError(e)
+		}
+	}
+	if closeErr := f.Close(); closeErr != nil {
+		return c, errors.Join(e, closeErr)
+	}
 	if e != nil {
 		return c, e
 	}
 	if e = c.Validate(); e != nil {
-		return c, e
+		return c, applicationError(e)
 	}
 	a := r.j.Work.Assignment
 	if c.UnitID != u.UnitID || c.SpecDigest != u.SpecDigest || c.AssignmentID != a.AssignmentID || c.AttemptID != a.AssignmentID {
-		return c, errors.New("unbound candidate")
+		return c, applicationError(errors.New("unbound candidate"))
 	}
 	for _, ref := range c.Files {
 		src, e := openRegular(root, ref.Path)
@@ -357,7 +404,9 @@ func (r *runner) collect(ctx context.Context, output, path string, u contracts.U
 			return c, e
 		}
 		e = r.publishBlob(ctx, ref.Artifact.Digest, ref.Artifact.Size, src)
-		src.Close()
+		if closeErr := src.Close(); closeErr != nil {
+			return c, errors.Join(e, closeErr)
+		}
 		if e != nil {
 			return c, e
 		}

@@ -44,7 +44,23 @@ func (c *Controller) initFixedCPUSchema() error {
 			return e
 		}
 	}
-	_, e = tx.Exec(`CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
+	for _, column := range []struct{ name, declaration string }{
+		{"standing_service", "TEXT NOT NULL DEFAULT ''"},
+		{"standing_ordinal", "INTEGER NOT NULL DEFAULT 0"},
+		{"standing_config_digest", "TEXT NOT NULL DEFAULT ''"},
+		{"standing_approval_digest", "TEXT NOT NULL DEFAULT ''"},
+		{"capacity_refused", "INTEGER NOT NULL DEFAULT 0 CHECK(capacity_refused IN(0,1))"},
+	} {
+		if !columns[column.name] {
+			if _, e = tx.Exec("ALTER TABLE managed_sessions ADD COLUMN " + column.name + " " + column.declaration); e != nil {
+				return e
+			}
+		}
+	}
+	_, e = tx.Exec(`CREATE INDEX IF NOT EXISTS managed_cpu_capacity_retry ON managed_sessions(capacity_refused,next_due,id);
+CREATE UNIQUE INDEX IF NOT EXISTS managed_standing_ordinal ON managed_sessions(standing_service,standing_ordinal) WHERE standing_service!='';
+CREATE INDEX IF NOT EXISTS managed_standing_due ON managed_sessions(standing_service,active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
+CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
 CREATE INDEX IF NOT EXISTS managed_kind_active ON managed_sessions(provider_kind,active_instance,id) WHERE active_instance!='';
 CREATE INDEX IF NOT EXISTS managed_kind_slots ON managed_sessions(provider_kind,slot_held);
 CREATE TABLE IF NOT EXISTS fixed_cpu_config(id INTEGER PRIMARY KEY CHECK(id=1),instance TEXT NOT NULL,profile BLOB NOT NULL,template_host TEXT NOT NULL,runtimes BLOB NOT NULL);`)

@@ -91,6 +91,21 @@ func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string)
 	return owner, action, tx.Commit()
 }
 func (c *Controller) managedFinish(ctx context.Context, claimed ManagedSession, change func(*ManagedSession) error, operationError error) (ManagedSession, error) {
+	var apply func(*sql.Tx, *ManagedSession) error
+	if change != nil {
+		apply = func(_ *sql.Tx, current *ManagedSession) error { return change(current) }
+	}
+	return c.managedFinishTx(ctx, claimed, apply, operationError, false)
+}
+
+// Unlike a rejected metadata-only proposal, no-execution reconciliation changes
+// ordinary reservations as well as the managed owner. Any callback failure must
+// roll back the entire existing finish transaction, never commit a partial refund.
+func (c *Controller) managedFinishAtomic(ctx context.Context, claimed ManagedSession, change func(*sql.Tx, *ManagedSession) error, operationError error) (ManagedSession, error) {
+	return c.managedFinishTx(ctx, claimed, change, operationError, true)
+}
+
+func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession, change func(*sql.Tx, *ManagedSession) error, operationError error, rollbackChange bool) (ManagedSession, error) {
 	// Caller retains the existing lifetime WG until this short metadata commit
 	// ends. Cancellation cannot erase an ambiguous external side effect.
 	tx, e := c.db.BeginTx(context.WithoutCancel(ctx), nil)
@@ -108,7 +123,10 @@ func (c *Controller) managedFinish(ctx context.Context, claimed ManagedSession, 
 	rejected := false
 	if change != nil {
 		proposed := managedOwnerCopy(owner)
-		if e = change(&proposed); e != nil {
+		if e = change(tx, &proposed); e != nil {
+			if rollbackChange {
+				return owner, errors.Join(operationError, e)
+			}
 			rejected = true
 			operationError = errors.Join(operationError, e)
 		} else {
@@ -123,7 +141,9 @@ func (c *Controller) managedFinish(ctx context.Context, claimed ManagedSession, 
 			owner.LastError = owner.LastError[:1024]
 		}
 	}
-	if !owner.NextDue.After(time.Now()) {
+	// Atomic no-execution closure carries an original absolute cooldown. A
+	// callback that outlives it must not silently renew that already elapsed bound.
+	if !(rollbackChange && owner.Phase == ManagedClosed) && !owner.NextDue.After(time.Now()) {
 		owner.NextDue = managedRetry(0)
 	}
 	if e = managedSave(tx, owner); e != nil {
@@ -307,15 +327,22 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 		} else {
 			result, err = provider.ResolveSubmission(ioCtx, intent)
 		}
+		if kind == fixedCPUPlannedKind && result.Disposition == kaggle.NotDispatched {
+			// Only the exact clean decoded refusal receipt is authority. A joined
+			// read/cleanup/local failure must never become no-execution proof.
+			if err != kaggle.ErrCPUCapacityRefused {
+				return finishOwner(nil, errors.Join(err, ErrManagedInvalid))
+			}
+			return c.managedFinishAtomic(lifetime, owner, func(tx *sql.Tx, current *ManagedSession) error {
+				return c.retireCPUCapacityRefusal(tx, current, plan, result)
+			}, err)
+		}
 		return finishOwner(func(current *ManagedSession) error {
 			if e := result.Validate(intent); e != nil {
 				if err != nil && result.Key == "" {
 					return nil
 				}
 				return e
-			}
-			if kind == fixedCPUPlannedKind && result.Disposition == kaggle.NotDispatched {
-				return fmt.Errorf("%w: CPU provider cannot assert non-dispatch", ErrManagedInvalid)
 			}
 			if result.CandidateExecution != nil {
 				if current.CandidateExecution != nil && *current.CandidateExecution != *result.CandidateExecution {
@@ -352,9 +379,9 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 				}
 				return e
 			}
-			if kind == fixedCPUPlannedKind && result.Terminal {
-				return fmt.Errorf("%w: CPU raw status is not terminal proof", ErrManagedInvalid)
-			}
+			// CPU Observe qualifies logical terminal status against the original
+			// exact private execution/source/input. It settles only external-slot
+			// accounting; collection and ordinary member finality stay separate.
 			if current.ExecutionTerminal && !result.Terminal {
 				return fmt.Errorf("%w: terminal provider execution regressed", ErrManagedInvalid)
 			}

@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -135,7 +136,14 @@ func TestWorkflowHTTPStatusAndControlWithoutRuntime(t *testing.T) {
 			}
 		}
 	}
-	recorded, err := f.c.WorkflowStatus(context.Background(), "workflow")
+	// Public status now projects waiting reasons; inspect raw metadata to prove
+	// GET did not persist that explanation or the missing-approval annotation.
+	tx, err := f.c.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := workflowStatus(tx, "workflow")
+	tx.Rollback()
 	if err != nil || recorded.Reason != "" {
 		t.Fatalf("GET mutated recorded status: %+v %v", recorded, err)
 	}

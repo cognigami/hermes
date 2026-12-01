@@ -61,12 +61,7 @@ func (c *Controller) serveWorkflowHTTP(w http.ResponseWriter, r *http.Request, p
 		if id == "" || len(id) > 256 || strings.ContainsAny(id, "\x00\r\n") {
 			err = errors.New("workflow ID required")
 		} else {
-			result, err = c.WorkflowStatus(r.Context(), id)
-		}
-		// Explain unavailable continuation only in the response. Preserve recorded
-		// operational reasons and completed application stop reasons unchanged.
-		if err == nil && approval == nil && result.State == "active" && result.Reason == "" {
-			result.Reason = "workflow adapter unavailable: no server approval"
+			result, err = c.readWorkflowStatus(r.Context(), id, approval == nil)
 		}
 	}
 	if err != nil {

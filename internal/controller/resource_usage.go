@@ -263,6 +263,74 @@ func (c *Controller) addOutputReservations(tx *sql.Tx, used *contracts.ResourceV
 	}
 	return e
 }
+
+// knownInputSpool uses immutable metadata only. The controller has no per-blob
+// verified host-cache inventory, so reserve the cold cache plus private-copy
+// minimum. Identical digests shared by preparation/selected units count once.
+// Include package and selected-unit/schema JSON, but not a fabricated future
+// assignment envelope. This is a known lower bound, not the full launch cost;
+// the agent must gate actual cache misses, copies and complete metadata before IO.
+func knownInputSpool(tx *sql.Tx, run string, refs []contracts.UnitRef) (int64, error) {
+	seen := map[string]int64{}
+	packages := map[string]bool{}
+	amount := contracts.ResourceVector{}
+	units := make([]contracts.Unit, 0, len(refs))
+	for _, ref := range refs {
+		var definition, manifest []byte
+		var packageID string
+		if err := tx.QueryRow(`SELECT d.definition,p.id,p.manifest FROM readiness_members m JOIN definitions d ON d.unit_id=m.unit_id JOIN packages p ON p.run_id=m.run_id AND p.id=m.package_id WHERE m.run_id=? AND m.unit_id=?`, run, ref.UnitID).Scan(&definition, &packageID, &manifest); err != nil {
+			return 0, err
+		}
+		var unit contracts.Unit
+		if err := json.Unmarshal(definition, &unit); err != nil {
+			return 0, err
+		}
+		units = append(units, unit)
+		inputs := append([]contracts.Artifact(nil), unit.Inputs...)
+		if !packages[packageID] {
+			var pkg contracts.Package
+			if err := json.Unmarshal(manifest, &pkg); err != nil {
+				return 0, err
+			}
+			packageJSON, err := json.Marshal(pkg)
+			if err != nil {
+				return 0, err
+			}
+			amount, err = amount.Add(contracts.ResourceVector{SpoolBytes: int64(len(packageJSON))})
+			if err != nil {
+				return 0, err
+			}
+			inputs = append(inputs, pkg.Preparation...)
+			packages[packageID] = true
+		}
+		for _, artifact := range inputs {
+			if size, ok := seen[artifact.Digest]; ok {
+				if size != artifact.Size {
+					return 0, errors.New("immutable input size mismatch")
+				}
+				continue
+			}
+			seen[artifact.Digest] = artifact.Size
+			for copy := 0; copy < 2; copy++ {
+				var err error
+				amount, err = amount.Add(contracts.ResourceVector{SpoolBytes: artifact.Size})
+				if err != nil {
+					return 0, err
+				}
+			}
+		}
+	}
+	knownManifest, err := json.Marshal(struct {
+		SchemaVersion int              `json:"schema_version"`
+		Units         []contracts.Unit `json:"units"`
+	}{contracts.Version, units})
+	if err != nil {
+		return 0, err
+	}
+	amount, err = amount.Add(contracts.ResourceVector{SpoolBytes: int64(len(knownManifest))})
+	return amount.SpoolBytes, err
+}
+
 func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitRef, profile contracts.ResourceProfile, h contracts.HostApproval, target admissionTarget) (bool, error) {
 	var b []byte
 	if e := tx.QueryRow("SELECT definition FROM definitions WHERE unit_id=?", ref.UnitID).Scan(&b); e != nil {
@@ -275,8 +343,15 @@ func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitR
 	if !contracts.SupportsCapabilities(unit.RequiredCapabilities, target.GOOS, target.GOARCH, target.HardTreeMemory, profile.Allocation) {
 		return false, nil
 	}
+	knownSpool, e := knownInputSpool(tx, run, []contracts.UnitRef{ref})
+	if e != nil {
+		return false, e
+	}
+	if knownSpool > profile.Allocation.Resources.SpoolBytes {
+		return false, nil
+	}
 	var requirement contracts.UnitResourceRequirement
-	e := tx.QueryRow("SELECT manifest FROM resource_requirements WHERE run_id=? AND unit_id=?", run, ref.UnitID).Scan(&b)
+	e = tx.QueryRow("SELECT manifest FROM resource_requirements WHERE run_id=? AND unit_id=?", run, ref.UnitID).Scan(&b)
 	if e == nil {
 		if e = json.Unmarshal(b, &requirement); e != nil {
 			return false, e
@@ -287,12 +362,11 @@ func (c *Controller) unitFitsProfile(tx *sql.Tx, run string, ref contracts.UnitR
 	if !requirement.Minimum.Fits(profile.Allocation.Resources) || (requirement.Minimum == (contracts.ResourceVector{}) && !profile.Conservative) || len(requirement.AllowedHosts) > 0 && !contains(requirement.AllowedHosts, h.HostID) || len(requirement.AllowedProfiles) > 0 && !contains(requirement.AllowedProfiles, profile.ID) {
 		return false, nil
 	}
-	var floorMemory, floorSpool, minCPU, minMemory, minSpool int64
-	if e = tx.QueryRow("SELECT coalesce(max(memory_floor),0),coalesce(max(spool_floor),0),coalesce(max(min_cpu),0),coalesce(max(min_memory),0),coalesce(max(min_spool),0) FROM resource_failures WHERE run_id=? AND unit_id=?", run, ref.UnitID).Scan(&floorMemory, &floorSpool, &minCPU, &minMemory, &minSpool); e != nil {
+	floor, e := readUnitOperationalFloor(tx, run, ref.UnitID)
+	if e != nil {
 		return false, e
 	}
-	v := profile.Allocation.Resources
-	return !(floorMemory > 0 && v.MemoryBytes <= floorMemory) && !(floorSpool > 0 && v.SpoolBytes <= floorSpool) && (contracts.ResourceVector{CPUMilli: minCPU, MemoryBytes: minMemory, SpoolBytes: minSpool}).Fits(v), nil
+	return floor.fits(profile), nil
 }
 func (c *Controller) profileFor(tx *sql.Tx, poll contracts.PollRequest, run string, refs []contracts.UnitRef) (contracts.ResourceProfile, int64, error) {
 	return c.profileForInventory(tx, poll.WorkerID, poll.SessionID, poll.RetainedSpoolBytes, poll.Retained, run, refs)
@@ -355,7 +429,14 @@ func (c *Controller) profileForEnvironment(tx *sql.Tx, p contracts.ResourcePolic
 	if e = c.addOutputReservations(tx, &controllerUsed); e != nil {
 		return none, 0, e
 	}
+	knownSpool, e := knownInputSpool(tx, run, refs)
+	if e != nil {
+		return none, 0, e
+	}
 	for _, profile := range p.Profiles {
+		if knownSpool > profile.Allocation.Resources.SpoolBytes {
+			continue
+		}
 		if profile.Allocation.Exclusive && computing > 0 || profile.Allocation.RequiresHardTreeMemory && target.HardTreeMemory != "supported" {
 			continue
 		}

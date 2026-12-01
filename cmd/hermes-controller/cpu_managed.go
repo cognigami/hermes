@@ -26,16 +26,17 @@ import (
 )
 
 type cpuServiceHTTP struct {
-	Origin            string   `json:"origin"`
-	Owner             string   `json:"owner"`
-	Slug              string   `json:"slug"`
-	CAFile            string   `json:"ca_file"`
-	AuthorizationFile string   `json:"authorization_file"`
-	TimeoutMillis     int64    `json:"timeout_millis"`
-	DownloadOrigins   []string `json:"download_origins"`
-	MaxSourceBytes    int      `json:"max_source_bytes"`
-	MaxOutputBytes    int64    `json:"max_output_bytes"`
-	Internet          *bool    `json:"internet"`
+	Origin                        string   `json:"origin"`
+	Owner                         string   `json:"owner"`
+	Slug                          string   `json:"slug"`
+	CAFile                        string   `json:"ca_file"`
+	AuthorizationFile             string   `json:"authorization_file"`
+	TimeoutMillis                 int64    `json:"timeout_millis"`
+	DownloadOrigins               []string `json:"download_origins"`
+	MaxSourceBytes                int      `json:"max_source_bytes"`
+	MaxOutputBytes                int64    `json:"max_output_bytes"`
+	Internet                      *bool    `json:"internet"`
+	CapacityRefusalCooldownMillis int64    `json:"capacity_refusal_cooldown_millis,omitempty"`
 }
 type cpuServiceBootstrap struct {
 	InputRoot             string                       `json:"input_root"`
@@ -94,6 +95,7 @@ type cpuServiceConfig struct {
 	SchemaVersion  int                             `json:"schema_version"`
 	OwnerID        string                          `json:"owner_id"`
 	PlanRequest    *contracts.KaggleCPUPlanRequest `json:"plan_request"`
+	StandingPlan   *cpuStandingPlan                `json:"standing"`
 	IntervalMillis int64                           `json:"interval_millis"`
 	HTTP           *cpuServiceHTTP                 `json:"http"`
 	Input          *cpuServiceInput                `json:"input"`
@@ -177,10 +179,11 @@ func cpuBootstrapSpec(cfg cpuServiceConfig, key string) kaggle.TrustedBootstrapS
 }
 
 type cpuPreparedService struct {
-	cfg      cpuServiceConfig
-	base     kaggle.CPUHTTPConfig
-	interval time.Duration
-	close    func()
+	cfg            cpuServiceConfig
+	base           kaggle.CPUHTTPConfig
+	interval       time.Duration
+	close          func()
+	standingDigest string
 }
 
 func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
@@ -195,8 +198,39 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 	if err = contracts.Decode(bytes.NewReader(body), &cfg); err != nil {
 		return nil, err
 	}
-	if cfg.SchemaVersion != 1 || (cfg.OwnerID == "") == (cfg.PlanRequest == nil) || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
-		return nil, errors.New("invalid supplied-owner CPU service configuration")
+	modes := 0
+	if cfg.OwnerID != "" {
+		modes++
+	}
+	if cfg.PlanRequest != nil {
+		modes++
+	}
+	if cfg.StandingPlan != nil {
+		modes++
+	}
+	if cfg.SchemaVersion != 1 || modes != 1 || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
+		return nil, errors.New("exactly one CPU owner, finite request or standing approval required")
+	}
+	original := cfg
+	standingDigest := ""
+	if cfg.StandingPlan != nil {
+		var err error
+		standingDigest, err = cpuStandingConfigurationDigest(cfg)
+		if err != nil {
+			return nil, err
+		}
+		if err = cfg.StandingPlan.request(standingDigest, 1).Validate(); err != nil {
+			return nil, err
+		}
+		if _, err = cpuServiceDuration(cfg.HTTP.CapacityRefusalCooldownMillis); err != nil {
+			return nil, errors.New("standing CPU requires an explicit positive capacity-refusal cooldown")
+		}
+		// Validate the longest representable sequence before any configured
+		// caller can issue work; there is no later truncation/name fallback.
+		cfg, err = renderStandingCPU(cfg, math.MaxInt64)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if cfg.PlanRequest != nil {
 		if cfg.InputStaging == nil {
@@ -262,6 +296,13 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 		return nil
 	}
 	base := kaggle.CPUHTTPConfig{Endpoint: cfg.HTTP.Origin, Client: client, Authorize: authorize, QualifiedInput: nil, MaxSourceBytes: cfg.HTTP.MaxSourceBytes, MaxOutputBytes: cfg.HTTP.MaxOutputBytes, Owner: cfg.HTTP.Owner, Slug: cfg.HTTP.Slug, Internet: *cfg.HTTP.Internet, DownloadOrigins: cfg.HTTP.DownloadOrigins}
+	if cfg.HTTP.CapacityRefusalCooldownMillis != 0 {
+		base.CapacityRefusalCooldown, err = cpuServiceDuration(cfg.HTTP.CapacityRefusalCooldownMillis)
+		if err != nil {
+			transport.CloseIdleConnections()
+			return nil, err
+		}
+	}
 	if cfg.InputStaging != nil {
 		base.InputStaging = cfg.InputStaging.value(cfg.Bootstrap.AgentArtifact)
 	} else {
@@ -272,7 +313,7 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 		transport.CloseIdleConnections()
 		return nil, err
 	}
-	return &cpuPreparedService{cfg: cfg, base: base, interval: interval, close: transport.CloseIdleConnections}, nil
+	return &cpuPreparedService{cfg: original, base: base, interval: interval, close: transport.CloseIdleConnections, standingDigest: standingDigest}, nil
 }
 
 // Bind only metadata already owned by the controller; never reread configuration,
@@ -400,7 +441,7 @@ func loadCPUManagedService(ctx context.Context, c *controller.Controller, file s
 	if err != nil || prepared == nil {
 		return nil, err
 	}
-	if prepared.cfg.PlanRequest != nil {
+	if prepared.cfg.PlanRequest != nil || prepared.cfg.StandingPlan != nil {
 		prepared.close()
 		return nil, errors.New("CPU plan entry requires the explicit planning approval snapshot")
 	}
@@ -432,6 +473,7 @@ func loadCPUManagedServices(ctx context.Context, c *controller.Controller, files
 		}
 	}()
 	owners, requests, bundles := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	standingIDs := map[string]bool{}
 	for _, file := range files {
 		prepared, err := prepareCPUManagedService(file)
 		if err != nil {
@@ -443,6 +485,13 @@ func loadCPUManagedServices(ctx context.Context, c *controller.Controller, files
 		entry := &cpuServiceEntry{prepared: prepared}
 		entries = append(entries, entry)
 		ownerID := prepared.cfg.OwnerID
+		if standing := prepared.cfg.StandingPlan; standing != nil {
+			if standingIDs[standing.ServiceID] {
+				return entries, errors.New("duplicate standing CPU service identity")
+			}
+			standingIDs[standing.ServiceID] = true
+			continue
+		}
 		if request := prepared.cfg.PlanRequest; request != nil {
 			ownerID = request.Identity().OwnerID
 			if requests[request.RequestID] || bundles[request.BundleID] {
@@ -459,6 +508,25 @@ func loadCPUManagedServices(ctx context.Context, c *controller.Controller, files
 	// or plan preflight, and all preflights finish before any runner can start.
 	for _, entry := range entries {
 		cfg := entry.prepared.cfg
+		if cfg.StandingPlan != nil {
+			if planning == nil {
+				return entries, errors.New("standing CPU service requires explicit planning configuration")
+			}
+			entry.managed = *planning
+			state, err := c.StandingKaggleCPUState(ctx, cfg.StandingPlan.ServiceID)
+			if err != nil {
+				return entries, err
+			}
+			if state.LatestOrdinal == math.MaxInt64 {
+				return entries, errors.New("standing CPU sequence exhausted")
+			}
+			request := cfg.StandingPlan.request(entry.prepared.standingDigest, state.LatestOrdinal+1)
+			err = c.ValidateStandingKaggleCPUPlanSetup(ctx, entry.managed, request, cfg.Bootstrap.AgentArtifact, cfg.Bootstrap.DeploymentBudgetBytes)
+			if err != nil && err != controller.ErrStandingCPUComplete {
+				return entries, err
+			}
+			continue
+		}
 		if cfg.PlanRequest == nil {
 			bound, err := entry.prepared.bind(ctx, c, cfg.OwnerID)
 			if err != nil {
@@ -495,6 +563,9 @@ func cpuPlanWaitError(err error) bool {
 }
 
 func (entry *cpuServiceEntry) run(ctx context.Context, c *controller.Controller) error {
+	if entry.prepared.cfg.StandingPlan != nil {
+		return entry.runStanding(ctx, c)
+	}
 	if entry.bound != nil {
 		return c.RunKaggleCPUSessions(ctx, entry.bound.ownerID, entry.bound.setup, entry.bound.interval)
 	}

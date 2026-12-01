@@ -120,15 +120,25 @@ func TestManagedCPUSetupCannotRedirectDurableVersionThroughOwnerPointers(t *test
 			}
 			// Refusing the mutated configuration before IO is also safe. Successful
 			// recovery/observation, however, must have actually addressed exact v7.
-			if advanceErr == nil && correctRequests.Load() != 1 {
-				t.Fatal("successful operation did not address original exact v7", correctRequests.Load())
+			wantRequests := int64(1)
+			if phase == "verified-execution" {
+				// Observation now reads status AND freshly correlates the original
+				// exact version before qualifying logical execution capacity.
+				wantRequests = 2
+			}
+			if advanceErr == nil && correctRequests.Load() != wantRequests {
+				t.Fatal("successful operation did not address original exact v7 for every RPC", correctRequests.Load(), wantRequests)
 			}
 			saved, err := c.ManagedSession(context.Background(), fixture.owner.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if saved.CandidateExecution == nil || saved.CandidateExecution.Version != 7 || saved.PreparedSource == nil || *saved.PreparedSource != originalSource || !saved.SlotHeld || saved.ExecutionTerminal {
-				t.Fatal("callback mutation changed retained identity/source/slot", saved)
+			if saved.CandidateExecution == nil || saved.CandidateExecution.Version != 7 || saved.PreparedSource == nil || *saved.PreparedSource != originalSource {
+				t.Fatal("callback mutation changed retained identity/source", saved)
+			}
+			qualifiedTerminal := phase == "verified-execution" && advanceErr == nil
+			if saved.ExecutionTerminal != qualifiedTerminal || saved.SlotHeld == qualifiedTerminal {
+				t.Fatal("execution capacity did not follow the original exact-version evidence", saved)
 			}
 			if saved.Execution != nil && saved.Execution.Version != 7 {
 				t.Fatal("callback mutation promoted a foreign execution", saved)

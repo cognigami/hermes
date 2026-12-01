@@ -30,7 +30,10 @@ func decodeCPUKernel(r io.Reader, dst *cpuKernelResponse, sourceLimit int) error
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	token, e := decoder.Token()
-	if e != nil || token != json.Delim('{') {
+	if e != nil {
+		return e
+	}
+	if token != json.Delim('{') {
 		return errors.New("kernel response must be object")
 	}
 	start, end := -1, -1

@@ -172,6 +172,10 @@ func (c *Controller) reconcileResourceAssignment(tx *sql.Tx, id string) error {
 			return e
 		}
 		reason := ""
+		limit, e := c.unitRetryLimit(tx, u.run, u.id)
+		if e != nil {
+			return e
+		}
 		if accepted == 0 {
 			if e = tx.QueryRow("SELECT count(*) FROM assignments a WHERE id=? AND (final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id))", id).Scan(&terminal); e != nil {
 				return e
@@ -184,7 +188,7 @@ func (c *Controller) reconcileResourceAssignment(tx *sql.Tx, id string) error {
 				reason = "resource: waiting quiescence"
 			case pending > 0:
 				reason = "resource: waiting retained validation"
-			case u.attempt >= c.cfg.MaxAttempts:
+			case u.attempt >= limit:
 				reason = "attempt budget exhausted"
 			default:
 				reason = "resource: backoff / waiting sufficient approved capacity"

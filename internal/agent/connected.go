@@ -58,6 +58,9 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 			}
 		}
 	}()
+	if h.inventory.Receiving != nil && h.inventory.Pending == nil {
+		return errors.New("incomplete receive requires same original sealed work, not connected polling")
+	}
 	for _, r := range h.active {
 		if r.j.Finite != nil {
 			return errors.New("retained finite work requires finite execution/import acknowledgment, not connected polling")
@@ -73,7 +76,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 		wg.Wait()
 		close(done)
 		for completion := range done {
-			if completion.err != nil {
+			if completion.err != nil && !completedAssignment(completion.err) {
 				if resultErr == nil {
 					resultErr = completion.err
 				} else {
@@ -96,6 +99,9 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 		}
 		if e = validateWork(w); e != nil {
 			return e
+		}
+		if h.inventory.Receiving != nil && w.Assignment == nil {
+			return errors.New("original pending poll did not recover incomplete receive")
 		}
 		if e = h.confirmInventory(); e != nil {
 			return e
@@ -130,7 +136,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 					return e
 				}
 			} else if r.j.Quiescent && !r.j.FinalSent {
-				if e = r.assignment(ctx); e != nil {
+				if e = r.assignment(ctx); e != nil && !completedAssignment(e) {
 					return e
 				}
 			}
@@ -177,7 +183,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 		case completion := <-done:
 			r := h.active[completion.id]
 			delete(started, completion.id)
-			if completion.err != nil {
+			if completion.err != nil && !completedAssignment(completion.err) {
 				return completion.err
 			}
 			if e = h.retire(r); e != nil {
@@ -195,7 +201,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 			case completion := <-done:
 				r := h.active[completion.id]
 				delete(started, completion.id)
-				if completion.err != nil {
+				if completion.err != nil && !completedAssignment(completion.err) {
 					return completion.err
 				}
 				if e = h.retire(r); e != nil {

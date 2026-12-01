@@ -14,7 +14,11 @@ func (c *Controller) resourceReady(tx *sql.Tx, run, unit string) (bool, error) {
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		return false, e
 	}
-	if attempts >= c.cfg.MaxAttempts || (reason != "" && !isResourceWait(reason)) {
+	limit, e := c.unitRetryLimit(tx, run, unit)
+	if e != nil {
+		return false, e
+	}
+	if attempts >= limit || (reason != "" && !isResourceWait(reason)) {
 		return false, nil
 	}
 	var rejected int

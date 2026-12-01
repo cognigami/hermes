@@ -74,10 +74,14 @@ Python/NumPy and the Go finite agent. This exercises direct `blobs/<digest>` pat
 not a universal mount-layout or immutable mounted-version guarantee.
 
 The cloud trials do **not** qualify cloud execution from an installed controller service,
-arbitrary Python/Perry applications, hard resource limits, broad failure recovery, full rollover
-or whole-notebook termination. **Automatic Kaggle external-slot recycling is unsupported and
-excluded from this release.** A genuine member final does not release the external slot; raw
-completion, cancellation acknowledgment, EOF and logical deletion are not exit/capacity proof.
+arbitrary Python/Perry applications, hard resource limits, broad failure recovery, successive
+finite-session turnover or whole-notebook termination. The implementation now separates exact-owned
+logical execution accounting from collection/member reconciliation and supports standing finite
+approval with narrowly qualified refusal/cooldown recovery. Its synthetic evidence is not live
+account next-admission or physical VM-destruction proof. A member final, unbound raw status,
+cancel-request acknowledgment, EOF or logical deletion alone does not release execution accounting.
+See [the logical terminal/refusal contract](design.md#managed-finite-sessions) and
+[standing configuration](development.md#standing-successive-finite-sessions).
 The separate native Intel-Mac service trial qualifies only its bounded local leaf scope.
 
 A separate Go agent is not required by Kaggle. Notebook-only execution of Python work with result/

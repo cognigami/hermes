@@ -42,10 +42,10 @@ The source recipes above produce the normal `dist/local/` commands; there is no 
    not runtime approval, and submission is not a scientific result.
 3. **Stop/join that controller; configure managed execution if approved.** Supply the verified
    Linux runtime references in the planning file and one explicit service file per existing owner
-   or finite preapproved request. Restart the same root with the two flags shown below. New plans
+   or finite preapproved request, or an explicit standing successive-batch approval. Restart the same root with the two flags shown below. New plans
    require `input_staging`; an existing owner may instead use qualified supplied `input`.
    Files are startup snapshots, not a hot-reload interface. Repeat `--kaggle-cpu-service-config`
-   for additional independently approved files; never generate an unbounded stream of plans.
+   for additional independently approved files. Use standing approval, not an external plan generator, for successive finite batches.
 4. **Observe application and owner separately.** Use `status RUN_ID` for acceptance/quiescence
    and `managed-status MANAGED_OWNER_ID` for staging/submission/collection/uncertainty. A raw ACK,
    notebook status, phase name or source pin is not acceptance. Read the
@@ -100,6 +100,70 @@ is `managed-` plus the lowercase SHA256 of the exact bundle-ID bytes (the rule i
 bundle/request identifiers rather than inventing another owner when a lookup fails. The offline
 inspector's `quiescent` result concerns local controller authority/owned children only, not Kaggle
 termination, output completeness or reusable external capacity.
+
+### Inspecting and repairing scheduling without code or database edits
+
+Use the same operator mTLS flags before each command. These are localized metadata operations;
+none downloads cloud files, cancels a provider session or changes a scientific result.
+
+```sh
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" unit-status "$RUN_ID" "$UNIT_ID"
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" resource-status "$HOST_ID"
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" resource-policy
+```
+
+`unit-status` supplies original spec identity, accepted candidate, owner/uncertainty, charged
+attempts and effective allowance, retained validation state, missing dependencies, qualified
+resource floors, approved profile candidates and localized blockers. Profile fit is not admission:
+current observations, other reservations, capabilities and actual limits still apply. Displayed
+candidate history is bounded; its inspection token includes the target's full candidate metadata,
+not historical payload bytes. Workflow waiting explanations reuse these current-stage facts;
+state remains active and independent valid work continues. A blocker is not a study stop.
+
+For an exceptional scheduling repair, copy the exact `spec_digest` and `inspection_token` from a
+fresh inspection into a private request file. The following is a template, not executable approval:
+
+```json
+{
+  "schema_version": 1,
+  "request_id": "<stable-new-repair-request-id>",
+  "run_id": "<original-run-id>",
+  "unit_id": "<original-unit-id>",
+  "spec_digest": "<exact-original-spec-digest>",
+  "expected_inspection_token": "<exact-current-inspection-token>",
+  "grant_attempts": 1,
+  "require_exclusive": false,
+  "reason": "<why this operational retry is authorized>"
+}
+```
+
+Run `hermes [TLS flags] unit-repair REQUEST.json`. `grant_attempts` is explicitly 0 or 1: an
+additional bounded future attempt, not a reset of attempts already charged. Optional `minimum`
+is a resource vector (`cpu_milli`, `memory_bytes`, `spool_bytes`) that cannot lower the existing
+minimum; `require_exclusive=true` monotonically requires a fitting approved exclusive profile.
+Neither grants new host capacity, removes immutable placement/capability restrictions nor rewrites
+issued allocations. If a needed profile is not approved, update policy first through
+`hermes [TLS flags] resource-policy POLICY_REQUEST.json` using the existing revision-checked
+`PolicyRequest`; normal admission still decides when it can run. Qualified resource recovery
+happens automatically when policy already supplies a valid path—this command is not a routine gate.
+
+A repair preserves counters, candidates, acceptances and data-loss history, clears only recognized
+operational scheduling reasons and re-enqueues the original eligible work. It rejects accepted
+work, any unresolved owner, retained candidates or domain rejection: do not recompute to bypass
+validation. Stale inspection fails atomically; inspect again, understand the change and use a new
+request ID. If a reply is lost, replay the **same request body and ID**; it cannot grant twice.
+No SQL, root deletion, new scientific unit IDs or cleared journals are needed or permitted.
+
+Use `hermes [TLS flags] validation-retry REQUEST.json` for an **exhausted operationally failed**
+retained candidate, not a scientific rejection. Its request has the same identity/token/reason,
+`candidate_digest` naming that exact candidate and a bounded `grant_attempts`. Positive cleanup of
+all relevant owned validator claims is required; live/uncertain validation cannot be cleared.
+Attempts and result history remain intact. A candidate with automatic attempts remaining needs no
+manual nudge; let ordinary validation recover. Successful publication/validation is still distinct
+from numerical acceptance and external execution bookkeeping.
 
 ### Explicit Darwin packages
 
@@ -846,9 +910,7 @@ inputs, ambiguous responses and rate limiting remain `Unknown`. Unsupported omit
 or numeric-string metadata also remains unknown; this does not claim those response forms are
 impossible. Recovery requires a durable exact `KnownExecution` candidate for versioned
 correlation; the managed wrapper below supplies it only from the original owner's retained hint
-or verified execution, not a new caller guess. There is no latest lookup, blind repush, idempotency-key or qualified
-`NotDispatched` guarantee. Raw complete/error/cancel statuses never establish terminal SDK or
-whole-environment exit.
+or verified execution, not a new caller guess. There is no latest lookup, blind repush or provider idempotency-key guarantee. The exact-owned terminal and opt-in narrow capacity-refusal policies below concern logical execution accounting, not terminal SDK inventory or whole-environment exit.
 
 Exact-version `ListKernelSessionOutput` supplies the full saved-relative path inventory, not the
 basename/size UI listing. `OutputEntry.Size` is optional: nil stays unknown, known zero stays zero,
@@ -933,7 +995,7 @@ still has no verified execution and retains the external slot. A hint's `Private
 the requested private execution, **not observed privacy**. It enables only exact-version resolve
 against the original pinned source; it is never promoted into observe/collection authority until
 normal correlation succeeds. Missing versions remain unknown: no latest discovery, blind repush
-or noncreation proof is invented. CPU `NotDispatched` and `Terminal=true` claims are rejected.
+or noncreation proof is invented. Only the exact clean decoded capacity refusal and fresh exact-owned terminal correlation described below may settle CPU execution-slot accounting; generic `NotDispatched`/raw terminal claims are rejected.
 
 For this exact static CPU pair, typed `ErrCursorExpired` durably checkpoints an empty cursor before
 returning an empty-page error. Ordinary raw/final ACKs and verified blobs are untouched. Restarting
@@ -972,24 +1034,19 @@ validation yielded `Accepted=1`, `Quiescent=true`, and the same **347-byte** res
 This establishes that bounded application/path, not universal mounted-version, account-capacity,
 process-tree or platform guarantees. Historical evidence belongs in
 [distributed-execution-discovery.md](distributed-execution-discovery.md); this guide is not a trial journal.
-The current release explicitly excludes automatic Kaggle external-slot recycling. Fresh plans must
-fit explicit available approvals; a held slot is not freed by acceptance or deletion.
+Successive finite sessions use the explicit standing mode below. Fresh plans must fit actual available approvals; acceptance or logical deletion does not release a held slot. Real-account successive-session turnover is not yet qualified.
 An empty flag constructs no CPU client/setup/cadence and reads no CPU configuration, authorization
 or CA file. Version and no-TLS inspection fast paths retain their existing behavior.
 
 The file is strict version-1 JSON, at most 1 MiB, read once from a non-followed, nonblocking regular
 file through the same opened descriptor. Unknown/duplicate fields and trailing JSON fail. Fields:
 
-- `schema_version: 1` and exactly one of `owner_id` (an existing controller managed-owner ID) or
-  `plan_request` (the shared `KaggleCPUPlanRequest` with explicit request/bundle identities, member
-  limit and absolute start/termination/handoff cutoffs). New-plan mode requires `input_staging`,
-  not a supplied input declaration tied to a not-yet-selected bundle;
+- `schema_version: 1` and exactly one of `owner_id` (an existing managed owner), `plan_request` (a `KaggleCPUPlanRequest` with explicit request/bundle identities, member limit and absolute cutoffs), or `standing` (the explicit successive-finite approval below). New-plan/standing mode requires `input_staging`, not a supplied declaration tied to an unselected bundle;
 - `interval_millis`: explicit positive, duration-representable service cadence;
 - `http`: required `origin` (HTTPS origin only), `owner` and `slug` (the notebook destination),
   `ca_file`, `authorization_file`, positive duration-representable `timeout_millis`,
   `max_source_bytes`, `max_output_bytes` and an explicitly present non-null `internet` boolean.
-  Optional `download_origins` adds only explicit signed-download origins. The existing CPU HTTP
-  constructor validates transport bounds/destination;
+  Optional `download_origins` adds only explicit signed-download origins. Optional positive `capacity_refusal_cooldown_millis` enables the narrow decoded non-admission policy; zero/omitted disables it for legacy modes. Standing mode requires this explicit positive value. The CPU HTTP constructor validates transport bounds/destination;
 - `input`: `ref` (exact private dataset owner/slug/version/private tuple), `bundle_digest`,
   `profile_digest`, `inventory` (existing artifact descriptors). This is the single supplied
   `ProvisionedCPUInput` declaration, checked by the shared `CPUInputBinding` validator;
@@ -1028,7 +1085,7 @@ add the required `bootstrap` object defined above, using actual published artifa
 approved paths/argv. Replace every angle-bracket placeholder. Do not add `owner_id` or `input`
 to this new-plan form. Its absolute cutoffs are fixed once, before first issuance; use separate
 service files with distinct preapproved request/bundle/notebook/dataset identities for additional
-finite plans. There is no continuous refill switch or default account allowance.
+finite plans, or select the standing mode below for automatic successive batches. Neither mode supplies live refill or a default account allowance.
 
 Automatic manifest paths are fixed: `hermes-agent` and `blobs/<artifact-digest>`. Under the approved
 mounted `bootstrap.input_root`, bind `agent_path` to the former and runtime `argv[0]` to its
@@ -1168,6 +1225,33 @@ checks pass. These local fixtures execute no actual cloud job. The separately au
 qualification above used normal service activation; configuring this interface itself grants no
 account, application/data-access, deployment or privileged-service permission.
 
+#### Standing successive finite sessions
+
+Select `standing` instead of `owner_id`/`plan_request` in the same service file. Keep the required transport, automatic-input and bootstrap configuration. This fragment is **not** a complete file:
+
+```json
+"standing": {
+  "service_id": "approved-synthetic-service",
+  "member_limit": 1,
+  "stop_after_millis": 300000,
+  "terminate_after_millis": 360000,
+  "handoff_after_millis": 420000,
+  "max_sealed_batches": 2
+}
+```
+
+The values are illustrative, not approved resources or provider entitlements. Durations must fit the actual approved CPU profile. `dispatch_until` is an optional absolute UTC cutoff for **new seals**. Optional positive `max_sealed_batches` counts every committed seal, even a later refused one; omission means no lifetime seal cap, not unlimited execution retries. Neither limit revokes old execution/collection rights. Standing mode requires the explicit planning configuration and positive `http.capacity_refusal_cooldown_millis`; no cooldown is guessed.
+
+Use exactly one `{sequence}` in each notebook `http.slug` and `input_staging.dataset.slug`, for example `synthetic-run-{sequence}` and `synthetic-input-{sequence}`. Use `{dataset_slug}` in `bootstrap.input_root`, for example `/kaggle/input/datasets/OWNER/{dataset_slug}`; bind agent/runtime paths under that same root. Only notebook/dataset identity/title, explicit bootstrap paths, runtime `argv[0]` and support-path values permit the documented tokens. Other argv, credentials/CA paths, origins, account/license, service ID, agent version and saved-working root are literal. There is no shell or whole-file JSON templating. Supply disjoint notebook/dataset namespaces for separately approved services.
+
+All files/auth/CA/clients and the longest sequence rendering are checked before any runner starts. The original template digest and approval are frozen in owner metadata; restarting with a changed template/approval is rejected, not used to rerender old work. Keep the same root/configuration. Each new ordinal seals its own finite rights once in the existing transaction/cache; empty-ready, occupied capacity and cooldown waits consume no ordinal/window. Lost replies recover the original cached owner/bounds. One issuer plus a fixed transfer-width advancer pool handles indexed due owners; old collection-pending owners do not each create a permanent goroutine.
+
+Only exact verified execution status `COMPLETE`, `ERROR` or `CANCEL_ACKNOWLEDGED`, followed by fresh exact-version/source/private/input/CPU/internet correlation, releases execution-slot accounting. `CANCEL_REQUESTED`, missing/numeric/default/unknown status, unverified hints and failed correlation do not. A can remain collection-pending with its members protected while B seals independent work.
+
+With the explicit cooldown enabled, only a clean decoded application error exactly `Maximum batch CPU session count of 5 reached`, zero/omitted kernel/version, empty ref/URL and no invalid-source identity qualifies as non-admission. The number five is not a configured quota. HTTP429, a timeout/lost response or any independent read/decode/Close failure remains uncertain and held. Qualified refusal closes that original attempt without a fake final/loss/scientific verdict, refunds only its never-admitted reservation charge once, and gates fresh batches by the original absolute cooldown across all refused owners. A new ordinal is a genuinely new request; the refused owner is never reset to staged/resubmitted. Restart does not extend the cooldown. Input/dataset metadata may still exist and is not automatically deleted.
+
+These policies have local synthetic tests; they do not establish physical VM destruction, available account capacity or a live A-to-B cloud qualification. Missing saved output is not permission to release members/recompute. Its automatic-versus-operator retirement policy remains undecided; independent work continues meanwhile.
+
 #### Managed status and input recovery
 
 `dist/local/hermes ... managed-status MANAGED_OWNER_ID` performs one read-only, operator-mTLS
@@ -1182,7 +1266,8 @@ Read the two status views together:
 | Observation | Meaning and action |
 | --- | --- |
 | Run `accepted=1`, `quiescent=true` for a one-unit run | Ordinary result bytes passed its pinned application validator and execution reconciliation. Keep acceptance distinct from owner progress. |
-| Owner `phase=collecting`, `slot_held=true`, `execution_terminal=false` after acceptance | Expected for the qualified CPU path; **not a failed study**. External termination and reusable capacity remain unproved. `collection_complete=false` may persist without such proof. |
+| Owner `phase=collecting`, `slot_held=true`, `execution_terminal=false` after acceptance | Execution has not met the exact-owned terminal policy. This is not a failed study; retain ownership and continue observation/collection. |
+| Owner `execution_terminal=true`, `slot_held=false` with collection still pending | Logical execution accounting is released. Existing members remain protected; independent eligible work may use approved slots. No physical VM or next-admission guarantee follows. |
 | `candidate_execution` without `execution` | Retained exact hint, not verified source/input/private execution. Preserve the pin/hint and original IDs; do not push again. |
 | Positive `input` while `phase=stage_intent` | Metadata identity observed, not readiness; source must still be absent. Do not fabricate source or skip staging. |
 | `last_error`, HTTP429, unknown upload/create/submit, or an unapproved origin | Preserve root/config/rights and inspect safe diagnostics. Uncertainty is not non-dispatch. Generic pending readiness may resolve through read-only observation; a prior incomplete effect is not replayable. |
@@ -1205,8 +1290,25 @@ acknowledged inputs may resume read-only exact-version inspection; already verif
 prefixes survive ordinary collection errors. Scientific validation failures, conflicts, data loss
 and uncertain ownership require their actual recovery policy, not a different cloud identity.
 Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
-use only separately authorized provider/operator procedures. Automatic external-slot recycling is
-excluded from this release, including after manual logical deletion.
+use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal policies release execution accounting; manual logical deletion is not such evidence.
+
+#### Operator-local saved-output download requests
+
+For an explicitly chosen existing CPU owner whose verified exact execution still needs collection:
+
+```sh
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" \
+  request-download "$MANAGED_OWNER_ID" "$PRIVATE_DESTINATION_DIR" "$PRIVATE_ACTION_FILE"
+```
+
+Supply an existing current-operator-owned private destination directory and a canonical absolute action-file path with an existing private owned parent. The file and its stable `.lock` are regular mode-0600 files; directories must grant no group/other access. Symlink files, unsafe modes/ownership, malformed/full files, conflicting destinations and a held lock fail without replacing the request file. Repeating the same identity/destination preserves the existing request and human state; other requests are preserved.
+
+This command reads only managed owner, original finite bundle and final-ACK metadata. It does not read provider errors/payloads, contact Kaggle or create server work. A candidate hint is insufficient: the original verified execution/source pin and exact bundle identity must match. Full original-member final ACKs suppress a spurious request before any file write.
+
+The aggregate schema-1 JSON file contains `actions` with deterministic identity, unsigned notebook-page URL, **exact execution version**, source/bundle identity, destination and `human_state`. Output prints plain `Notebook:`, `Version:`, `Destination:` and `Requests:` strings, not Markdown hyperlinks. `inventory_known=false` and `needed_outputs=null` honestly mean saved output names are unknown; input blob names are not result references. This is an explicit operator request, not an automatic HTTP429 threshold or a server scheduler/task ledger.
+
+A human/tool may monitor the file and change `human_state` from `outstanding` to `downloaded` or `resolved`, preserving its other fields. Those states are advisory: they do not prove ingress, acceptance, a final or slot release. Retrieve the specified **version**, preserving the original finite saved-output layout, then use ordinary `hermes [TLS flags] finite-import DESTINATION_DIR`. Existing identity, digest, resource, final and application-validation rules still apply. A download marker cannot authorize recomputation of missing work.
 
 ## Local fake managed-session library (S7 prerequisite)
 

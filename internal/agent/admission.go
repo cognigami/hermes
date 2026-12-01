@@ -14,6 +14,7 @@ import (
 type reservation struct {
 	allocation          contracts.Allocation
 	issued              contracts.HostBudget
+	inputKeys           []string
 	admitted, quiescent bool
 }
 type admission struct {
@@ -82,7 +83,11 @@ func (m *admission) register(j journal) error {
 		}
 		issued = *j.Work.Budget
 	}
-	m.entries[a.AssignmentID] = reservation{allocation: a.Allocation, issued: issued, admitted: j.AllocationAdmitted, quiescent: j.Quiescent && !j.Uncertain}
+	var inputKeys []string
+	for _, ref := range workInputs(j.Work) {
+		inputKeys = append(inputKeys, "blob/"+ref.Digest)
+	}
+	m.entries[a.AssignmentID] = reservation{allocation: a.Allocation, issued: issued, inputKeys: inputKeys, admitted: j.AllocationAdmitted, quiescent: j.Quiescent && !j.Uncertain}
 	return nil
 }
 func (m *admission) remove(id string) { m.mu.Lock(); defer m.mu.Unlock(); delete(m.entries, id) }
@@ -137,12 +142,6 @@ func (m *admission) try(id string) (bool, error) {
 	if !ok {
 		return false, errors.New("assignment not registered for admission")
 	}
-	if e = target.allocation.Validate(); e != nil {
-		return false, e
-	}
-	if target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
-		return false, nil
-	}
 	var active []string
 	for id := range m.entries {
 		active = append(active, id)
@@ -151,6 +150,27 @@ func (m *admission) try(id string) (bool, error) {
 	if e != nil {
 		m.failure = e
 		return false, e
+	}
+	ok, e = m.fitsLocked(id, capacity, snapshot)
+	if e != nil || !ok {
+		return ok, e
+	}
+	target.admitted = true
+	m.entries[id] = target
+	return true, nil
+}
+
+// Caller holds the one host admission mutex, including prospective spool checks.
+func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot spoolSnapshot) (bool, error) {
+	target, ok := m.entries[id]
+	if !ok {
+		return false, errors.New("assignment not registered for admission")
+	}
+	if err := target.allocation.Validate(); err != nil {
+		return false, err
+	}
+	if target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
+		return false, nil
 	}
 	// Approval rights are immutable per issued receipt. Current defaults cannot
 	// revoke old work or lend its entitlement to a new revision. Native usage
@@ -202,11 +222,9 @@ func (m *admission) try(id string) (bool, error) {
 			futureSpool += headroom
 		}
 	}
-	if !used.Fits(rights.Approval.Limits) || !used.Fits(capacity.Resources) || futureSpool > capacity.AvailableSpoolBytes {
+	if !used.Fits(rights.Approval.Limits) || !used.Fits(capacity.Resources) || snapshot.PendingBytes > capacity.AvailableSpoolBytes || futureSpool > capacity.AvailableSpoolBytes-snapshot.PendingBytes {
 		return false, nil
 	}
-	target.admitted = true
-	m.entries[id] = target
 	return true, nil
 }
 func (r *runner) waitAdmission(ctx context.Context) (bool, error) {

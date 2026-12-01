@@ -119,6 +119,9 @@ func CheckLocalQuiescence(root string) LocalQuiescence {
 	if e = contracts.Decode(bytes.NewReader(b), &inventory); e != nil || inventory.SchemaVersion != 1 || len(inventory.Entries) > maxActiveJournals {
 		return fail("invalid active inventory")
 	}
+	if inventory.Receiving != nil {
+		return fail("incomplete first receive requires original exact assignment replay")
+	}
 	if !inventory.Reconciled {
 		return fail("host inventory has not established reconciliation")
 	}

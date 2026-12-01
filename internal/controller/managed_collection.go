@@ -229,7 +229,13 @@ func managedReadMetadata(ctx context.Context, provider kaggle.Provider, ref kagg
 	if len(b) > contracts.MaxMetadataBytes || (size != nil && int64(len(b)) != *size) {
 		return fmt.Errorf("%w: provider metadata truncated/oversized", ErrManagedInvalid)
 	}
-	return contracts.Decode(bytes.NewReader(b), dst)
+	err = contracts.Decode(bytes.NewReader(b), dst)
+	if provider.Kind() == kaggle.CPUHTTPProtocol {
+		// Only this known remote-response boundary can classify a truncated
+		// representation; local/fake decode errors retain their original policy.
+		return kaggle.CPUOutputMetadataError(err)
+	}
+	return err
 }
 func (c *Controller) importManagedCandidate(ctx context.Context, owner ManagedSession, provider kaggle.Provider, envelope contracts.FiniteBundleEnvelope, ack contracts.FiniteImportAck, name string, report contracts.CandidateReport) (contracts.FiniteImportAck, error) {
 	digest, err := contracts.Digest(report.Candidate)

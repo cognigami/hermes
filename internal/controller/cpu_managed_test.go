@@ -27,6 +27,7 @@ type cmFixture struct {
 	saves, gets, blobReads atomic.Int64
 	correlate              atomic.Int64 // 0=429, 1=exact, 2=wrong version
 	expire                 atomic.Bool
+	numericStatus          atomic.Bool // Numeric enum alone is deliberately unqualified.
 	mu                     sync.Mutex
 	savedSource            string
 	files                  map[string][]byte
@@ -126,7 +127,11 @@ func (f *cmFixture) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(map[string]any{"metadata": map[string]any{"id": 99, "ref": "owner/private-managed", "currentVersionNumber": version, "isPrivate": true, "enableGpu": false, "enableTpu": false, "enableInternet": false, "datasetDataSources": []string{"inputs/qualified-private"}}, "blob": map[string]any{"source": source, "language": "python", "kernelType": "script"}})
 	case "GetKernelSessionStatus":
-		reply(map[string]any{"status": "COMPLETE"})
+		if f.numericStatus.Load() {
+			reply(map[string]any{"status": 2})
+		} else {
+			reply(map[string]any{"status": "COMPLETE"})
+		}
 	case "ListKernelSessionOutput":
 		var request map[string]any
 		json.NewDecoder(r.Body).Decode(&request)
@@ -165,8 +170,9 @@ func cmAdvance(t *testing.T, c *Controller, fixture *cmFixture, setup ManagedCPU
 	msDue(t, c, fixture.owner.ID)
 	return c.AdvanceKaggleCPUSession(context.Background(), setup, collect)
 }
-func TestManagedCPUOneSaveCandidateRestartPinnedSourceAndMemberFinalNotSlot(t *testing.T) {
+func TestManagedCPUOneSaveCandidateRestartPinnedSourceAndUnqualifiedStatusKeepsSlot(t *testing.T) {
 	f := cmNew(t)
+	f.numericStatus.Store(true) // Neither this raw enum nor member finals qualify terminal execution.
 	ctx := context.Background()
 	owner, e := cmAdvance(t, f.f.c, f, f.setup, f.f.c.CollectManagedOutputs)
 	if e != nil || owner.Phase != ManagedStaged || owner.PreparedSource == nil {
@@ -223,9 +229,10 @@ func TestManagedCPUOneSaveCandidateRestartPinnedSourceAndMemberFinalNotSlot(t *t
 		f.names = append(f.names, name)
 	}
 	f.mu.Unlock()
+	beforeObservation := f.gets.Load()
 	owner, e = cmAdvance(t, c, f, changed, c.CollectManagedOutputs)
-	if e != nil || owner.ExecutionTerminal || !owner.SlotHeld || owner.Phase != ManagedCollecting {
-		t.Fatal("rawCOMPLETE became termination", owner, e)
+	if e != nil || owner.ExecutionTerminal || !owner.SlotHeld || owner.Phase != ManagedCollecting || f.gets.Load() != beforeObservation {
+		t.Fatal("unqualified numeric status manufactured terminal proof or fresh correlation", owner, e)
 	}
 	owner, e = cmAdvance(t, c, f, changed, c.CollectManagedOutputs)
 	if e == nil {

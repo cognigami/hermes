@@ -95,12 +95,7 @@ func workflowStatus(tx *sql.Tx, id string) (contracts.WorkflowStatus, error) {
 	return s, err
 }
 func (c *Controller) WorkflowStatus(ctx context.Context, id string) (contracts.WorkflowStatus, error) {
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return contracts.WorkflowStatus{}, err
-	}
-	defer tx.Rollback()
-	return workflowStatus(tx, id)
+	return c.readWorkflowStatus(ctx, id, false)
 }
 func (c *Controller) ControlWorkflow(ctx context.Context, r contracts.WorkflowControl) (contracts.WorkflowStatus, error) {
 	var out contracts.WorkflowStatus

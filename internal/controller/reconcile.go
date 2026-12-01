@@ -161,6 +161,10 @@ func (c *Controller) reconcileTerminal(tx *sql.Tx) error {
 				}
 			}
 			reason := ""
+			limit, e := c.unitRetryLimit(tx, r.run, id)
+			if e != nil {
+				return e
+			}
 			loss := 0
 			if accepted == 0 {
 				if pending > 0 {
@@ -170,7 +174,7 @@ func (c *Controller) reconcileTerminal(tx *sql.Tx) error {
 					reason = "retained domain rejection: retry policy required"
 				} else {
 					loss = 1
-					if attempts >= c.cfg.MaxAttempts {
+					if attempts >= limit {
 						reason = "attempt budget exhausted"
 					}
 				}

@@ -4,32 +4,41 @@
 
 This is the implementation handoff and temporary task ledger. The local Python, supplied-input
 Kaggle and automatic-input normal-command example paths pass within their recorded S7/S10 scopes.
-The operator has approved local wrap-up and accepted automatic external-slot recycling as excluded
-from this release. Completion of this slice does not certify every platform or deployment.
+The operator has approved local implementation of Perry's failure-driven review. Successive finite
+Kaggle notebooks under standing approved limits are required; live refill of a running notebook is
+not. This supersedes the earlier blanket recycling exclusion, not the evidence/ownership safeguards.
+Completion of a slice does not certify every platform or deployment.
 [Design](design.md) owns architecture, identities, state transitions and operating contracts;
 [this plan](implementation-plan.md) owns delivery sequence and temporary task status.
 [Coordination](COORDINATION.md) owns delegation, launch, messaging and review rules.
 If implementation exposes a contract problem, resolve it in the design rather than silently changing it here.
 
-**Current authority: local wrap-up only.** The operator has approved final documentation, human/AI
-usage instructions, recording reviewed changes and removal of owned retired private trial files,
-while preserving the result, credentials, original artifacts and shared caches. No further provider
+**Current authority: local implementation, synthetic regression tests, review and documentation.**
+The operator approved the reported recovery/credential/storage fixes and confirmed autonomous
+successive finite-session operation as required. Scope decisions for standing planner approval,
+localized operational blockers, scheduling-repair controls and a monitorable manual-retrieval
+request file are being settled below. There is no generic study stop on notebook/unit failure. The operator also permits implementation questions to the named Perry review
+session; that is not authority to inspect/operate a study or contact other Perry agents. No provider
 request, cloud run, deployment, privileged command or other-host operation is included. The bounded
 Intel-Mac installed-service trial passed and both temporary services were uninstalled; retained
 native evidence stays preserved. Its November 30 **10:30 p.m. Eastern** deadline is historical,
 not a daily cloud deadline. Agent `sudo` is unavailable; never reroute it through another tool.
 
 The automatic-input normal-command example now passes end to end (discovery §23), following earlier
-supplied-input qualifications (§§17–19). The operator explicitly accepted **automatic Kaggle external-
-slot recycling as unsupported/out of scope for this release**. The concrete deferred work is below;
-more happy-path runs do not prove its missing provider guarantee. The coordinator alone owns any
+supplied-input qualifications (§§17–19). The earlier exclusion conflated live refill and successive finite-session turnover. The operator
+has now required the latter. Exact owned logical provider execution terminal state may settle
+execution-concurrency accounting; it is not physical VM-destruction proof, a science result or a
+guarantee of immediate re-admission. Independent result/final/uncertain-member reconciliation stays
+mandatory. More happy-path runs alone do not establish a provider guarantee. The earlier C1–C4
+support-only gate below is superseded by S11's concrete implementation/evidence work. The coordinator alone owns any
 separately authorized provider/credential operation. Never retry unknown Start/PUT/Create/Save,
 renew old windows, infer capacity from completion/deletion or resurrect cleaned trial resources.
 The selected path retains the Go finite agent and image Python; no interpreter copy, translation,
 agent-free backend, production-data access or broader deployment certification is implied.
 
-Perry access/contact, scientific/study data, sibling-agent contact, other hosts, reboot/logout and
-unrelated deployments remain outside authority. Reuse existing workers for bounded disjoint work;
+Except for the named read-only Perry implementation-review discussion, Perry access/contact,
+scientific/study data, sibling-agent contact, other hosts, reboot/logout and unrelated deployments
+remain outside authority. Reuse existing workers for bounded disjoint work;
 no fresh agent launch is needed. Preserve original artifacts, historical trial settings/packages,
 user data, shared caches, retained native trial evidence and unrelated files.
 Before any Perry access, integration or contact, consult the operator; never use a running study as a
@@ -41,6 +50,54 @@ immutable artifacts, native macOS coordinator and LAN Mac agents, plus managed f
 Windows/WSL execution and GPU admission are deferred; compilation alone never admits a platform.
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
+
+## S11 — Perry failure-driven recovery and finite-session autonomy
+
+Findings were static traces, not newly reproduced failing regressions. Reproduce each meaningful
+failure with focused synthetic controls, make minimum changes and preserve independent fatal
+causes. Safe preservation alone is not the autonomous recovery end state. No live test or study
+is authorized by this task.
+
+| Slice | Write ownership | Acceptance / current state |
+|---|---|---|
+| Assignment-local failure isolation and prelaunch no-start | Existing agent worker: `internal/agent/**` | After positive exit/reconciliation/delivery/FINAL ACK/durable FinalSent, ordinary assignment failure retires A without interrupting healthy B. Host/storage/ownership/cleanup failures still stop. Retain real cause and retry policy |
+| Known input/materialization storage | Agent worker; controller worker: `resource_usage.go`, `finite_reservation.go` | Reserve physical missing-cache/materialization demand before reads/writes. Controller has no per-digest host-cache inventory: conservative deduplicated cold floor, prospective selected-member union and sufficient already-approved profile. Agent remains cache-aware and authoritative before I/O; no general filesystem-quota claim |
+| Receive/no-start crash recovery | Agent worker | Durable exact first-receive intent may complete that no-start transition on reopen; a missing started journal is never inferred quiescent |
+| Validator graceful cancellation | Controller worker: `validation.go`, cancellation tests, necessary startup handling | Refund/requeue only original pure caller cancellation after positively joined cleanup. Internal timeout and independent fatal/SQL/cleanup causes remain charged. Three real interrupted-child restarts must not strand retained valid output |
+| Remote read containment and download privacy | Existing foundation worker: `kaggle/cpu_http*.go`, `cpu_service.go`, focused tests | Static safe errors retain original causes; actual remote/truncated-response origins are isolated per owner, not global EOF suppression. Capability-bearing download errors never reach public LastError. Local storage/SQL/independent Close failures stay loud |
+| Successive finite-session turnover | Coordinator: managed lifecycle, provider policy after transport lane freezes, planning caller/configuration | Separate exact owned logical execution terminal from result collection. Qualified terminal releases only execution-slot accounting; collection/final/uncertain-unit rules remain independent. Narrow positive capacity refusal has durable cooldown; generic429/lost replies do not prove non-dispatch. New genuine batches get new fixed rights under standing approval, never renew old attempts |
+| Localized blockers and human retrieval requests | Coordinator retains interfaces; read-only proposals supplied | Operator rejected generic study/workflow stop for unit/notebook failure. Add truthful metadata-only unit/dependency blockers and current-stage waiting explanation; keep independent eligible work running. Study stop remains application/operator-owned. Separate monitorable plain-URL/version/destination requests retain ordinary verified import |
+| Scheduling inspection and repair | Coordinator interface; existing foundation worker investigates normal API/CLI | Operator requires inspect/repair/clear/resubmit for scheduling errors without code changes. Preserve accepted results, original unit/spec identity and historical attempts; never clear live/uncertain ownership. Explicit bounded retry grants/monotone future resource floors under current approvals, not routine manual recovery or policy inflation |
+| Application metadata boundary guidance | Coordinator docs | Expose atomic immutable units/validator/continuation; do not wrap a whole legacy resume driver, reconstruct completed contexts or hash historical payloads during routine metadata lookups |
+
+Current disjoint implementation lanes are agent lifecycle/storage, controller admission/validation,
+and remote transport/error privacy. Coordinator owns contracts, finite-session policy, integration,
+all authoritative docs and VC. One assembled build/lint/fresh-full gate after the stable slice;
+focused regressions while lanes work. Reuse existing reviewers; no new agents needed.
+
+**Scope decisions:** successive finite sessions automatically consume eligible work within standing
+explicit resources/concurrency and any actual cumulative limits, with no invented default lifetime
+submission cap. Finite request identities/windows are fixed once issued; a genuinely new batch is
+not recovery of an old unknown attempt. A notebook/unit with an approved recovery path must be
+rescheduled, using sufficient/exclusive resources where indicated rather than the known inadequate
+allocation. Aggregate occupied capacity, collection delay and uncertain ownership are waits.
+Irrecoverable input, exhausted policy and rejected results are localized unit/dependency blockers,
+not study-level verdicts. Do not add a generic automatic workflow STOP; application policy/operator
+owns that decision while independent valid work continues. When nothing is runnable, explain why.
+Operator repair must be normal, bounded and idempotent without code/SQL edits or science changes.
+The implemented human-action file is operator-local advisory task information, not another scheduler. Explicit `request-download` records verified exact execution identity and plain URL/version/destination; no automatic HTTP429 trigger or server task ledger is introduced. No remote request or scientific
+branching is authorized by this implementation scope.
+
+### S11 gated local outcome
+
+The recovery/inspection/download and standing finite-session slice is implemented, source/control-reviewed and locally gated. Its scoped behavior is in design/development; it is not cloud/study/deployment qualification. Unrelated files and original trial/credential/artifact state remain preserved.
+
+- Final assembled **build** `1796224170038`, **lint/vet** `1796224176025`, and **full test suite** `1796224216330` pass. Controller ran fresh 248.466s, controller commands 13.060s, agent commands 1.428s and staged workflow 4.642s; agent, artifacts, contracts, provider, packaging, platform and operator CLI packages used Go's cache. Agent's separate final post-fix package ran fresh 26s (`1796224112289`); scoped lint `1796224059088` passed. Six Python checks pass (1.028s), native Python acceptance passes (0.618s), and Darwin/arm64 commands compile only.
+- The preceding full gate `1796223012103` **failed**. Focused correction reproduced the typed-resource unit failure (prepare passed; unit 18.69s failed) and then proved automatic sufficient/exclusive retry in both phases (9.26s combined). Only an exact resource-stop primary plus successful owned cleanup SIGKILL and its matching observed exit suppresses that expected wait result; independent failures stay loud. Strict deadline grant/witness assertions now use initially declared finite startup allowances, with a separate real ready-after-original-cutoff/no-grant proof. Three old CPU fixtures were updated to retain numeric/unbound/failed-correlation negatives and positively permit exact correlated logical release without releasing uncertain members. These fixes received independent source/control clearance.
+- Standing runtime fixture passes normal loader/entry→real local TLS A-to-B turnover, pending collection/member protection, cap completion without stopping recovery, cancel/join and same-root restart without repeated uploads/Save or renewed pins/windows. It executes inert catalog bytes, not an agent/application or cloud job. Early cancellation/provider-context controls do not claim deterministic reproduction of the metadata after-BeginTx race; that narrow correction has source clearance. Production Atomic SQL/elapsed-cooldown fixtures are distinct from test-only lost-reply commit seams.
+- Manual-download final negative controls passed command package 2.6s (`1796182947172`) and vet (`1796182946208`). A prior controller-command attempt (`1796222498224`) failed an existing SIGTERM watchdog; its cause remains unproved. A clean package rerun and the later fresh assembled command run passed; neither erases that failure evidence.
+- Authoritative docs and usage are updated. Documentation check passed 86 internal links/anchors and code fences, skipping 22 outside-repository references without reading them.
+- **Still undecided:** missing-output retirement must be operator-only or explicitly opt-in after a configured collection deadline. No member release/reexecution follows merely from a free logical execution slot. Real-account successive-session qualification, physical VM teardown, hard memory/OOM, study-data and deployment remain unqualified/unauthorized. No new lifetime notebook cap, live refill or scientific verdict was invented.
 
 ## Coordinator operating model
 
@@ -98,7 +155,7 @@ Dependencies mean integrated, reviewed behavior, not merely an interface stub.
 | S10-Config | Explicit automatic-input command service setup | Reviewed local Stage/factory library | existing provider worker (configuration/deferred renderer); existing controller worker (local HTTPS/production-entry tests); coordinator (integration/docs) | Implemented and source/fixture reviewed. Strict mutually exclusive `input`/`input_staging` configuration uses one original sealed owner and bootstrap agent identity; current ready/staged phase gates rendering. Local HTTPS plus actual run() child tests prove pending-input stop/restart, inspection-only recovery, pin-before-single-Save, opaque recovery, original bounds and held slots. Focused command tests pass fresh (3.897s), full suite passes with cache, and full controller rerun passes fresh (215.947s). Build/lint, Python/native acceptance and arm64 compile pass. Local entry/restart scope only; S10-Live separately establishes the real automatic example, not execution from an installed controller service |
 | S10-Remainder | Explicit multi-owner partial-result/remainder proof | Existing planning/final/candidate APIs; reviewed automatic fixed-owner service | existing controller worker (new synthetic integration tests); coordinator (contracts/integration) | Complete and source/measurement reviewed, test-only. Bound partial final plus actual native validation preserve accepted/pending/interrupted distinctions; only never-started remainder enters a distinct available slot. Lost planning ACK/restart replay preserves owner/rights/counts/charges. Positive eligibility controls prove held-slot cap and sticky uncertainty remain authoritative despite raw COMPLETE/EOF/finals. Focused cases and full suite pass (controller 211.300s fresh). No scheduler/replacement manager, capacity release, renewed windows or inferred run/workflow filter |
 | S10-Issuance | Minimal finite preapproved planning caller | Existing request replay/selector/planner and fixed-owner service | existing controller worker (narrow planning validation/expiry); existing command worker (frozen configuration/thin caller); coordinator (contracts/integration) | Implemented and combined correctness/engineering source reviewed. Explicit `plan_request` XOR `owner_id`; repeat the existing flag for at most 64 frozen entries using existing planning limits. Metadata preflight, hard-before-cap diagnostics, exact wait outcomes, cache-first replay/current-owner bind, original cutoffs and joined loops are covered. Real-cutoff replay, two independent entries, bad later credentials/server TLS and SIGTERM fixtures pass. Build/lint/full suite pass (controller 218.524s fresh; command focused 6.552s fresh, then cached). No new ledger/selector/allocator, sliding window or capacity reuse; no account operation authorized |
-| S10-Capacity | External-slot recycling follow-up | Existing strict no-release contract; provider clarification | coordinator; operator for support contact | Deferred and explicitly excluded from this release. Bounded SDK investigation is complete (§21), not an invitation to repeat it. Next action is the exact support question and endpoint/field GO/NO-GO table below; no implementation or live trial until its missing contract is established |
+| S10-Capacity | Historical external-slot follow-up | Earlier strict no-release contract | coordinator | Historical exclusion/support-only proposal superseded by S11's operator-approved logical terminal/refusal policy. Discovery §21 remains evidence of unproved physical teardown/cancel identity guarantees, not a prerequisite for logical accounting. No live trial is authorized |
 | S5-Stop | Bounded native launchd removal | Operator-run current-Mac service trial | existing command worker (minimal wait/tests); coordinator (integration/operator evidence) | Corrected successful bootout followed by still-registered observation using at most ten 0.1-second known-state waits. Unknown/stuck still fails, one bootout, unchanged inspector/deletion gates and 4s leaf proof. Source review, build/lint/full suite and the corrected operator-run native trial pass. Final temporary services uninstalled; state retained (§22) |
 | S9-Status | Safe managed-session operator status and failed-PUT diagnostic | Existing public owner projection and one-shot PUT | existing source worker; coordinator | Implemented, source/fixture reviewed and gated: mTLS operator-only metadata GET, strict identity-checked CLI and one safe numeric/boolean log at actual failed PUT, not checkpoint replay. No private state/payload/provider probes; original error causes unchanged |
 | S10-Live | Automatic-input normal-command Python/Kaggle qualification | S10-Issuance, S9-Status, exact observed wire checks | coordinator; existing source/measurement reviewer | Passed one unchanged NumPy example: automatic upload/private-v1 preparation, Save/correlation/collection/native validation, accepted=1/quiescent with no failures/manual import. Result exactly matches the prior 347-byte output. Logical cloud deletion acknowledged; five owned local trial/probe roots cleaned after safe evidence retention. Evidence/provenance/earlier failures are in §23. General mounts/version guarantees and slot recycling are not inferred |
@@ -115,8 +172,7 @@ it proves one working application packaging option, not a Kaggle requirement for
 managed submission/correlation/collection now passes in both supplied-input library and normal
 compiled-command scope. The current Mac's bounded installed-service trial and automatic-input normal-command example also
 pass. Other-target/LAN qualification and application-specific compatibility remain separate work;
-automatic external-slot recycling is an accepted exclusion with a concrete deferred support gate,
-not a reason for more isolated binary probes or blind cloud runs. Current backend selection and limits are in design §12.
+the earlier blanket recycling exclusion is superseded by S11. Physical teardown and live-account successive-session qualification remain unproved; neither a local fix nor the historical support proposal authorizes blind cloud runs. Current backend selection and limits are in design §12.
 
 Deliver S2 early, then harden its real end-to-end path rather than prebuilding a framework.
 After S3, S4/S5 and S6 can proceed in lanes with disjoint ownership; reserve shared agent/controller
@@ -291,10 +347,13 @@ General mount/version guarantees, upload resume, automatic replacement and exter
 are not inferred. Unknown prior effects stay unknown and original windows stay fixed. Removing
 retired isolated test files after evidence retention is not a procedure for freeing live capacity.
 
-### S10-Capacity — Concrete deferred external-slot recycling work
+### S10-Capacity — Superseded support-only proposal
 
-**Status: unsupported and explicitly excluded from this release. No work below is started or
-provider contact authorized by wrap-up.** The bounded pinned-SDK investigation in discovery §21
+**Historical sequencing, superseded by S11:** the operator has clarified that successive finite
+sessions are required and only live refill is excluded. Physical VM teardown and numeric cancel-
+session mapping are not prerequisites for logical execution-concurrency accounting. The earlier
+support-only GO/NO-GO below is retained as a proposed route to stronger cancellation guarantees,
+not a current gate or permission to contact a provider. The bounded pinned-SDK investigation in discovery §21
 is already complete. More successful computations cannot prove a release guarantee; repeating
 broad SDK research is not the next task. The missing dependency is a specific provider contract.
 
@@ -382,8 +441,7 @@ The corrected operator-run current-Mac installed-service trial now passes its bo
 reboot/login, agent-crash and arbitrary descendant evidence is not supplied by this trial. Finite preapproved callers now issue explicit new owners under existing
 bounds, but full replenishment/rollover still lacks qualified external-capacity reuse. Bounded public SDK/MCP
 inspection found cancellation and diagnostic leads but no sufficient release guarantee (§21);
-full automatic rollover remains deferred and unqualified. The operator has accepted recycling as
-an exclusion from this release; C1–C4 above exclusively own that deferred work, not a current §15 gate.
+that historical S10 checkpoint did not qualify automatic rollover. S11 supersedes the blanket exclusion/C1–C4 sequencing with logical terminal/refusal implementation; physical teardown and live turnover remain unqualified.
 The automatic-input example subsequently passed S10-Live with the final gates recorded above;
 this does not change the external-session evidence boundary.
 Run the design §15 behavioral scenarios across integrated paths, not isolated mocks alone: controller outage,
@@ -417,11 +475,15 @@ questions have one home in [design §16](design.md#deferred-follow-ups-dedicated
 > The reviewed automatic-input normal-command Python/Kaggle example now passes without manual
 > import, as does the bounded Intel-Mac installed-service trial. Source gates pass; arm64 is
 > compile-only. General applications, other hosts/LAN, reboot/login, agent crash and hard containment
-> remain unqualified. Automatic external-slot recycling is explicitly excluded from this release.
-> Its next action is C1's exact provider-support question and GO/NO-GO table, not more happy-path
-> runs or broad research. C2–C4 require its answer and separate implementation/live authority.
-> Current release is local wrap-up only: documentation, reviewed commit and authorized retired-test
-> cleanup. No provider call, support contact, deployment, privilege, Perry/data access or new agents.
+> remain unqualified. Operator approved S11's local recovery fixes, successive finite-session
+> turnover (not running-notebook refill), localized blockers and normal scheduling inspection/repair.
+> The earlier blanket recycling exclusion/support-only gate is superseded: logical exact-owned
+> provider terminal accounting is not physical VM destruction or guaranteed next admission. Keep
+> member/result/retry authority separate, positive refusal narrow and original attempts immutable.
+> Standing finite approval and recovery fixes pass local synthetic integration/review and assembled gates. Missing-output retirement policy remains undecided; do not infer member release from a free execution slot.
+> Current authority is local synthetic implementation/tests/review/docs, plus questions to the named
+> Perry implementation-review session only. No provider/account call, support contact, deployment,
+> privilege, running-study/data access, other sibling-agent contact or new agents.
 > Preserve original binaries, shared credentials/caches, retained native trial evidence and unrelated
 > files. Never reset state or renew an old request to bypass uncertainty or held capacity. User-facing
 > results and provenance are retained under `dist/qualification/kaggle-auto-181578c90a8a/` and §23.

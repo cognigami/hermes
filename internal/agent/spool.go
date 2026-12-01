@@ -21,17 +21,23 @@ import (
 // The caller holds host authority and tracks subsequent worktree writes. It
 // charges logical retained regular-file bytes, not a hard filesystem quota.
 type spool struct {
-	mu    sync.Mutex
-	root  string
-	fs    *os.Root
-	db    *sql.DB
-	store *artifacts.Store
+	mu sync.Mutex
+	// Cancellable ownership of one immutable input acquisition attempt. It is
+	// not an admission/index lock and carries no capacity or retry authority.
+	inputIO chan struct{}
+	root    string
+	fs      *os.Root
+	db      *sql.DB
+	store   *artifacts.Store
 }
 type spoolSnapshot struct {
 	TotalBytes  int64
 	ClosedBytes int64
 	Revision    int64
-	OwnedBytes  map[string]int64
+	// Filled only at prewrite reservation boundaries by regular-file metadata;
+	// ordinary status/poll snapshots remain indexed metadata-only reads.
+	PendingBytes int64
+	OwnedBytes   map[string]int64
 }
 
 const spoolSchema = `
@@ -60,7 +66,7 @@ func openSpool(root string, store *artifacts.Store, activeOwners map[string]stri
 	if e != nil {
 		return nil, e
 	}
-	s := &spool{root: absolute, fs: fs, store: store}
+	s := &spool{root: absolute, fs: fs, store: store, inputIO: make(chan struct{}, 1)}
 	success := false
 	defer func() {
 		if !success {

@@ -13,6 +13,10 @@ import (
 const FakeNativeDarwin = "fake-native-darwin"
 const MaxOutputEntries = 64
 
+// CPUCapacityRefusal is the narrow decoded application-rejection policy, not
+// HTTP429, generic absence, a CPU entitlement or evidence about input creation.
+const CPUCapacityRefusal = "qualified_cpu_capacity_refusal"
+
 // Ref always addresses an exact private version, never "latest".
 type Ref struct {
 	Owner   string `json:"owner"`
