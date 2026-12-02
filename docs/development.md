@@ -115,7 +115,7 @@ dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
   --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" resource-policy
 ```
 
-`unit-status` supplies original spec identity, accepted candidate, owner/uncertainty, charged
+`unit-status` supplies original spec identity, accepted candidate, ownership/uncertainty, charged
 attempts and effective allowance, retained validation state, missing dependencies, qualified
 resource floors, approved profile candidates and localized blockers. Profile fit is not admission:
 current observations, other reservations, capabilities and actual limits still apply. Displayed
@@ -149,6 +149,8 @@ issued allocations. If a needed profile is not approved, update policy first thr
 `hermes [TLS flags] resource-policy POLICY_REQUEST.json` using the existing revision-checked
 `PolicyRequest`; normal admission still decides when it can run. Qualified resource recovery
 happens automatically when policy already supplies a valid path—this command is not a routine gate.
+
+The S12 ownership extension reports every outstanding assignment in `owners`; legacy `owner` is only a deterministic representative, not the complete ownership set. Inspection tokens include all owner evidence, and repair must reject any outstanding owner. Never use a selected representative or an advisory cancellation marker to conclude another attempt disappeared.
 
 A repair preserves counters, candidates, acceptances and data-loss history, clears only recognized
 operational scheduling reasons and re-enqueues the original eligible work. It rejects accepted
@@ -1250,7 +1252,7 @@ Only exact verified execution status `COMPLETE`, `ERROR` or `CANCEL_ACKNOWLEDGED
 
 With the explicit cooldown enabled, only a clean decoded application error exactly `Maximum batch CPU session count of 5 reached`, zero/omitted kernel/version, empty ref/URL and no invalid-source identity qualifies as non-admission. The number five is not a configured quota. HTTP429, a timeout/lost response or any independent read/decode/Close failure remains uncertain and held. Qualified refusal closes that original attempt without a fake final/loss/scientific verdict, refunds only its never-admitted reservation charge once, and gates fresh batches by the original absolute cooldown across all refused owners. A new ordinal is a genuinely new request; the refused owner is never reset to staged/resubmitted. Restart does not extend the cooldown. Input/dataset metadata may still exist and is not automatically deleted.
 
-These policies have local synthetic tests; they do not establish physical VM destruction, available account capacity or a live A-to-B cloud qualification. Missing saved output is not permission to release members/recompute. Its automatic-versus-operator retirement policy remains undecided; independent work continues meanwhile.
+These policies have local synthetic tests; they do not establish physical VM destruction, available account capacity or a live A-to-B cloud qualification. Missing saved output or a free slot alone is not permission to clear original members. The locally tested [demand-blocked recovery policy](design.md#demand-blocked-result-recovery) permits a separately accounted attempt when inaccessible results obstruct otherwise-ready work; it does not use timed owner retirement.
 
 #### Managed status and input recovery
 
@@ -1268,6 +1270,7 @@ Read the two status views together:
 | Run `accepted=1`, `quiescent=true` for a one-unit run | Ordinary result bytes passed its pinned application validator and execution reconciliation. Keep acceptance distinct from owner progress. |
 | Owner `phase=collecting`, `slot_held=true`, `execution_terminal=false` after acceptance | Execution has not met the exact-owned terminal policy. This is not a failed study; retain ownership and continue observation/collection. |
 | Owner `execution_terminal=true`, `slot_held=false` with collection still pending | Logical execution accounting is released. Existing members remain protected; independent eligible work may use approved slots. No physical VM or next-admission guarantee follows. |
+| Owner `phase=closed`, `closure_reason=provider_logical_terminal_all_accepted`, `collection_complete=false` | Every original member already has a canonical accepted result and the exact logical execution was qualified terminal. Distinct controller evidence settled only redundant accounting; no SDK final, complete retrieval, physical VM teardown or attempt refund was invented. |
 | `candidate_execution` without `execution` | Retained exact hint, not verified source/input/private execution. Preserve the pin/hint and original IDs; do not push again. |
 | Positive `input` while `phase=stage_intent` | Metadata identity observed, not readiness; source must still be absent. Do not fabricate source or skip staging. |
 | `last_error`, HTTP429, unknown upload/create/submit, or an unapproved origin | Preserve root/config/rights and inspect safe diagnostics. Uncertainty is not non-dispatch. Generic pending readiness may resolve through read-only observation; a prior incomplete effect is not replayable. |
@@ -1306,9 +1309,27 @@ Supply an existing current-operator-owned private destination directory and a ca
 
 This command reads only managed owner, original finite bundle and final-ACK metadata. It does not read provider errors/payloads, contact Kaggle or create server work. A candidate hint is insufficient: the original verified execution/source pin and exact bundle identity must match. Full original-member final ACKs suppress a spurious request before any file write.
 
-The aggregate schema-1 JSON file contains `actions` with deterministic identity, unsigned notebook-page URL, **exact execution version**, source/bundle identity, destination and `human_state`. Output prints plain `Notebook:`, `Version:`, `Destination:` and `Requests:` strings, not Markdown hyperlinks. `inventory_known=false` and `needed_outputs=null` honestly mean saved output names are unknown; input blob names are not result references. This is an explicit operator request, not an automatic HTTP429 threshold or a server scheduler/task ledger.
+The aggregate schema-1 JSON file contains `actions` with deterministic identity, unsigned notebook-page URL, **exact execution version**, source/bundle identity, destination and `human_state`. Output prints plain `Notebook:`, `Version:`, `Destination:` and `Requests:` strings, not Markdown hyperlinks. `inventory_known=false` and `needed_outputs=null` honestly mean saved output names are unknown; input blob names are not result references. The command records `reason_code=operator_requested`; it does not itself enable a background threshold or server task ledger.
+
+The S12 CPU-service extension also projects a download request from a current, exactly bound **clean collection HTTP429** fact, even when no downstream work needs recomputation yet. It uses `STATE_ROOT/operator-actions.json`, `reason_code=collection_http429` and a private destination `STATE_ROOT/operator-downloads/OWNER_ID` on the controller host/account. Newly created directories are mode0700; existing unsafe/symlink directories are refused, never repaired. No provider download or artifact read occurs. Accepted work, usable local candidates, full original final ACKs, unverified hints, unrelated errors or an obsolete access failure do not request another download. Current blocked-owner metadata is paged by key in the same joined operator-file loop, so notification retries do not depend on another provider operation becoming due or an unresolved execution being reopened. No notification queue or new execution authority is introduced.
+
+Manual and automatic requests retain the same legacy download identity. For an otherwise identical binding, the first recorded advisory reason and human state are preserved. A different source or destination remains a visible conflict; automatic notification does not silently replace an operator's chosen destination.
 
 A human/tool may monitor the file and change `human_state` from `outstanding` to `downloaded` or `resolved`, preserving its other fields. Those states are advisory: they do not prove ingress, acceptance, a final or slot release. Retrieve the specified **version**, preserving the original finite saved-output layout, then use ordinary `hermes [TLS flags] finite-import DESTINATION_DIR`. Existing identity, digest, resource, final and application-validation rules still apply. A download marker cannot authorize recomputation of missing work.
+
+#### Demand-blocked recovery and redundant cancellation requests
+
+Recovery is automatic through the existing planning/polling paths, not `unit-repair` or a new reset command. A correctly bound clean CPU collection429 records an inaccessible-result fact. If an otherwise-ready dependent needs that missing result and approved resources/attempt allowance fit, another assignment may compute the **same unit** while the original remains owned and charged. Active current-workflow stage completion can supply demand before successor units exist. Unrelated healthy work continues; a progressing replacement prevents another copy for the same blockage. Existing usable candidates are validated before recomputation. Input/staging/status errors, a lost Save reply, domain rejection or a free slot alone do not grant this path.
+
+Inspect `unit-status RUN UNIT` to see **all** outstanding `owners` and charged attempts; use `resource-status` and `managed-status` for each execution. Original identities/source/windows are not reset. First actual validation establishes the canonical result; raw arrival does not stop another attempt. A native redundant assignment uses normal drain/ACK/positive-exit/final controls; a shared assignment with any other needed member must continue. Retry/resource approvals still apply to every overlap, and late finals/refunds remain specific to the original reservation.
+
+The cancellation-file extension is not a direct Kaggle cancellation API. When a verified exact notebook is still outstanding but **every unit it would stop already has a canonical accepted result**, the CPU service projects a `manual_cancel_execution` action to `STATE_ROOT/operator-actions.json`. A shared notebook with any still-needed member is not a cancellation target. A candidate hint, raw publication, pending validation or a notification marker is insufficient.
+
+This is the controller host/account's private file, not an automatically copied file on the operator workstation. Its fixed location adds no alternative-directory fallback or permission repair. Existing action-file UID/mode/locking/strict-validation rules apply; unsafe existing state-root permissions cause a visible pending notification, not automatic chmod/chown. One joined loop uses the existing CPU-service cadence, reads bounded current cancellation metadata and keyset pages of current download-block evidence, then writes outside SQL independently of provider scheduling. File corruption/full/locking/permission failures retain the durable cancellation condition for retry and produce a static pending-file log; they do not roll back accepted science or release execution capacity. Database/authority errors remain fatal.
+
+The same schema-1 `actions` aggregate can contain cancellation and download requests. Cancellation has a distinct `cancel-` identity, fixed `reason_code=all_members_redundant`, a plain unsigned notebook URL, exact version and original owner/bundle/source identity; it omits download destination/inventory fields. Human states `outstanding`, `cancel_requested` and `resolved` are advisory and survive projection/restart. A cancel marker must never be used as stop proof; consult the ordinary exact owner status/reconciliation. Requests may become stale if a job finishes naturally before intervention—check the exact version before acting.
+
+Use the notebook UI to cancel only the specified redundant execution. The currently supported API path requires an internal cancellation-session ID that its observed submission/status responses do not provide. A kernel ID or version is **not** that ID; do not guess one, scrape private state or repush the notebook. Direct identifier discovery/API cancellation is a separately scoped follow-up after this feature, not execution authority from these instructions.
 
 ## Local fake managed-session library (S7 prerequisite)
 

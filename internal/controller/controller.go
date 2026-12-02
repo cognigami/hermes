@@ -180,6 +180,10 @@ func Open(cfg Config) (*Controller, error) {
 		tx.Rollback()
 		return nil, err
 	}
+	if err = installDemandRecovery(tx); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
 	if err = restoreIngress(tx); err != nil {
 		tx.Rollback()
 		return nil, err
@@ -238,7 +242,7 @@ CREATE TABLE IF NOT EXISTS packages(run_id TEXT NOT NULL REFERENCES runs(id),id 
 CREATE TABLE IF NOT EXISTS assignments(id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs(id),worker TEXT NOT NULL,session TEXT NOT NULL,manifest BLOB NOT NULL,receipt INTEGER NOT NULL DEFAULT 0,final BLOB);
 CREATE INDEX IF NOT EXISTS active_assignments ON assignments(worker,final);
 CREATE TABLE IF NOT EXISTS members(assignment_id TEXT NOT NULL REFERENCES assignments(id),run_id TEXT NOT NULL,unit_id TEXT NOT NULL,PRIMARY KEY(assignment_id,unit_id),FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
-CREATE TABLE IF NOT EXISTS owners(run_id TEXT NOT NULL,unit_id TEXT NOT NULL,assignment_id TEXT NOT NULL REFERENCES assignments(id),PRIMARY KEY(run_id,unit_id),FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
+CREATE TABLE IF NOT EXISTS owners(run_id TEXT NOT NULL,unit_id TEXT NOT NULL,assignment_id TEXT NOT NULL REFERENCES assignments(id),PRIMARY KEY(run_id,unit_id,assignment_id),FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
 CREATE TABLE IF NOT EXISTS candidates(digest TEXT PRIMARY KEY,run_id TEXT NOT NULL,unit_id TEXT NOT NULL,assignment_id TEXT NOT NULL REFERENCES assignments(id),manifest BLOB NOT NULL,output_digest TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN('pending','validating','operational_failed','valid','rejected')),attempts INTEGER NOT NULL DEFAULT 0,reason TEXT NOT NULL DEFAULT '',FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
 CREATE INDEX IF NOT EXISTS validation_queue ON candidates(state,attempts);
 CREATE TABLE IF NOT EXISTS candidate_files(candidate TEXT NOT NULL REFERENCES candidates(digest),digest TEXT NOT NULL REFERENCES artifacts(digest),PRIMARY KEY(candidate,digest));
@@ -609,12 +613,18 @@ func (c *Controller) final(tx *sql.Tx, r contracts.FinalReport) (any, error) {
 			if r.LaunchFailed {
 				continue
 			}
-			if _, e = tx.Exec("UPDATE unit_attempts SET attempts=max(attempts-1,0) WHERE run_id=? AND unit_id=? AND NOT EXISTS(SELECT 1 FROM resource_failures f WHERE f.run_id=unit_attempts.run_id AND f.unit_id=unit_attempts.unit_id AND f.assignment_id=?)", a.RunID, id, a.AssignmentID); e != nil {
+			var failed int
+			if e = tx.QueryRow("SELECT count(*) FROM resource_failures WHERE run_id=? AND unit_id=? AND assignment_id=?", a.RunID, id, a.AssignmentID).Scan(&failed); e != nil {
 				return nil, e
+			}
+			if failed == 0 {
+				if e = refundAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, id); e != nil {
+					return nil, e
+				}
 			}
 		}
 		for _, id := range r.Interrupted {
-			if _, e = tx.Exec("UPDATE unit_attempts SET reason='interrupted: explicit retry policy required' WHERE run_id=? AND unit_id=?", a.RunID, id); e != nil {
+			if _, e = tx.Exec("UPDATE unit_attempts SET reason='interrupted: explicit retry policy required' WHERE run_id=? AND unit_id=? AND ?=(SELECT assignment_id FROM members WHERE run_id=? AND unit_id=? ORDER BY rowid DESC LIMIT 1)", a.RunID, id, a.AssignmentID, a.RunID, id); e != nil {
 				return nil, e
 			}
 		}

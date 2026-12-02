@@ -179,7 +179,7 @@ func (c *Controller) reconcileTerminal(tx *sql.Tx) error {
 					}
 				}
 			}
-			if _, e = tx.Exec("UPDATE unit_attempts SET reason=?,data_loss=max(data_loss,?) WHERE run_id=? AND unit_id=?", reason, loss, r.run, id); e != nil {
+			if _, e = tx.Exec("UPDATE unit_attempts SET reason=CASE WHEN ? OR ?=(SELECT assignment_id FROM members WHERE run_id=? AND unit_id=? ORDER BY rowid DESC LIMIT 1) THEN ? ELSE reason END,data_loss=max(data_loss,?) WHERE run_id=? AND unit_id=?", accepted > 0, r.id, r.run, id, reason, loss, r.run, id); e != nil {
 				return e
 			}
 			if pending == 0 || accepted > 0 {

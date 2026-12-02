@@ -26,7 +26,7 @@ func (c *Controller) resourceReady(tx *sql.Tx, run, unit string) (bool, error) {
 		return false, e
 	}
 	var after string
-	e = tx.QueryRow("SELECT next_after FROM resource_failures f JOIN assignments a ON a.id=f.assignment_id WHERE f.run_id=? AND f.unit_id=? AND attempt_no=? AND (a.final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)) ORDER BY f.rowid DESC LIMIT 1", run, unit, attempts).Scan(&after)
+	e = tx.QueryRow("SELECT next_after FROM resource_failures f JOIN assignments a ON a.id=f.assignment_id WHERE f.run_id=? AND f.unit_id=? AND f.assignment_id=(SELECT assignment_id FROM members m WHERE m.run_id=f.run_id AND m.unit_id=f.unit_id ORDER BY m.rowid DESC LIMIT 1) AND (a.final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)) ORDER BY f.rowid DESC LIMIT 1", run, unit).Scan(&after)
 	if errors.Is(e, sql.ErrNoRows) {
 		return rejected == 0, nil
 	}

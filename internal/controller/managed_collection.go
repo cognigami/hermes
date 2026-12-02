@@ -17,8 +17,8 @@ import (
 // CollectManagedOutputs is the bounded collection callback for
 // AdvanceManagedSession. Its caller owns the active operation/lifetime; payloads
 // stream through ordinary bound ingress, never a second local collection store.
-func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSession, provider kaggle.Provider) (ManagedCollectionProgress, error) {
-	progress := ManagedCollectionProgress{Cursor: owner.Cursor}
+func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSession, provider kaggle.Provider) (progress ManagedCollectionProgress, result error) {
+	progress = ManagedCollectionProgress{Cursor: owner.Cursor}
 	if !managedProviderPair(owner, provider) || owner.Execution == nil {
 		return progress, fmt.Errorf("%w: exact managed execution required", ErrManagedInvalid)
 	}
@@ -31,6 +31,9 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 	}
 	if owner.ActiveInstance != c.instance || current.ActiveInstance != c.instance || owner.OperationRevision != current.OperationRevision || owner.Phase != ManagedCollecting || current.Phase != ManagedCollecting || current.Execution == nil || *owner.Execution != *current.Execution || owner.BundleDigest != current.BundleDigest || owner.BundleID != current.BundleID || owner.Cursor != current.Cursor || owner.ExecutionTerminal != current.ExecutionTerminal {
 		return progress, fmt.Errorf("%w: stale or foreign collection operation", ErrManagedInvalid)
+	}
+	if owner.ProviderKind == fixedCPUPlannedKind {
+		defer func() { result = errors.Join(result, c.recordCollection429(ctx, owner, result)) }()
 	}
 	envelope, err := c.FiniteBundle(ctx, owner.BundleID)
 	if err != nil {
@@ -46,10 +49,18 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 	if err = page.Validate(); err != nil {
 		return progress, errors.Join(pageErr, err)
 	}
+	if owner.ProviderKind == fixedCPUPlannedKind && cleanCollection429(pageErr) {
+		pageErr = &collectionFailure{operation: "listing", cause: pageErr}
+	}
 	progress.RetryAfter = page.RetryAfter
 	ack, err := c.FiniteAcknowledgment(ctx, owner.BundleDigest)
 	if err != nil {
 		return progress, errors.Join(pageErr, err)
+	}
+	if owner.ProviderKind == fixedCPUPlannedKind && pageErr == nil {
+		if err = c.clearCollectionBlock(ctx, owner, "", "", "listing"); err != nil {
+			return progress, err
+		}
 	}
 	checkpoint := func(p ManagedCollectionProgress) error {
 		metadata, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
@@ -96,7 +107,16 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 			}
 		case "final":
 			var inventory contracts.FiniteFinalInventory
-			if err = managedOutputMetadata(ctx, provider, *owner.Execution, entry, &inventory); err == nil {
+			err = managedOutputMetadata(ctx, provider, *owner.Execution, entry, &inventory)
+			if cleanCollection429(err) {
+				for _, member := range envelope.Bundle.Members {
+					if path.Base(entry.Path) == member.AssignmentDigest+".json" {
+						err = &collectionFailure{assignment: member.Work.Assignment.AssignmentID, operation: "final_metadata", cause: err}
+						break
+					}
+				}
+			}
+			if err == nil {
 				if inventory.BundleDigest != owner.BundleDigest || path.Base(entry.Path) != inventory.AssignmentDigest+".json" {
 					err = fmt.Errorf("%w: final outside original managed bundle", ErrManagedInvalid)
 				} else {
@@ -161,7 +181,7 @@ func (c *Controller) importManagedFinal(ctx context.Context, owner ManagedSessio
 			name := "candidates/" + digest + ".json"
 			var report contracts.CandidateReport
 			if err := managedReadMetadata(ctx, provider, *owner.Execution, name, nil, &report); err != nil {
-				return ack, err
+				return ack, &collectionFailure{assignment: original.Work.Assignment.AssignmentID, operation: "final_metadata", cause: err}
 			}
 			if report.AssignmentID != original.Work.Assignment.AssignmentID {
 				return ack, fmt.Errorf("%w: final candidate member changed", ErrManagedInvalid)
@@ -175,6 +195,11 @@ func (c *Controller) importManagedFinal(ctx context.Context, owner ManagedSessio
 	}
 	if _, err := c.ImportFiniteFinal(ctx, inventory); err != nil {
 		return ack, err
+	}
+	if owner.ProviderKind == fixedCPUPlannedKind {
+		if err := c.clearCollectionBlock(ctx, owner, original.Work.Assignment.AssignmentID, "", "final_metadata"); err != nil {
+			return ack, err
+		}
 	}
 	return c.FiniteAcknowledgment(ctx, owner.BundleDigest)
 }
@@ -278,7 +303,7 @@ func (c *Controller) importManagedCandidate(ctx context.Context, owner ManagedSe
 		for _, file := range report.Candidate.Files {
 			source, err := provider.OpenOutput(ctx, *owner.Execution, "blobs/"+file.Artifact.Digest)
 			if err != nil {
-				return ack, err
+				return ack, &collectionFailure{assignment: report.AssignmentID, unit: report.Candidate.UnitID, operation: "blob", cause: err}
 			}
 			if source == nil {
 				return ack, fmt.Errorf("%w: missing artifact stream", ErrManagedInvalid)
@@ -292,6 +317,11 @@ func (c *Controller) importManagedCandidate(ctx context.Context, owner ManagedSe
 	}
 	if _, err = c.ImportFiniteCandidate(ctx, owner.BundleDigest, report); err != nil {
 		return ack, err
+	}
+	if owner.ProviderKind == fixedCPUPlannedKind {
+		if err = c.clearCollectionBlock(ctx, owner, report.AssignmentID, report.Candidate.UnitID, ""); err != nil {
+			return ack, err
+		}
 	}
 	// A request replay can return a historical subset; always reload current ACK.
 	return c.FiniteAcknowledgment(ctx, owner.BundleDigest)

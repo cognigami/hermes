@@ -73,6 +73,7 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 	x := packages[0]
 	c.readyCursor[request.Worker] = x.Cursor
 	var selected []contracts.UnitRef
+	replacements := map[string][]byte{}
 	var profile contracts.ResourceProfile
 	var revision int64
 	for _, ref := range x.Ready {
@@ -82,6 +83,20 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		}
 		if !eligible {
 			continue
+		}
+		var owners int
+		if e = tx.QueryRow("SELECT count(*) FROM owners WHERE run_id=? AND unit_id=?", x.RunID, ref.UnitID).Scan(&owners); e != nil {
+			return empty, e
+		}
+		if owners > 0 {
+			witness, allowed, err := c.demandReplacementWitness(tx, x.RunID, ref.UnitID)
+			if err != nil {
+				return empty, err
+			}
+			if !allowed {
+				continue
+			}
+			replacements[ref.UnitID] = witness
 		}
 		var chosen contracts.ResourceProfile
 		var rev int64
@@ -133,14 +148,25 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		return empty, e
 	}
 	for _, ref := range selected {
+		if e = freezeOutstandingUnitCharges(tx, a.RunID, ref.UnitID); e != nil {
+			return empty, e
+		}
 		if _, e = tx.Exec("INSERT INTO unit_attempts VALUES(?,?,1,'',0) ON CONFLICT(run_id,unit_id) DO UPDATE SET attempts=attempts+1,reason=''", a.RunID, ref.UnitID); e != nil {
 			return empty, e
 		}
 		if _, e = tx.Exec("INSERT INTO members VALUES(?,?,?)", a.AssignmentID, a.RunID, ref.UnitID); e != nil {
 			return empty, e
 		}
+		if _, e = ensureAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, ref.UnitID); e != nil {
+			return empty, e
+		}
 		if _, e = tx.Exec("INSERT INTO owners VALUES(?,?,?)", a.RunID, ref.UnitID, a.AssignmentID); e != nil {
 			return empty, e
+		}
+		if witness := replacements[ref.UnitID]; len(witness) > 0 {
+			if _, e = tx.Exec("INSERT INTO demand_replacements VALUES(?,?,?,?)", a.AssignmentID, a.RunID, ref.UnitID, witness); e != nil {
+				return empty, e
+			}
 		}
 	}
 	if request.Fixed != nil {

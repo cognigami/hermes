@@ -32,6 +32,20 @@ func (c *Controller) managedCPUInputClaim(tx *sql.Tx, claimed ManagedSession, st
 	}
 	switch claimed.Phase {
 	case ManagedStaging, ManagedStaged, ManagedSubmitting, ManagedRunning, ManagedCollecting:
+	case ManagedUnresolved:
+		// Read the already acknowledged original checkpoint solely for exact
+		// observation of an all-accepted redundant execution. Staging writes,
+		// unknown candidates and unaccepted notebook members remain forbidden.
+		if stagingOnly || claimed.Execution == nil || owner.Execution == nil || *claimed.Execution != *owner.Execution || claimed.Input == nil || owner.Input == nil || *claimed.Input != *owner.Input || claimed.PreparedSource == nil || owner.PreparedSource == nil || *claimed.PreparedSource != *owner.PreparedSource {
+			return errors.New("unresolved private input read requires exact original execution")
+		}
+		accepted, err := notebookAllAccepted(tx, owner)
+		if err != nil {
+			return err
+		}
+		if !accepted {
+			return errors.New("unresolved private input read requires all notebook units accepted")
+		}
 	default:
 		return errors.New("private input read requires an active original operation")
 	}

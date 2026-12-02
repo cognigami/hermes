@@ -65,6 +65,7 @@ type ManagedSession struct {
 	SlotHeld           bool                `json:"slot_held"`
 	Cursor             string              `json:"cursor"`
 	CollectionComplete bool                `json:"collection_complete"`
+	ClosureReason      string              `json:"closure_reason,omitempty"`
 	NextDue            time.Time           `json:"next_due"`
 	LastError          string              `json:"last_error,omitempty"`
 	ActiveInstance     string              `json:"active_instance,omitempty"`

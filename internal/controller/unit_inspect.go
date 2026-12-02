@@ -128,7 +128,7 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 		s.ApprovedProfiles = []string{}
 	}
 	var next string
-	err = tx.QueryRow("SELECT f.next_after FROM resource_failures f JOIN assignments a ON a.id=f.assignment_id WHERE f.run_id=? AND f.unit_id=? AND f.attempt_no=? AND (a.final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)) ORDER BY f.rowid DESC LIMIT 1", run, unit, s.AttemptsUsed).Scan(&next)
+	err = tx.QueryRow("SELECT f.next_after FROM resource_failures f JOIN assignments a ON a.id=f.assignment_id WHERE f.run_id=? AND f.unit_id=? AND f.assignment_id=(SELECT assignment_id FROM members m WHERE m.run_id=f.run_id AND m.unit_id=f.unit_id ORDER BY m.rowid DESC LIMIT 1) AND (a.final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)) ORDER BY f.rowid DESC LIMIT 1", run, unit).Scan(&next)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return s, err
 	}
@@ -139,34 +139,51 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 		}
 		s.NextAttemptAfter = &at
 	}
-	var ownerID string
-	var ownerManifest, ownerReport, ownerFinal, ownerTerminal []byte
-	var ownerState string
-	var ownerGrant, ownerControl int64
-	err = tx.QueryRow(`SELECT a.id,a.manifest,a.final,coalesce(e.state,''),coalesce(e.manifest,x''),coalesce(t.manifest,x''),coalesce(c.last_grant,0),coalesce(c.revision,0)
- FROM owners o JOIN assignments a ON a.id=o.assignment_id LEFT JOIN execution_reports e ON e.assignment_id=a.id LEFT JOIN terminal_evidence t ON t.assignment_id=a.id LEFT JOIN assignment_controls c ON c.assignment_id=a.id WHERE o.run_id=? AND o.unit_id=?`, run, unit).Scan(&ownerID, &ownerManifest, &ownerFinal, &ownerState, &ownerReport, &ownerTerminal, &ownerGrant, &ownerControl)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var ownerEvidence [][]byte
+	ownerRows, err := tx.Query(`SELECT a.id,a.manifest,a.final,coalesce(e.state,''),coalesce(e.manifest,x''),coalesce(t.manifest,x''),coalesce(c.last_grant,0),coalesce(c.revision,0)
+ FROM owners o JOIN assignments a ON a.id=o.assignment_id LEFT JOIN execution_reports e ON e.assignment_id=a.id LEFT JOIN terminal_evidence t ON t.assignment_id=a.id LEFT JOIN assignment_controls c ON c.assignment_id=a.id WHERE o.run_id=? AND o.unit_id=? ORDER BY a.id`, run, unit)
+	if err != nil {
 		return s, err
 	}
-	if err == nil {
+	s.Owners = []contracts.UnitOwnerStatus{}
+	for ownerRows.Next() {
+		var id, state string
+		var manifest, final, report, terminal []byte
+		var grant, control int64
+		if err = ownerRows.Scan(&id, &manifest, &final, &state, &report, &terminal, &grant, &control); err != nil {
+			ownerRows.Close()
+			return s, err
+		}
 		var assignment contracts.Assignment
-		if e := json.Unmarshal(ownerManifest, &assignment); e != nil {
-			return s, e
+		if err = json.Unmarshal(manifest, &assignment); err != nil {
+			ownerRows.Close()
+			return s, err
 		}
 		digest, e := contracts.Digest(assignment)
 		if e != nil {
+			ownerRows.Close()
 			return s, e
 		}
-		if ownerState == "" {
-			ownerState = "owned"
+		if state == "" {
+			state = "owned"
 		}
-		if ownerFinal != nil {
-			ownerState = "final_pending_retained_validation"
+		if final != nil {
+			state = "final_pending_retained_validation"
 		}
-		if len(ownerTerminal) > 0 {
-			ownerState = "terminal_pending_retained_validation"
+		if len(terminal) > 0 {
+			state = "terminal_pending_retained_validation"
 		}
-		s.Owner = &contracts.UnitOwnerStatus{AssignmentID: ownerID, AssignmentDigest: digest, State: ownerState}
+		s.Owners = append(s.Owners, contracts.UnitOwnerStatus{AssignmentID: id, AssignmentDigest: digest, State: state})
+		ownerEvidence = append(ownerEvidence, encoded([]any{id, report, final, terminal, grant, control}))
+	}
+	err = ownerRows.Err()
+	ownerRows.Close()
+	if err != nil {
+		return s, err
+	}
+	if len(s.Owners) > 0 {
+		representative := s.Owners[0]
+		s.Owner = &representative
 	}
 	rows, err := tx.Query(`SELECT c.digest,c.state,c.attempts,c.reason,coalesce(g.extra_attempts,0) FROM candidates c LEFT JOIN candidate_retry_grants g ON g.candidate=c.digest WHERE c.run_id=? AND c.unit_id=? ORDER BY c.digest`, run, unit)
 	if err != nil {
@@ -213,12 +230,11 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 	}
 	// The token includes stored facts, not time-derived blockers/elapsed fields.
 	tokenInput := struct {
-		Status                                 contracts.UnitStatus
-		PolicyRevision                         int64
-		CandidateMetadata                      string
-		OwnerReport, OwnerFinal, OwnerTerminal []byte
-		OwnerGrant, OwnerControl               int64
-	}{s, policy.Revision, hex.EncodeToString(candidateHash.Sum(nil)), ownerReport, ownerFinal, ownerTerminal, ownerGrant, ownerControl}
+		Status            contracts.UnitStatus
+		PolicyRevision    int64
+		CandidateMetadata string
+		OwnerEvidence     [][]byte
+	}{s, policy.Revision, hex.EncodeToString(candidateHash.Sum(nil)), ownerEvidence}
 	s.InspectionToken, err = contracts.Digest(tokenInput)
 	if err != nil {
 		return s, err
@@ -227,7 +243,7 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 		return s, nil
 	}
 	if s.Owner != nil {
-		s.Blockers = append(s.Blockers, "owned: original assignment must resolve before recomputation")
+		s.Blockers = append(s.Blockers, "owned: outstanding attempts retained; replacement requires approved demand-recovery evidence")
 	}
 	if retained > 0 {
 		s.Blockers = append(s.Blockers, "retained validation: use existing candidates, not recomputation")

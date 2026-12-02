@@ -10,6 +10,7 @@ import (
 )
 
 const controlSchema = `
+CREATE INDEX IF NOT EXISTS members_by_unit_assignment ON members(run_id,unit_id,assignment_id);
 CREATE TABLE IF NOT EXISTS target_controls(kind TEXT NOT NULL,target TEXT NOT NULL,revision INTEGER NOT NULL,action TEXT NOT NULL,terminate_at TEXT NOT NULL,PRIMARY KEY(kind,target));
 CREATE TABLE IF NOT EXISTS assignment_controls(assignment_id TEXT PRIMARY KEY REFERENCES assignments(id),revision INTEGER NOT NULL,terminate_at TEXT NOT NULL,acked INTEGER NOT NULL DEFAULT 0,last_grant INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS execution_reports(assignment_id TEXT PRIMARY KEY REFERENCES assignments(id),state TEXT NOT NULL,manifest BLOB NOT NULL);
@@ -124,19 +125,42 @@ func (c *Controller) enqueueDrain(tx *sql.Tx, a contracts.Assignment, requested 
 	return e
 }
 func (c *Controller) drainAcceptedRetry(tx *sql.Tx, run, unit, source string) error {
-	var b []byte
-	e := tx.QueryRow("SELECT a.manifest FROM owners o JOIN assignments a ON a.id=o.assignment_id WHERE o.run_id=? AND o.unit_id=? AND a.id!=? AND a.final IS NULL", run, unit, source).Scan(&b)
-	if errors.Is(e, sql.ErrNoRows) {
-		return nil
+	// Membership retains every known attempt, not only the current owner. A
+	// control stops the entire assignment, so every member must be accepted.
+	// Raw/pending candidates are not acceptance and cannot make it redundant.
+	rows, err := tx.Query(`SELECT a.manifest FROM members m
+ JOIN assignments a ON a.id=m.assignment_id
+ WHERE m.run_id=? AND m.unit_id=? AND a.id!=? AND a.final IS NULL
+ AND NOT EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)
+ AND NOT EXISTS(SELECT 1 FROM members needed WHERE needed.assignment_id=a.id
+  AND NOT EXISTS(SELECT 1 FROM acceptances accepted
+   WHERE accepted.run_id=needed.run_id AND accepted.unit_id=needed.unit_id))
+ ORDER BY a.id`, run, unit, source)
+	if err != nil {
+		return err
 	}
-	if e != nil {
-		return e
+	var pending []contracts.Assignment
+	for rows.Next() {
+		var body []byte
+		if err = rows.Scan(&body); err != nil {
+			return errors.Join(err, rows.Close())
+		}
+		var assignment contracts.Assignment
+		if err = json.Unmarshal(body, &assignment); err != nil {
+			return errors.Join(err, rows.Close())
+		}
+		pending = append(pending, assignment)
 	}
-	var a contracts.Assignment
-	if e = json.Unmarshal(b, &a); e != nil {
-		return e
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
 	}
-	return c.enqueueDrain(tx, a, time.Now().UTC().Add(time.Second))
+	requested := time.Now().UTC().Add(time.Second)
+	for _, assignment := range pending {
+		if err = c.enqueueDrain(tx, assignment, requested); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *Controller) assignmentControl(tx *sql.Tx, r contracts.Receipt) (contracts.AssignmentControl, error) {

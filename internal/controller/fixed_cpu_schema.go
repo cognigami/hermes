@@ -57,10 +57,23 @@ func (c *Controller) initFixedCPUSchema() error {
 			}
 		}
 	}
+	// Old partial due indexes excluded unresolved owners entirely. The query
+	// now admits only their exact all-accepted read-only recovery exception.
+	for _, index := range []string{"managed_standing_due", "managed_kind_due"} {
+		var old bool
+		if e = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name=? AND sql LIKE '%unresolved%')", index).Scan(&old); e != nil {
+			return e
+		}
+		if old {
+			if _, e = tx.Exec("DROP INDEX " + index); e != nil {
+				return e
+			}
+		}
+	}
 	_, e = tx.Exec(`CREATE INDEX IF NOT EXISTS managed_cpu_capacity_retry ON managed_sessions(capacity_refused,next_due,id);
 CREATE UNIQUE INDEX IF NOT EXISTS managed_standing_ordinal ON managed_sessions(standing_service,standing_ordinal) WHERE standing_service!='';
-CREATE INDEX IF NOT EXISTS managed_standing_due ON managed_sessions(standing_service,active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
-CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed' AND phase!='unresolved';
+CREATE INDEX IF NOT EXISTS managed_standing_due ON managed_sessions(standing_service,active_instance,next_due,id) WHERE phase!='closed';
+CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed';
 CREATE INDEX IF NOT EXISTS managed_kind_active ON managed_sessions(provider_kind,active_instance,id) WHERE active_instance!='';
 CREATE INDEX IF NOT EXISTS managed_kind_slots ON managed_sessions(provider_kind,slot_held);
 CREATE TABLE IF NOT EXISTS fixed_cpu_config(id INTEGER PRIMARY KEY CHECK(id=1),instance TEXT NOT NULL,profile BLOB NOT NULL,template_host TEXT NOT NULL,runtimes BLOB NOT NULL);`)

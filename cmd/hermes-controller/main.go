@@ -151,9 +151,22 @@ func run() (resultErr error) {
 			go func() { done <- entry.run(ctx, c) }()
 		}
 	}
+	var operatorActions <-chan error
+	if len(cpuEntries) != 0 {
+		interval := cpuEntries[0].prepared.interval
+		for _, entry := range cpuEntries[1:] {
+			if entry.prepared.interval < interval {
+				interval = entry.prepared.interval
+			}
+		}
+		done := make(chan error, 1)
+		operatorActions = done
+		go func() { done <- c.RunOperatorActions(ctx, interval) }()
+	}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServeTLS("", "") }()
 	validationDone, workflowsDone, serverDone := false, approval == nil, false
+	operatorActionsDone := operatorActions == nil
 	cpuRemaining := len(cpuEntries)
 	select {
 	case e = <-validation:
@@ -164,6 +177,8 @@ func run() (resultErr error) {
 		serverDone = true
 	case e = <-cpuSessions:
 		cpuRemaining--
+	case e = <-operatorActions:
+		operatorActionsDone = true
 	case <-ctx.Done():
 		e = nil
 	}
@@ -189,6 +204,9 @@ func run() (resultErr error) {
 	}
 	if !workflowsDone {
 		record(<-workflows)
+	}
+	if !operatorActionsDone {
+		record(<-operatorActions)
 	}
 	for cpuRemaining > 0 {
 		record(<-cpuSessions)

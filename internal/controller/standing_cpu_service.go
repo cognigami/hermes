@@ -17,7 +17,8 @@ func (c *Controller) StandingKaggleCPUDueOwner(ctx context.Context, serviceID st
 	}
 	var id string
 	err := c.db.QueryRowContext(ctx, `SELECT id FROM managed_sessions INDEXED BY managed_standing_due
- WHERE standing_service=? AND provider_kind=? AND phase!='closed' AND phase!='unresolved'
+ WHERE standing_service=? AND provider_kind=? AND phase!='closed'
+ AND (phase!='unresolved' OR (`+redundantCPURecoverySQL+`))
  AND (active_instance='' OR active_instance!=?) AND next_due<=?
  ORDER BY next_due,id LIMIT 1`, serviceID, fixedCPUPlannedKind, c.instance, time.Now().UnixMilli()).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {

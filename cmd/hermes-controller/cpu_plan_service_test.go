@@ -315,7 +315,20 @@ func TestCPUPlanServiceTwoPreparedEntriesProgressIndependently(t *testing.T) {
 	}
 	defer cpsClose(entries)
 	op1, op2 := cpsRun(t, first.c, entries[0]), cpsRun(t, first.c, entries[1])
-	cpsWait(t, op1, func() bool { return first.metadata.Load() > 0 && second.metadata.Load() > 0 })
+	// The handler counter precedes its response and the owner's checkpoint.
+	// Wait for the durable progress asserted below before canceling either IO.
+	cpsWait(t, op1, func() bool {
+		if first.metadata.Load() == 0 || second.metadata.Load() == 0 {
+			return false
+		}
+		for _, request := range []contracts.KaggleCPUPlanRequest{r1, r2} {
+			owner, err := first.c.ManagedSession(context.Background(), request.Identity().OwnerID)
+			if err != nil || owner.Input == nil {
+				return false
+			}
+		}
+		return true
+	})
 	op1.stop(t)
 	op2.stop(t)
 	for _, r := range []contracts.KaggleCPUPlanRequest{r1, r2} {

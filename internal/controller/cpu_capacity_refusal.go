@@ -163,20 +163,17 @@ func (c *Controller) retireCPUCapacityRefusal(tx *sql.Tx, current *ManagedSessio
 			if members != 1 {
 				return capacityRefusalInvalid()
 			}
-			var owner string
-			err = tx.QueryRow("SELECT assignment_id FROM owners WHERE run_id=? AND unit_id=?", a.RunID, unit.UnitID).Scan(&owner)
+			var owners int
+			err = tx.QueryRow("SELECT count(*) FROM owners WHERE run_id=? AND unit_id=? AND assignment_id=?", a.RunID, unit.UnitID, a.AssignmentID).Scan(&owners)
+			if err != nil {
+				return err
+			}
 			if refused {
-				if err == nil && owner == a.AssignmentID {
+				if owners != 0 {
 					return capacityRefusalInvalid()
 				}
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
-					return err
-				}
 			} else {
-				if err != nil {
-					return err
-				}
-				if owner != a.AssignmentID {
+				if owners != 1 {
 					return capacityRefusalInvalid()
 				}
 				var attempts int
@@ -208,7 +205,7 @@ func (c *Controller) retireCPUCapacityRefusal(tx *sql.Tx, current *ManagedSessio
 			return err
 		}
 		for _, unit := range a.Units {
-			if _, err = tx.Exec("UPDATE unit_attempts SET attempts=max(attempts-1,0) WHERE run_id=? AND unit_id=?", a.RunID, unit.UnitID); err != nil {
+			if err = refundAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, unit.UnitID); err != nil {
 				return err
 			}
 		}

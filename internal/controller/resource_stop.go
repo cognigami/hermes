@@ -121,12 +121,12 @@ func (c *Controller) resourceStop(tx *sql.Tx, r contracts.ResourceStop) (any, er
 		if terminal > 0 {
 			return nil, errors.New("new resource cause cannot follow terminal handoff")
 		}
-		var owner string
-		if e = tx.QueryRow("SELECT assignment_id FROM owners WHERE run_id=? AND unit_id=?", a.RunID, u.UnitID).Scan(&owner); e != nil || owner != a.AssignmentID {
+		var owner int
+		if e = tx.QueryRow("SELECT count(*) FROM owners WHERE run_id=? AND unit_id=? AND assignment_id=?", a.RunID, u.UnitID, a.AssignmentID).Scan(&owner); e != nil || owner != 1 {
 			return nil, errors.New("resource evidence has no current owner")
 		}
-		var attempt int
-		if e = tx.QueryRow("SELECT attempts FROM unit_attempts WHERE run_id=? AND unit_id=?", a.RunID, u.UnitID).Scan(&attempt); e != nil {
+		attempt, e := ensureAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, u.UnitID)
+		if e != nil {
 			return nil, e
 		}
 		if attempt < 1 {
@@ -137,14 +137,14 @@ func (c *Controller) resourceStop(tx *sql.Tx, r contracts.ResourceStop) (any, er
 		if _, e = tx.Exec("INSERT INTO resource_failures VALUES(?,?,?,?,?,?,?,?,?,?,?)", a.RunID, u.UnitID, a.AssignmentID, attempt, memoryFloor, spoolFloor, minimum.CPUMilli, minimum.MemoryBytes, minimum.SpoolBytes, after, body); e != nil {
 			return nil, e
 		}
-		if _, e = tx.Exec("UPDATE unit_attempts SET reason='resource: waiting quiescence' WHERE run_id=? AND unit_id=?", a.RunID, u.UnitID); e != nil {
+		if _, e = tx.Exec("UPDATE unit_attempts SET reason='resource: waiting quiescence' WHERE run_id=? AND unit_id=? AND ?=(SELECT assignment_id FROM members WHERE run_id=? AND unit_id=? ORDER BY rowid DESC LIMIT 1)", a.RunID, u.UnitID, a.AssignmentID, a.RunID, u.UnitID); e != nil {
 			return nil, e
 		}
 	}
 	return contracts.Acknowledgment{SchemaVersion: 1, Received: true}, nil
 }
 func (c *Controller) reconcileResourceAssignment(tx *sql.Tx, id string) error {
-	rows, e := tx.Query("SELECT f.run_id,f.unit_id,f.attempt_no FROM resource_failures f JOIN unit_attempts n ON n.run_id=f.run_id AND n.unit_id=f.unit_id WHERE f.assignment_id=? AND f.attempt_no=n.attempts", id)
+	rows, e := tx.Query("SELECT f.run_id,f.unit_id,n.attempts FROM resource_failures f JOIN unit_attempts n ON n.run_id=f.run_id AND n.unit_id=f.unit_id WHERE f.assignment_id=? AND f.assignment_id=(SELECT assignment_id FROM members m WHERE m.run_id=f.run_id AND m.unit_id=f.unit_id ORDER BY m.rowid DESC LIMIT 1)", id)
 	if e != nil {
 		return e
 	}

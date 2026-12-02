@@ -53,7 +53,7 @@ func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string)
 		return empty, "", e
 	}
 	var id string
-	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind=?"+filter+" AND active_instance='' AND phase!='closed' AND phase!='unresolved' AND next_due<=? ORDER BY next_due,id LIMIT 1", append(args, time.Now().UnixMilli())...).Scan(&id)
+	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind=?"+filter+" AND active_instance='' AND phase!='closed' AND (phase!='unresolved' OR ("+redundantCPURecoverySQL+")) AND next_due<=? ORDER BY next_due,id LIMIT 1", append(args, time.Now().UnixMilli())...).Scan(&id)
 	if errors.Is(e, sql.ErrNoRows) {
 		return empty, "", ErrManagedUnavailable
 	}
@@ -80,8 +80,29 @@ func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string)
 		action = "observe"
 	case ManagedCollecting:
 		action = "collect"
+	case ManagedUnresolved:
+		if kind != fixedCPUPlannedKind || owner.Execution == nil || owner.Input == nil || owner.PreparedSource == nil {
+			return empty, "", ErrManagedInvalid
+		}
+		accepted, err := notebookAllAccepted(tx, owner)
+		if err != nil {
+			return empty, "", err
+		}
+		if !accepted {
+			return empty, "", ErrManagedInvalid
+		}
+		action = "observe-redundant"
 	default:
 		return empty, "", fmt.Errorf("%w: unexpected phase", ErrManagedInvalid)
+	}
+	if kind == fixedCPUPlannedKind && owner.ExecutionTerminal {
+		accepted, err := notebookAllAccepted(tx, owner)
+		if err != nil {
+			return empty, "", err
+		}
+		if accepted {
+			action = "settle"
+		}
 	}
 	owner.ActiveInstance = c.instance
 	owner.OperationRevision++
@@ -131,6 +152,11 @@ func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession
 			operationError = errors.Join(operationError, e)
 		} else {
 			owner = proposed
+		}
+	}
+	if !rejected {
+		if _, e = c.settleRedundantCPUAccepted(tx, &owner); e != nil {
+			return owner, errors.Join(operationError, e)
 		}
 	}
 	owner.ActiveInstance = ""
@@ -198,6 +224,9 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 	}
 	finishOwner := func(change func(*ManagedSession) error, err error) (ManagedSession, error) {
 		return c.managedFinish(lifetime, owner, change, err)
+	}
+	if action == "settle" {
+		return finishOwner(nil, nil)
 	}
 	plan, err := c.managedPlan(lifetime, owner)
 	if err != nil {
@@ -367,7 +396,7 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 			current.NextDue = managedRetry(result.RetryAfter)
 			return nil
 		}, err)
-	case "observe":
+	case "observe", "observe-redundant":
 		if owner.Execution == nil {
 			return finishOwner(nil, fmt.Errorf("%w: missing exact execution", ErrManagedInvalid))
 		}
@@ -379,6 +408,9 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 				}
 				return e
 			}
+			if kind == fixedCPUPlannedKind && result.Terminal && err != nil {
+				return nil
+			}
 			// CPU Observe qualifies logical terminal status against the original
 			// exact private execution/source/input. It settles only external-slot
 			// accounting; collection and ordinary member finality stay separate.
@@ -389,7 +421,11 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 			if current.ExecutionTerminal {
 				current.SlotHeld = false
 			}
-			current.Phase = ManagedCollecting
+			if action == "observe-redundant" {
+				current.Phase = ManagedUnresolved
+			} else {
+				current.Phase = ManagedCollecting
+			}
 			current.NextDue = managedRetry(result.RetryAfter)
 			return nil
 		}, err)

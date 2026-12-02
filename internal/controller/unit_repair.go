@@ -65,7 +65,7 @@ func (c *Controller) RepairUnit(ctx context.Context, r contracts.UnitRepairReque
 		if current.SpecDigest != r.SpecDigest || current.InspectionToken != r.ExpectedInspectionToken {
 			return nil, ErrUnitInspectionConflict
 		}
-		if current.AcceptedCandidate != "" || current.Owner != nil {
+		if current.AcceptedCandidate != "" || len(current.Owners) != 0 {
 			return nil, ErrUnitRepairUnsafe
 		}
 		if current.OperationalReason != "" && current.OperationalReason != "attempt budget exhausted" && !isResourceWait(current.OperationalReason) && !strings.HasPrefix(current.OperationalReason, "interrupted:") {

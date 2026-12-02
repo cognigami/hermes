@@ -9,13 +9,16 @@ import (
 // UnitStatus reports localized scheduling facts, not permission to start work.
 // InspectionToken binds stored facts; elapsed wall time never changes the token.
 type UnitStatus struct {
-	SchemaVersion       int                   `json:"schema_version"`
-	RunID               string                `json:"run_id"`
-	UnitID              string                `json:"unit_id"`
-	SpecDigest          string                `json:"spec_digest"`
-	InspectionToken     string                `json:"inspection_token"`
-	AcceptedCandidate   string                `json:"accepted_candidate,omitempty"`
+	SchemaVersion     int    `json:"schema_version"`
+	RunID             string `json:"run_id"`
+	UnitID            string `json:"unit_id"`
+	SpecDigest        string `json:"spec_digest"`
+	InspectionToken   string `json:"inspection_token"`
+	AcceptedCandidate string `json:"accepted_candidate,omitempty"`
+	// Owner is the lexically first assignment for legacy display only. Owners
+	// reports every outstanding attempt; authority checks must inspect them all.
 	Owner               *UnitOwnerStatus      `json:"owner,omitempty"`
+	Owners              []UnitOwnerStatus     `json:"owners"`
 	AttemptsUsed        int                   `json:"attempts_used"`
 	AttemptLimit        int                   `json:"attempt_limit"`
 	OperationalReason   string                `json:"operational_reason,omitempty"`

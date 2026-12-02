@@ -1,13 +1,15 @@
 package contracts
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
 )
 
-// DownloadActions is one operator-local advisory file. Its records confer no
-// execution, retention, acceptance or external-session release authority.
+// DownloadActions is one local advisory action file. The legacy Go names and
+// download wire remain unchanged. Records confer no execution, retention,
+// acceptance or external-session release authority.
 type DownloadActions struct {
 	SchemaVersion int              `json:"schema_version"`
 	Actions       []DownloadAction `json:"actions"`
@@ -29,6 +31,21 @@ type DownloadAction struct {
 	NeededOutputs        []string `json:"needed_outputs"`
 	ReasonCode           string   `json:"reason_code"`
 	HumanState           string   `json:"human_state"`
+}
+
+// MarshalJSON preserves the download wire, including its explicit unknown
+// inventory. Cancellation has no destination or output-inventory fields.
+func (a DownloadAction) MarshalJSON() ([]byte, error) {
+	type wire DownloadAction
+	if a.Kind != "manual_cancel_execution" {
+		return json.Marshal(wire(a))
+	}
+	return json.Marshal(struct {
+		wire
+		Destination    *string   `json:"destination,omitempty"`
+		InventoryKnown *bool     `json:"inventory_known,omitempty"`
+		NeededOutputs  *[]string `json:"needed_outputs,omitempty"`
+	}{wire: wire(a)})
 }
 
 func downloadPageComponent(s string) bool {
@@ -55,6 +72,9 @@ func (a DownloadAction) Identity() string {
 		ExecutionPrivate                                     bool
 	}{a.OwnerID, a.BundleDigest, a.ExecutionOwner, a.ExecutionSlug, a.ExecutionVersion, a.ExecutionPrivate}
 	digest, _ := Digest(value)
+	if a.Kind == "manual_cancel_execution" {
+		return "cancel-" + digest
+	}
 	return "download-" + digest
 }
 func (a DownloadAction) Validate() error {
@@ -62,11 +82,26 @@ func (a DownloadAction) Validate() error {
 	if err != nil {
 		return err
 	}
-	if a.ID != a.Identity() || a.Kind != "manual_saved_outputs" || a.OwnerID == "" || len(a.OwnerID) > 256 || a.BundleID == "" || len(a.BundleID) > 256 || !validDigest(a.BundleDigest) || !validDigest(a.PreparedSourceDigest) || a.ExecutionVersion < 1 || !a.ExecutionPrivate || a.NotebookURL != page || !filepath.IsAbs(a.Destination) || filepath.Clean(a.Destination) != a.Destination || strings.ContainsAny(a.Destination, "\x00\r\n") || a.InventoryKnown == nil || *a.InventoryKnown || a.NeededOutputs != nil || a.ReasonCode != "operator_requested" {
-		return errors.New("invalid manual saved-output action")
+	if a.ID != a.Identity() || a.OwnerID == "" || len(a.OwnerID) > 256 || a.BundleID == "" || len(a.BundleID) > 256 || !validDigest(a.BundleDigest) || !validDigest(a.PreparedSourceDigest) || a.ExecutionVersion < 1 || !a.ExecutionPrivate || a.NotebookURL != page {
+		return errors.New("invalid local action identity")
 	}
-	if a.HumanState != "outstanding" && a.HumanState != "downloaded" && a.HumanState != "resolved" {
-		return errors.New("invalid advisory download state")
+	switch a.Kind {
+	case "manual_saved_outputs":
+		if !filepath.IsAbs(a.Destination) || filepath.Clean(a.Destination) != a.Destination || strings.ContainsAny(a.Destination, "\x00\r\n") || a.InventoryKnown == nil || *a.InventoryKnown || a.NeededOutputs != nil || (a.ReasonCode != "operator_requested" && a.ReasonCode != "collection_http429") {
+			return errors.New("invalid manual saved-output action")
+		}
+		if a.HumanState != "outstanding" && a.HumanState != "downloaded" && a.HumanState != "resolved" {
+			return errors.New("invalid advisory download state")
+		}
+	case "manual_cancel_execution":
+		if a.Destination != "" || a.InventoryKnown != nil || a.NeededOutputs != nil || a.ReasonCode != "all_members_redundant" {
+			return errors.New("invalid manual cancellation action")
+		}
+		if a.HumanState != "outstanding" && a.HumanState != "cancel_requested" && a.HumanState != "resolved" {
+			return errors.New("invalid advisory cancellation state")
+		}
+	default:
+		return errors.New("unknown local action kind")
 	}
 	return nil
 }

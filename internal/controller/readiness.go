@@ -174,7 +174,7 @@ type readyPackage struct {
 
 const eligibleReadyUnits = ` FROM readiness_members m JOIN run_units u ON u.run_id=m.run_id AND u.unit_id=m.unit_id
  WHERE m.run_id=q.run_id AND m.package_id=q.package_id AND u.ready=1
- AND NOT EXISTS(SELECT 1 FROM owners o WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id)
+ AND (NOT EXISTS(SELECT 1 FROM owners o WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id) OR EXISTS(SELECT 1 FROM owners o JOIN managed_collection_blocks b ON b.assignment_id=o.assignment_id AND b.unit_id=o.unit_id WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id))
  AND NOT EXISTS(SELECT 1 FROM candidates c WHERE c.run_id=u.run_id AND c.unit_id=u.unit_id AND c.state!='rejected')
  AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.run_id=u.run_id AND a.unit_id=u.unit_id)`
 
@@ -217,7 +217,7 @@ func readyPackages(tx *sql.Tx, afterSeq int64, limit int) ([]readyPackage, error
 		}
 		refs, err := tx.Query(`SELECT u.unit_id FROM readiness_queue q, readiness_members m JOIN run_units u ON u.run_id=m.run_id AND u.unit_id=m.unit_id
  WHERE q.run_id=? AND q.package_id=? AND m.run_id=q.run_id AND m.package_id=q.package_id AND u.ready=1
- AND NOT EXISTS(SELECT 1 FROM owners o WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id)
+ AND (NOT EXISTS(SELECT 1 FROM owners o WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id) OR EXISTS(SELECT 1 FROM owners o JOIN managed_collection_blocks b ON b.assignment_id=o.assignment_id AND b.unit_id=o.unit_id WHERE o.run_id=u.run_id AND o.unit_id=u.unit_id))
  AND NOT EXISTS(SELECT 1 FROM candidates c WHERE c.run_id=u.run_id AND c.unit_id=u.unit_id AND c.state!='rejected')
  AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.run_id=u.run_id AND a.unit_id=u.unit_id) ORDER BY m.ordinal`, p.RunID, p.PackageID)
 		if err != nil {

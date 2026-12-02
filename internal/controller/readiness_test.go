@@ -22,6 +22,19 @@ func readinessDB(t *testing.T) *sql.DB {
 			t.Fatal(err)
 		}
 	}
+	// Controller.Open installs this schema before serving scheduling queries.
+	// Keep the standalone fixture's empty recovery facts equally initialized.
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = installDemandRecovery(tx); err != nil {
+		tx.Rollback()
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
 	return db
 }
 func readyTx(t *testing.T, db *sql.DB) *sql.Tx {

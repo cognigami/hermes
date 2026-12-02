@@ -329,7 +329,8 @@ func TestReconcileRevisionsAndLostSpool(t *testing.T) {
 	if e = f.c.validateNext(ctx); e != nil {
 		t.Fatal(e)
 	}
-	// A late valid old candidate wins normally and drains, but does not erase, a live retry.
+	// A late valid old candidate wins normally, but the shared live retry
+	// still has another needed member and must not be drained or erased.
 	late, lateData := singleCandidate(a, s.Units[1])
 	lateRef := late.Files[0].Artifact
 	if e = f.worker.Publish(ctx, lateRef.Digest, lateRef.Size, a.AssignmentID, bytes.NewReader(lateData)); e != nil {
@@ -345,8 +346,8 @@ func TestReconcileRevisionsAndLostSpool(t *testing.T) {
 	retryA := retryWork.Assignment
 	retryReceipt := contracts.Receipt{SchemaVersion: 1, RequestID: "control-poll", AssignmentID: retryA.AssignmentID, WorkerID: retryA.WorkerID, SessionID: retryA.SessionID}
 	var control contracts.AssignmentControl
-	if e = f.other.Do(ctx, "POST", "/v1/control/poll", retryReceipt, &control); e != nil || control.Action != "drain" {
-		t.Fatal("late acceptance did not drain retry", control, e)
+	if e = f.other.Do(ctx, "POST", "/v1/control/poll", retryReceipt, &control); e != nil || control.Action != "" || control.Revision != 0 {
+		t.Fatal("late acceptance drained another still-needed member", control, e)
 	}
 	var owner string
 	if e = f.c.db.QueryRow("SELECT assignment_id FROM owners WHERE run_id='loss' AND unit_id='b'").Scan(&owner); e != nil || owner != retryA.AssignmentID {

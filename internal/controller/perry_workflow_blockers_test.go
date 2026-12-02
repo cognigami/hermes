@@ -47,6 +47,11 @@ func pwbAssignment(t *testing.T, f *workflowFixture, r contracts.WorkflowRegistr
 	if _, err := f.c.db.Exec("INSERT INTO assignments(id,run_id,worker,session,manifest) VALUES(?,?,?,?,?)", a.AssignmentID, a.RunID, a.WorkerID, a.SessionID, encoded(a)); err != nil {
 		t.Fatal(err)
 	}
+	// Original membership is the issuance identity, even for metadata-only
+	// resource/backoff fixtures; an aggregate attempt count is not its identity.
+	if _, err := f.c.db.Exec("INSERT INTO members VALUES(?,?,?)", a.AssignmentID, a.RunID, u.UnitID); err != nil {
+		t.Fatal(err)
+	}
 	return a
 }
 
