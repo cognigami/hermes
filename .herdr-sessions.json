@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "tabs": [
+    {
+      "label": "review-hermes",
+      "cwd": "/Users/ricardo/Documents/perry/root",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-perry-root--/2026-12-01T23-39-56-825Z_01a233fa-b018-77c8-bf88-c973b64e2167.jsonl",
+      "session_id": "01a233fa-b018-77c8-bf88-c973b64e2167"
+    },
+    {
+      "label": "coord-hermes",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T17-21-50-798Z_01a2096d-a6cd-74f7-8a78-2ded4f7a3adf.jsonl",
+      "session_id": "01a2096d-a6cd-74f7-8a78-2ded4f7a3adf"
+    },
+    {
+      "label": "hermes-recovery-review",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-12-01T23-59-13-105Z_01a2340c-54d1-7425-a530-4e7c413dcea0.jsonl",
+      "session_id": "01a2340c-54d1-7425-a530-4e7c413dcea0"
+    },
+    {
+      "label": "hermes-resource-review",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-12-01T23-59-16-344Z_01a2340c-6177-761b-bd94-a46eb13cc120.jsonl",
+      "session_id": "01a2340c-6177-761b-bd94-a46eb13cc120"
+    },
+    {
+      "label": "hermes-foundation",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T17-34-40-896Z_01a20979-66ff-70e8-bcec-7dd82a1c93e2.jsonl",
+      "session_id": "01a20979-66ff-70e8-bcec-7dd82a1c93e2"
+    },
+    {
+      "label": "hermes-correctness",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T17-36-59-488Z_01a2097b-8460-760c-a47c-45cb76cc4205.jsonl",
+      "session_id": "01a2097b-8460-760c-a47c-45cb76cc4205"
+    },
+    {
+      "label": "hermes-integration-review",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T18-07-36-730Z_01a20997-8d19-7377-94c6-ffab1804c4dd.jsonl",
+      "session_id": "01a20997-8d19-7377-94c6-ffab1804c4dd"
+    },
+    {
+      "label": "hermes-readiness",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T21-46-48-967Z_01a20a60-3d06-7689-b36f-aec5653256ed.jsonl",
+      "session_id": "01a20a60-3d06-7689-b36f-aec5653256ed"
+    },
+    {
+      "label": "hermes-service-review",
+      "cwd": "/Users/ricardo/Documents/hermes",
+      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T22-00-02-713Z_01a20a6c-5999-759e-9320-b6ab6a3f0440.jsonl",
+      "session_id": "01a20a6c-5999-759e-9320-b6ab6a3f0440"
+    }
+  ]
+}
