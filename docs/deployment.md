@@ -80,7 +80,7 @@ logical execution accounting from collection/member reconciliation and supports 
 approval with narrowly qualified refusal/cooldown recovery. Its synthetic evidence is not live
 account next-admission or physical VM-destruction proof. A member final, unbound raw status,
 cancel-request acknowledgment, EOF or logical deletion alone does not release execution accounting.
-See [the logical terminal/refusal contract](design.md#managed-finite-sessions) and
+See [the logical execution-release contract, including proven pre-submit-intent expiry](design.md#managed-finite-sessions) and
 [standing configuration](development.md#standing-successive-finite-sessions).
 The separate native Intel-Mac service trial qualifies only its bounded local leaf scope.
 

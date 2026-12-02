@@ -43,29 +43,32 @@ func TestDemandRecoveryLateDomainRejectionCannotHideBehindNewerResourceBackoff(t
 					t.Fatal(err)
 				}
 			}
-			// Wait only for the existing actual 100ms resource backoff, never edit it.
-			deadline := time.NewTimer(time.Second)
-			defer deadline.Stop()
-			ticks := time.NewTicker(10 * time.Millisecond)
-			defer ticks.Stop()
-			for {
-				tx, err := f.c.db.Begin()
-				if err != nil {
-					t.Fatal(err)
+			// Wait for the actual resource backoff, not readiness: an ordinary
+			// rejected candidate now blocks both owned and ownerless eligibility.
+			var after string
+			if err = f.c.db.QueryRow("SELECT next_after FROM resource_failures WHERE assignment_id=?", replacement.AssignmentID).Scan(&after); err != nil {
+				t.Fatal(err)
+			}
+			bound, err := time.Parse(time.RFC3339Nano, after)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if wait := time.Until(bound); wait > 0 {
+				if wait > time.Second {
+					t.Fatal("fixture backoff exceeded expected bound")
 				}
-				ready, err := f.c.resourceReady(tx, a.RunID, a.Units[0].UnitID)
-				tx.Rollback()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if ready {
-					break
-				}
-				select {
-				case <-deadline.C:
-					t.Fatal("resource backoff did not become eligible")
-				case <-ticks.C:
-				}
+				timer := time.NewTimer(wait)
+				defer timer.Stop()
+				<-timer.C
+			}
+			tx, err := f.c.db.Begin()
+			if err != nil {
+				t.Fatal(err)
+			}
+			ready, err := f.c.resourceReady(tx, a.RunID, a.Units[0].UnitID)
+			tx.Rollback()
+			if err != nil || ready == rejected {
+				t.Fatal("incorrect ordinary rejection/resource eligibility", ready, err)
 			}
 			e, err := drNext(t, f, "domain-E")
 			if rejected {

@@ -127,17 +127,9 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 	if s.ApprovedProfiles == nil {
 		s.ApprovedProfiles = []string{}
 	}
-	var next string
-	err = tx.QueryRow("SELECT f.next_after FROM resource_failures f JOIN assignments a ON a.id=f.assignment_id WHERE f.run_id=? AND f.unit_id=? AND f.assignment_id=(SELECT assignment_id FROM members m WHERE m.run_id=f.run_id AND m.unit_id=f.unit_id ORDER BY m.rowid DESC LIMIT 1) AND (a.final IS NOT NULL OR EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)) ORDER BY f.rowid DESC LIMIT 1", run, unit).Scan(&next)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	s.NextAttemptAfter, err = resourceRetryAfter(tx, run, unit)
+	if err != nil {
 		return s, err
-	}
-	if err == nil {
-		at, e := time.Parse(time.RFC3339Nano, next)
-		if e != nil {
-			return s, e
-		}
-		s.NextAttemptAfter = &at
 	}
 	var ownerEvidence [][]byte
 	ownerRows, err := tx.Query(`SELECT a.id,a.manifest,a.final,coalesce(e.state,''),coalesce(e.manifest,x''),coalesce(t.manifest,x''),coalesce(c.last_grant,0),coalesce(c.revision,0)
@@ -257,8 +249,14 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 	if s.OperationalReason != "" && !isResourceWait(s.OperationalReason) && s.OperationalReason != "attempt budget exhausted" {
 		s.Blockers = append(s.Blockers, s.OperationalReason)
 	}
-	if rejected > 0 && s.NextAttemptAfter == nil {
-		s.Blockers = append(s.Blockers, "domain rejection: immutable verdict, not scheduling repair")
+	if rejected > 0 {
+		ordinaryRejected, err := hasOrdinaryDomainRejection(tx, run, unit)
+		if err != nil {
+			return s, err
+		}
+		if ordinaryRejected {
+			s.Blockers = append(s.Blockers, "domain rejection: immutable verdict, not scheduling repair")
+		}
 	}
 	if s.NextAttemptAfter != nil && time.Now().Before(*s.NextAttemptAfter) {
 		s.Blockers = append(s.Blockers, "resource retry backoff")

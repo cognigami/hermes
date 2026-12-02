@@ -11,17 +11,19 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
 
 func TestAssignmentIsolationApplicationHelper(t *testing.T) {
 	marker := -1
-	manifestPath, output := "", ""
+	manifestPath, output, ending := "", "", ""
 	for i, arg := range os.Args {
 		if arg == "--isolation-app" {
 			marker = i
@@ -32,6 +34,9 @@ func TestAssignmentIsolationApplicationHelper(t *testing.T) {
 			}
 			if arg == "--output" {
 				output = os.Args[i+1]
+			}
+			if arg == "--isolation-ending" {
+				ending = os.Args[i+1]
 			}
 		}
 	}
@@ -49,13 +54,13 @@ func TestAssignmentIsolationApplicationHelper(t *testing.T) {
 	if json.Unmarshal(body, &manifest) != nil {
 		os.Exit(2)
 	}
-	if manifest.Assignment.AssignmentID == "B" {
+	if manifest.Assignment.AssignmentID == "A" || manifest.Assignment.AssignmentID == "B" {
 		connection, err := net.DialTimeout("tcp", os.Args[marker+1], 2*time.Second)
 		if err != nil {
 			os.Exit(2)
 		}
 		_ = connection.SetDeadline(time.Now().Add(8 * time.Second))
-		if _, err = connection.Write([]byte{1}); err != nil {
+		if _, err = connection.Write([]byte(manifest.Assignment.AssignmentID)); err != nil {
 			os.Exit(2)
 		}
 		var release [1]byte
@@ -77,6 +82,21 @@ func TestAssignmentIsolationApplicationHelper(t *testing.T) {
 			os.Exit(2)
 		}
 		if message.Type == "finish" {
+			if manifest.Assignment.AssignmentID == "A" && strings.HasPrefix(ending, "finished-") {
+				heldEnding := strings.Contains(ending, "deadline") || strings.Contains(ending, "caller-cancel")
+				if heldEnding {
+					signal.Ignore(syscall.SIGTERM)
+				}
+				send("finished", "", "")
+				if os.WriteFile(filepath.Join(output, "finished-witness"), []byte("finished"), 0600) != nil {
+					os.Exit(2)
+				}
+				if heldEnding {
+					time.Sleep(30 * time.Second)
+					os.Exit(2)
+				}
+				os.Exit(17)
+			}
 			send("finished", "", "")
 			os.Exit(0)
 		}
@@ -106,7 +126,7 @@ func TestAssignmentIsolationApplicationHelper(t *testing.T) {
 		if err != nil || message.Type != "published" {
 			os.Exit(2)
 		}
-		if manifest.Assignment.AssignmentID == "A" {
+		if manifest.Assignment.AssignmentID == "A" && !strings.HasPrefix(ending, "finished-") {
 			os.Exit(17)
 		} // Prefix is durably published; next unit cannot complete.
 	}
@@ -129,7 +149,7 @@ func isolationWork(id string, budget contracts.HostBudget, two bool) contracts.W
 	return w
 }
 func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *testing.T) {
-	for _, mode := range []string{"ordinary", "fatal-control", "final-unacknowledged", "final-close200", "final-close500"} {
+	for _, mode := range []string{"ordinary", "finished-exit", "finished-deadline", "finished-caller-cancel", "fatal-control", "final-unacknowledged", "final-close200", "final-close500", "finished-exit-close200", "finished-deadline-close500"} {
 		t.Run(mode, func(t *testing.T) {
 			cfg := hostTestConfig(t.TempDir())
 			cfg.HostID = "host"
@@ -143,9 +163,16 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 				t.Fatal(err)
 			}
 			defer listener.Close()
-			cfg.RuntimeArgv = []string{binary, "-test.run=^TestAssignmentIsolationApplicationHelper$", "--", "--isolation-app", listener.Addr().String()}
+			cfg.RuntimeArgv = []string{binary, "-test.run=^TestAssignmentIsolationApplicationHelper$", "--", "--isolation-app", listener.Addr().String(), "--isolation-ending", mode}
 			budget := admissionBudget()
-			a, b := isolationWork("A", budget, true), isolationWork("B", budget, false)
+			finished := strings.HasPrefix(mode, "finished-")
+			a, b := isolationWork("A", budget, !finished), isolationWork("B", budget, false)
+			if finished && strings.Contains(mode, "deadline") {
+				now := time.Now()
+				a.Assignment.StopNewUnitsAt = now.Add(1500 * time.Millisecond)
+				a.Assignment.TerminateAt = now.Add(2 * time.Second)
+				a.Assignment.HandoffDeadline = now.Add(3 * time.Second)
+			}
 			var mu sync.Mutex
 			polls := 0
 			finals := map[string]contracts.FinalReport{}
@@ -214,12 +241,12 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 						if mode == "final-unacknowledged" {
 							return nil, fatal
 						}
-						if mode == "final-close200" || mode == "final-close500" {
+						if strings.HasSuffix(mode, "close200") || strings.HasSuffix(mode, "close500") {
 							response, err := shutdownResponse(contracts.Acknowledgment{SchemaVersion: 1, Quiescent: true})
 							if err != nil {
 								return nil, err
 							}
-							if mode == "final-close500" {
+							if strings.HasSuffix(mode, "close500") {
 								response.StatusCode = 500
 							}
 							response.Body = acquisitionCloseFailure{ReadCloser: response.Body, err: fatal}
@@ -254,16 +281,68 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 					}
 				}
 			}()
+			// A must not fail before the healthy sibling has actually started.
+			// Both owned children enter a bounded barrier before ready; only A is
+			// released until its completed/fatal disposition is observed below.
 			_ = listener.SetDeadline(time.Now().Add(3 * time.Second))
-			connection, err := listener.AcceptTCP()
-			if err != nil {
-				t.Fatal("healthy B child did not reach barrier", err)
+			connections := map[byte]*net.TCPConn{}
+			for len(connections) < 2 {
+				peer, acceptErr := listener.AcceptTCP()
+				if acceptErr != nil {
+					t.Fatal("concurrent owned children did not reach startup barrier", acceptErr)
+				}
+				defer peer.Close()
+				_ = peer.SetReadDeadline(time.Now().Add(3 * time.Second))
+				var id [1]byte
+				if _, err = io.ReadFull(peer, id[:]); err != nil {
+					t.Fatal(err)
+				}
+				if (id[0] != 'A' && id[0] != 'B') || connections[id[0]] != nil {
+					t.Fatal("invalid/duplicate owned startup identity")
+				}
+				connections[id[0]] = peer
 			}
-			defer connection.Close()
-			var started [1]byte
-			_ = connection.SetReadDeadline(time.Now().Add(3 * time.Second))
-			if _, err = io.ReadFull(connection, started[:]); err != nil {
-				t.Fatal(err)
+			connection := connections['B']
+			if _, err = connections['A'].Write([]byte{1}); err != nil {
+				t.Fatal("could not release owned A after B startup", err)
+			}
+			connections['A'].Close()
+			if mode == "finished-caller-cancel" {
+				deadline := time.NewTimer(3 * time.Second)
+				defer deadline.Stop()
+				tick := time.NewTicker(time.Millisecond)
+				defer tick.Stop()
+				for {
+					body, readErr := os.ReadFile(filepath.Join(cfg.Root, "active", contracts.Hash([]byte("A")), "work", "output", "finished-witness"))
+					if readErr == nil && string(body) == "finished" {
+						break
+					}
+					select {
+					case err = <-done:
+						joined = true
+						t.Fatal("host exited before caller cancellation", err)
+					case <-deadline.C:
+						t.Fatal("A never reached finished before caller cancellation")
+					case <-tick.C:
+					}
+				}
+				cancel()
+				select {
+				case err = <-done:
+					joined = true
+				case <-time.After(3 * time.Second):
+					t.Fatal("original caller cancellation did not stop/join host")
+				}
+				if !errors.Is(err, context.Canceled) || completedAssignment(err) {
+					t.Fatal("caller cancellation became assignment-local or lost its cause", err)
+				}
+				mu.Lock()
+				bf := finals["B"]
+				mu.Unlock()
+				if len(bf.Completed) != 0 {
+					t.Fatal("caller cancellation falsely completed held B")
+				}
+				return
 			}
 			select {
 			case <-aFinal:
@@ -274,7 +353,7 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 				body, _ := os.ReadFile(filepath.Join(cfg.Root, "active", contracts.Hash([]byte("A")), "journal.json"))
 				t.Fatalf("A final stalled; retained journal: %s", body)
 			}
-			if mode != "ordinary" {
+			if mode != "ordinary" && mode != "finished-exit" && mode != "finished-deadline" {
 				select {
 				case err = <-done:
 					joined = true
@@ -284,7 +363,7 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 				if !errors.Is(err, fatal) || aFinalCalls.Load() != 1 || completedAssignment(err) {
 					t.Fatal("independent fatal cause hidden/retried by ordinary application completion", err)
 				}
-				if mode == "final-close200" || mode == "final-close500" {
+				if strings.HasSuffix(mode, "close200") || strings.HasSuffix(mode, "close500") {
 					h, openErr := openHost(cfg)
 					if openErr != nil {
 						t.Fatal(openErr)
@@ -328,8 +407,18 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 				case <-tick.C:
 				}
 			}
-			if !archived.FinalSent || !archived.Quiescent || archived.Uncertain || archived.Delivered != 1 || len(archived.Candidates) != 1 || !strings.Contains(archived.OperationalReason, "exit status 17") {
+			wantReason := "exit status 17"
+			if mode == "finished-deadline" {
+				wantReason = "assignment deadline/cancellation"
+			}
+			if !archived.FinalSent || !archived.Quiescent || archived.Uncertain || archived.Delivered != 1 || len(archived.Candidates) != 1 || !strings.Contains(archived.OperationalReason, wantReason) {
 				t.Fatal("acknowledged ordinary failure lost prefix/cause/quiescence")
+			}
+			if finished {
+				body, readErr := os.ReadFile(filepath.Join(cfg.Root, "completed", contracts.Hash([]byte("A")), "work", "output", "finished-witness"))
+				if readErr != nil || string(body) != "finished" {
+					t.Fatal("actual completed protocol boundary was not reached", readErr)
+				}
 			}
 			if _, err = connection.Write([]byte{1}); err != nil {
 				t.Fatal("B was interrupted by A failure", err)
@@ -348,7 +437,11 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 			mu.Lock()
 			af, bf := finals["A"], finals["B"]
 			mu.Unlock()
-			if len(af.Completed) != 1 || len(af.Interrupted) != 1 || len(bf.Completed) != 1 || len(bf.Interrupted) != 0 || bf.OperationalReason != "" {
+			wantInterrupted := 1
+			if finished {
+				wantInterrupted = 0
+			}
+			if len(af.Completed) != 1 || len(af.Interrupted) != wantInterrupted || len(bf.Completed) != 1 || len(bf.Interrupted) != 0 || bf.OperationalReason != "" {
 				t.Fatal("A/B final partitions were conflated")
 			}
 		})

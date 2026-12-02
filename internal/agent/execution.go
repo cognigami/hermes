@@ -225,6 +225,12 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		// is expected; a resource journal cannot excuse another primary/error.
 		status, hasStatus := cmd.ProcessState.Sys().(syscall.WaitStatus)
 		expectedResourceKill := resultErr == errResourceStopped && cleanupKillDelivered && hasStatus && status.Signaled() && status.Signal() == syscall.SIGKILL
+		// The final protocol wait can return this exact observed exit as its
+		// primary error. Tag that origin before the duplicate-cause check; an
+		// outer mixed error or caller cancellation must never become local.
+		if _, observedExit := waitErr.(*exec.ExitError); observedExit && resultErr == waitErr && ctx.Err() == nil {
+			resultErr = applicationError(waitErr)
+		}
 		if waitErr != nil && !expectedResourceKill && !errors.Is(resultErr, waitErr) {
 			if _, exitFailure := waitErr.(*exec.ExitError); exitFailure {
 				if _, app := resultErr.(*applicationFailure); app || resultErr == nil {
@@ -333,6 +339,9 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			return enforcementErr
 		}
 	case <-bounded.Done():
+		if ctx.Err() == nil && bounded.Err() == context.DeadlineExceeded {
+			return applicationError(bounded.Err())
+		}
 		return bounded.Err()
 	}
 	// A successful termination signal still requires observed exit, with a bound.

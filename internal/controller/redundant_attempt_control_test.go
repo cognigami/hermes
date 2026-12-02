@@ -9,10 +9,10 @@ import (
 )
 
 // These normal-API metadata/real-validator controls use the pre-existing exact
-// terminal-proof retry path. They do not fabricate overlapping live ownership;
-// reciprocal live A/D native cancellation awaits the approved overlap issuer.
+// terminal-proof retry path. Actual asynchronous mixed-winner native execution
+// is covered separately; no live ownership or acceptance is fabricated here.
 func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
-	for _, winner := range []string{"late-old", "current-retry"} {
+	for _, winner := range []string{"late-old", "current-retry", "all-self"} {
 		t.Run(winner, func(t *testing.T) {
 			f := setup(t)
 			f.stopValidation()
@@ -70,7 +70,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 			none := func(client *agent.Client, a contracts.Assignment) {
 				t.Helper()
 				if result := control(client, a); result.Revision != 0 || result.Action != "" {
-					t.Fatal("still-needed/source/terminal assignment received drain", result)
+					t.Fatal("still-needed/all-self/terminal assignment received drain", result)
 				}
 			}
 			validate := func() {
@@ -93,7 +93,11 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 				}
 			}
 			held(1)
-			publish(f.worker, old, submission.Units[0])
+			if winner == "all-self" {
+				publish(f.other, retry, submission.Units[0])
+			} else {
+				publish(f.worker, old, submission.Units[0])
+			}
 			none(f.other, retry)
 			validate()
 			none(f.other, retry) // The other member is still needed.
@@ -102,6 +106,8 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 				publish(f.other, retry, submission.Units[0])
 				validate()
 				none(f.other, retry)
+				publish(f.other, retry, needed)
+			} else if winner == "all-self" {
 				publish(f.other, retry, needed)
 			} else {
 				publish(f.worker, old, needed)
@@ -116,7 +122,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 				t.Helper()
 				for _, unit := range submission.Units {
 					expected := old.AssignmentID
-					if unit.UnitID == needed.UnitID && winner == "current-retry" {
+					if winner == "all-self" || unit.UnitID == needed.UnitID && winner == "current-retry" {
 						expected = retry.AssignmentID
 					}
 					var assignment string
@@ -130,8 +136,8 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 			none(f.worker, old) // Historical exact-terminal attempt is never drained.
 			var revision int64
 			var cutoff contracts.AssignmentControl
-			if winner == "current-retry" {
-				none(f.other, retry)
+			if winner == "all-self" {
+				none(f.other, retry) // No redundant member won by another attempt.
 			} else {
 				cutoff = control(f.other, retry)
 				revision = cutoff.Revision

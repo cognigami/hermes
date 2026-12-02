@@ -95,6 +95,15 @@ func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string)
 	default:
 		return empty, "", fmt.Errorf("%w: unexpected phase", ErrManagedInvalid)
 	}
+	if cpuBeforeSubmitIntent(owner) {
+		_, expired, err := cpuUnsubmittedExpiryPlan(tx, owner)
+		if err != nil {
+			return empty, "", err
+		}
+		if expired {
+			action = "retire-unsubmitted"
+		}
+	}
 	if kind == fixedCPUPlannedKind && owner.ExecutionTerminal {
 		accepted, err := notebookAllAccepted(tx, owner)
 		if err != nil {
@@ -155,6 +164,17 @@ func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession
 		}
 	}
 	if !rejected {
+		if cpuBeforeSubmitIntent(owner) {
+			plan, expired, err := cpuUnsubmittedExpiryPlan(tx, owner)
+			if err != nil {
+				return owner, errors.Join(operationError, err)
+			}
+			if expired {
+				if err = c.retireCPUUnsubmittedExpiry(tx, &owner, plan); err != nil {
+					return owner, errors.Join(operationError, err)
+				}
+			}
+		}
 		if _, e = c.settleRedundantCPUAccepted(tx, &owner); e != nil {
 			return owner, errors.Join(operationError, e)
 		}
@@ -225,7 +245,7 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 	finishOwner := func(change func(*ManagedSession) error, err error) (ManagedSession, error) {
 		return c.managedFinish(lifetime, owner, change, err)
 	}
-	if action == "settle" {
+	if action == "settle" || action == "retire-unsubmitted" {
 		return finishOwner(nil, nil)
 	}
 	plan, err := c.managedPlan(lifetime, owner)
@@ -340,6 +360,9 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 		if action == "submit" {
 			for _, m := range plan.Bundle.Bundle.Members {
 				if !m.Work.Assignment.StopNewUnitsAt.After(time.Now()) {
+					if kind == fixedCPUPlannedKind {
+						return finishOwner(nil, nil)
+					} // Fenced CPU finish retires only proven pre-intent reservations.
 					return finishOwner(func(current *ManagedSession) error { current.Phase = ManagedUnresolved; return nil }, fmt.Errorf("%w: sealed start bound expired; no dispatch or owner release", ErrManagedUnavailable))
 				}
 			}
@@ -348,6 +371,9 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 		var err error
 		if action == "submit" && kind == fixedCPUPlannedKind {
 			if e = c.markCPUSubmitIntent(lifetime, owner); e != nil {
+				if e == errCPUUnsubmittedExpired {
+					return finishOwner(nil, nil)
+				}
 				return finishOwner(nil, e)
 			}
 		}

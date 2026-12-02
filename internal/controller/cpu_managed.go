@@ -262,8 +262,26 @@ func (c *Controller) markCPUSubmitIntent(ctx context.Context, claimed ManagedSes
 	if e != nil {
 		return e
 	}
-	if owner.ProviderKind != fixedCPUPlannedKind || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision || owner.Phase != ManagedStaged || owner.PreparedSource == nil {
+	if owner.ProviderKind != fixedCPUPlannedKind || claimed.ProviderKind != fixedCPUPlannedKind || claimed.ActiveInstance != c.instance || owner.ActiveInstance != c.instance || owner.OperationRevision != claimed.OperationRevision || owner.Phase != ManagedStaged || claimed.Phase != ManagedStaged || owner.PreparedSource == nil || owner.BundleID != claimed.BundleID || owner.BundleDigest != claimed.BundleDigest || owner.StageKey != claimed.StageKey || owner.SubmissionKey != claimed.SubmissionKey || (claimed.PreparedSource != nil && *claimed.PreparedSource != *owner.PreparedSource) {
 		return fmt.Errorf("%w: source must be pinned before submission intent", ErrManagedInvalid)
+	}
+	// Recheck the immutable start window in the SAME transaction as the
+	// durable intent. Setup/transfer admission may have crossed it since claim.
+	plan, expired, e := cpuUnsubmittedExpiryPlan(tx, owner)
+	if e != nil {
+		return e
+	}
+	if expired {
+		if e = c.retireCPUUnsubmittedExpiry(tx, &owner, plan); e != nil {
+			return e
+		}
+		if e = managedSave(tx, owner); e != nil {
+			return e
+		}
+		if e = tx.Commit(); e != nil {
+			return e
+		}
+		return errCPUUnsubmittedExpired
 	}
 	owner.Phase = ManagedSubmitting
 	if e = managedSave(tx, owner); e != nil {

@@ -128,9 +128,15 @@ func (c *Controller) drainAcceptedRetry(tx *sql.Tx, run, unit, source string) er
 	// Membership retains every known attempt, not only the current owner. A
 	// control stops the entire assignment, so every member must be accepted.
 	// Raw/pending candidates are not acceptance and cannot make it redundant.
+	// The latest winner may itself still compute a duplicate of another member
+	// won by a different attempt. Preserve ordinary all-self-winning sources.
 	rows, err := tx.Query(`SELECT a.manifest FROM members m
  JOIN assignments a ON a.id=m.assignment_id
- WHERE m.run_id=? AND m.unit_id=? AND a.id!=? AND a.final IS NULL
+ WHERE m.run_id=? AND m.unit_id=? AND a.final IS NULL
+ AND (a.id!=? OR EXISTS(SELECT 1 FROM members mixed
+  JOIN acceptances accepted ON accepted.run_id=mixed.run_id AND accepted.unit_id=mixed.unit_id
+  JOIN candidates winner ON winner.digest=accepted.candidate
+  WHERE mixed.assignment_id=a.id AND winner.assignment_id!=a.id))
  AND NOT EXISTS(SELECT 1 FROM terminal_evidence t WHERE t.assignment_id=a.id)
  AND NOT EXISTS(SELECT 1 FROM members needed WHERE needed.assignment_id=a.id
   AND NOT EXISTS(SELECT 1 FROM acceptances accepted
