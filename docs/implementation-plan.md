@@ -147,6 +147,67 @@ Verification and retained failure evidence:
 
 No provider/account, deployment, study/Perry-runtime operation, physical OOM/VM/descendant qualification or cancellation-ID research was performed. Legacy unresolved owners lacking positive pre-submit provenance remain held; input effects are retained, not declared absent/deleted. Supported cancellation-session-ID discovery remains a separately scoped follow-up with the operator, not new operational authority.
 
+## R2-H — Bounded workflow references, catalogue carry and generated metadata
+
+The operator authorized the Hermes owner to choose and implement this narrow extension,
+then explicitly directed continuation. Scope is Hermes source, authoritative docs, local
+synthetic checks and independent review only. No R1 root/deployed binary, provider/account,
+application study or deployment work is included; collection repairs remain separate.
+
+| Lane | Owner / allowed writes | State |
+|---|---|---|
+| Wire contracts and integration | Coordinator: `internal/contracts/workflow.go`, new contract tests, docs | Implemented: opt-in via initial application-state artifact; optional decision pair; exact current accepted candidates; one persisted carry; bounded inline successor metadata |
+| Completed-stage projection and carry authority | Workflow worker `01a25720-e604`: workflow core and new references source/tests | Implemented/frozen: metadata-only acceptance barrier, manifest publication outside SQL, exact accepted-or-retained carry, existing intent/successor replay |
+| Invocation staging and frozen metadata publication | Adapter worker `01a25720-f4e2`: adapter source and new metadata tests | Implemented/frozen: normal admitted staging/ingress and publication of committed inline bytes before successor sealing; no adapter rerun after intent |
+| Qualification / review | Coordinator; independent read-only reviewer `01a25725-dcf4` | Scoped source clearance; assembled build/lint/full suite pass with the retained first-run failures and evidence limits below |
+
+Keep legacy one-decision workflows unchanged. Reference-mode manifests preserve exact
+canonical `Candidate` values/file order and sort only outer unit entries. A validated
+application-unavailable result is an acceptance, not a Hermes-inferred failure. All new
+metadata is byte-bounded; references never trigger recursive payload staging. Commit the
+successor/carry/inline bytes together in the existing intent, then use ordinary verified
+artifact publication before the idempotent successor transaction. No new orchestrator,
+state ledger, result validator or file-selector API is introduced.
+
+### R2-H local outcome and evidence limits
+
+- Stable **build** `1796758716467` and full **lint/vet** `1796758727504` pass.
+  Focused contracts `1796758414804` and CLI `1796758566676` pass; the first contract run
+  `1796758393663` failed a new test fixture missing its required unit schema version,
+  corrected without relaxing validation. The preceding build `1796758676036` passed
+  before the final configured-output-bound correction; the stable build is the gate.
+- Uncached reference tests pass (worker's 8 test families, 0.972s); metadata/real-leaf
+  protocol tests pass 5.250s; existing adapter/copy/cancel/crash controls pass16.548s.
+  Coordinator added a two-successor catalogue-carry/reopen fixture, included in the
+  assembled full controller run. Canonical candidate file order and identity are preserved.
+- The first **full suite** `1796758732664` **failed** in existing command tests
+  `TestCPUPlanServiceEmptyReadyWaitThenNormalSubmission` (input staging unresolved)
+  and `TestDemandStandingNormalEntryOverlappingSameUnitAndRestart` (HTTP429 plus
+  already-finished SQL transaction). The full controller package passed332.838s;
+  agent34.098s, controller command23.742s failed, agent command1.596s, staged
+  workflow6.514s, artifact1.902s, provider6.759s, packaging10.288s and other packages
+  passed. These failures are retained, not erased by reruns.
+- The fresh controller-command rerun `1796759095119` passes19s. Subsequent **full suite**
+  `1796759121042` passes2.6s using Go's successful package cache. This is an assembled
+  pass, not a claim that every package reran fresh or an explanation of the prior failures.
+  Bounded read-only follow-up found no direct R2-H workflow-path coupling: those CPU fixtures
+  do not install/register/run workflows. Source identifies a weak first-test readiness barrier
+  (handler-entry count precedes persisted `Input`) and a plausible second-test cancellation
+  path (collection's acknowledgment snapshot uses a cancelable transaction after a429).
+  Exact runtime attribution remains unproved; no tests were weakened and no collection
+  cancellation/classification code was changed. These are separate follow-up findings.
+- Independent read-only reviewer cleared contract and assembled source, including
+  configured limits **before** manifest publication and canonical encoded-output limits
+  **before** intent persistence (base64/JSON-escape expansion included), plus replay guards.
+  Reference fixtures seed canonical acceptance metadata; real-child metadata tests exercise
+  the retained adapter executable/staging and existing commit-boundary crash seams, not
+  real scientific validation or arbitrary process crashes. CLI coverage uses a TLS fixture.
+- No Perry cross-stage/native science, cloud/provider/account, R1 deployment/root,
+  physical containment or general availability qualification follows. Perry owns its
+  separate native fan-in acceptance proof. Only mutable Hermes development `dist/local`
+  outputs were rebuilt; isolated pinned R1 deployment artifacts remain untouched.
+  The collection retry/catalog-reuse corrections remain separate, unimplemented follow-ups.
+
 ## Coordinator operating model
 
 Default to delegating substantial bounded implementation, investigation and independent review;

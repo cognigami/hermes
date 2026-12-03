@@ -48,14 +48,21 @@ func (c *Controller) RegisterWorkflow(ctx context.Context, r contracts.WorkflowR
 		return out, errors.New("workflow does not match approved adapter contract/runtime")
 	}
 	b, err := c.mutate(ctx, "operator", r.RequestID, r, func(tx *sql.Tx) (any, error) {
-		found := false
-		for _, u := range r.Initial.Units {
-			if u.UnitID == r.DecisionUnit {
-				found = true
+		if r.DecisionUnit != "" {
+			found := false
+			for _, u := range r.Initial.Units {
+				if u.UnitID == r.DecisionUnit {
+					found = true
+				}
+			}
+			if !found {
+				return nil, errors.New("initial decision unit missing")
 			}
 		}
-		if !found {
-			return nil, errors.New("initial decision unit missing")
+		if r.ApplicationState != nil {
+			if err := workflowStateExists(tx, *r.ApplicationState); err != nil {
+				return nil, err
+			}
 		}
 		if err := artifactExists(tx, r.Settings); err != nil {
 			return nil, err
@@ -67,7 +74,7 @@ func (c *Controller) RegisterWorkflow(ctx context.Context, r contracts.WorkflowR
 		if _, err := tx.Exec(`INSERT INTO workflows(id,revision,state,registration,created_at,current_stage,submitted_units) VALUES(?,1,'active',?,?,0,?)`, r.WorkflowID, encoded(r), now, len(r.Initial.Units)); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(`INSERT INTO workflow_stages VALUES(?,0,?,?,?,?)`, r.WorkflowID, r.Initial.RunID, r.DecisionUnit, r.DecisionPath, now); err != nil {
+		if _, err := tx.Exec(`INSERT INTO workflow_stages VALUES(?,0,?,?,?,?)`, r.WorkflowID, r.Initial.RunID, workflowStageAnchor(r.DecisionUnit, r.Initial.Units), r.DecisionPath, now); err != nil {
 			return nil, err
 		}
 		return workflowStatus(tx, r.WorkflowID)
@@ -159,11 +166,12 @@ func (c *Controller) ControlWorkflow(ctx context.Context, r contracts.WorkflowCo
 }
 
 type workflowSnapshot struct {
-	status       contracts.WorkflowStatus
-	registration contracts.WorkflowRegistration
-	input        contracts.WorkflowAdapterInput
-	output       *contracts.WorkflowAdapterOutput
-	requestID    string
+	status               contracts.WorkflowStatus
+	registration         contracts.WorkflowRegistration
+	input                contracts.WorkflowAdapterInput
+	output               *contracts.WorkflowAdapterOutput
+	requestID            string
+	acceptedResultsBytes []byte
 }
 
 func workflowSnapshotFor(tx *sql.Tx, id string) (workflowSnapshot, error) {
@@ -201,8 +209,27 @@ func workflowSnapshotFor(tx *sql.Tx, id string) (workflowSnapshot, error) {
 	if pending != 0 {
 		return x, sql.ErrNoRows
 	}
+	x.input = contracts.WorkflowAdapterInput{SchemaVersion: 1, WorkflowID: id, Stage: x.status.Stage, Contract: x.registration.Contract, RuntimeDigest: x.registration.RuntimeDigest, Settings: x.registration.Settings, SettingsFile: "settings.json"}
+	if x.registration.ApplicationState != nil {
+		if err = loadWorkflowReferences(tx, &x); err != nil {
+			return x, err
+		}
+	}
+	if err = artifactExists(tx, x.input.Settings); err != nil {
+		return x, err
+	}
+	var path string
+	if err = tx.QueryRow(`SELECT decision_path FROM workflow_stages WHERE workflow_id=? AND ordinal=?`, id, x.status.Stage).Scan(&path); err != nil {
+		return x, err
+	}
+	if path == "" {
+		if x.registration.ApplicationState == nil {
+			return x, errors.New("legacy workflow requires a decision")
+		}
+		return x, x.input.Validate()
+	}
 	var manifest, definition []byte
-	var path, unit, candidate, validator string
+	var unit, candidate, validator string
 	if err = tx.QueryRow(`SELECT s.decision_unit,s.decision_path,a.candidate,c.manifest,d.definition,a.validator FROM workflow_stages s JOIN acceptances a ON a.run_id=s.run_id AND a.unit_id=s.decision_unit JOIN candidates c ON c.digest=a.candidate JOIN definitions d ON d.unit_id=s.decision_unit WHERE s.workflow_id=? AND s.ordinal=?`, id, x.status.Stage).Scan(&unit, &path, &candidate, &manifest, &definition, &validator); err != nil {
 		return x, err
 	}
@@ -220,7 +247,8 @@ func workflowSnapshotFor(tx *sql.Tx, id string) (workflowSnapshot, error) {
 	if v.UnitID != unit || v.SpecDigest != pinned.SpecDigest || validator != pinned.Validator {
 		return x, errors.New("canonical decision identity/validator mismatch")
 	}
-	x.input = contracts.WorkflowAdapterInput{SchemaVersion: 1, WorkflowID: id, Stage: x.status.Stage, Contract: x.registration.Contract, RuntimeDigest: x.registration.RuntimeDigest, CandidateDigest: candidate, Settings: x.registration.Settings, DecisionFile: "decision.json", SettingsFile: "settings.json"}
+	x.input.CandidateDigest = candidate
+	x.input.DecisionFile = "decision.json"
 	found := false
 	for _, f := range v.Files {
 		if f.Path == path {
@@ -232,9 +260,6 @@ func workflowSnapshotFor(tx *sql.Tx, id string) (workflowSnapshot, error) {
 		return x, errors.New("canonical decision file missing")
 	}
 	if err = artifactExists(tx, x.input.Decision); err != nil {
-		return x, err
-	}
-	if err = artifactExists(tx, x.input.Settings); err != nil {
 		return x, err
 	}
 	err = x.input.Validate()
@@ -258,6 +283,9 @@ func persistWorkflowIntent(tx *sql.Tx, x workflowSnapshot, o contracts.WorkflowA
 	}
 	if string(encoded(current.input)) != string(encoded(x.input)) {
 		return errors.New("workflow decision changed")
+	}
+	if err = validateWorkflowReferences(tx, current, o); err != nil {
+		return err
 	}
 	request := "workflow-next-" + contracts.Hash([]byte(fmt.Sprintf("%s:%d", s.WorkflowID, s.Stage)))
 	_, err = tx.Exec(`INSERT INTO workflow_intents(workflow_id,from_stage,input,output,request_id,created_at) VALUES(?,?,?,?,?,?)`, s.WorkflowID, s.Stage, encoded(x.input), encoded(o), request, time.Now().UTC().Format(time.RFC3339Nano))
@@ -294,7 +322,7 @@ func (c *Controller) createWorkflowSuccessor(ctx context.Context, x workflowSnap
 		if _, err = c.submit(tx, n.Submission); err != nil {
 			return nil, err
 		}
-		if _, err = tx.Exec(`INSERT INTO workflow_stages VALUES(?,?,?,?,?,?)`, s.WorkflowID, s.Stage+1, n.Submission.RunID, n.DecisionUnit, n.DecisionPath, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		if _, err = tx.Exec(`INSERT INTO workflow_stages VALUES(?,?,?,?,?,?)`, s.WorkflowID, s.Stage+1, n.Submission.RunID, workflowStageAnchor(n.DecisionUnit, n.Submission.Units), n.DecisionPath, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 			return nil, err
 		}
 		if _, err = tx.Exec(`UPDATE workflow_intents SET created_run=? WHERE workflow_id=? AND from_stage=?`, n.Submission.RunID, s.WorkflowID, s.Stage); err != nil {

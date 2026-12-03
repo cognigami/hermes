@@ -198,6 +198,15 @@ func (c *Controller) approveWorkflowAdapter(ctx context.Context, cfg WorkflowAda
 	// Execute this protected retained copy, never the changed source path.
 	return a, nil
 }
+func workflowInputMetadataBounds(input contracts.WorkflowAdapterInput, limit int) error {
+	for _, ref := range []*contracts.Artifact{input.AcceptedResults, input.ApplicationState} {
+		if ref != nil && (ref.Size > int64(limit) || ref.Size > contracts.MaxMetadataBytes) {
+			return errors.New("workflow staged metadata too large")
+		}
+	}
+	return nil
+}
+
 func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkflowAdapter, input contracts.WorkflowAdapterInput) (contracts.WorkflowAdapterOutput, error) {
 	var out contracts.WorkflowAdapterOutput
 	if err := ctx.Err(); err != nil {
@@ -210,13 +219,36 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 	if input.Contract != a.cfg.Contract || input.RuntimeDigest != a.cfg.RuntimeDigest {
 		return out, errors.New("workflow does not match approved adapter contract/runtime")
 	}
+	if err := workflowInputMetadataBounds(input, a.cfg.MaxMetadataBytes); err != nil {
+		return out, err
+	}
 	data := encoded(input)
 	if len(data) > a.cfg.MaxMetadataBytes {
 		return out, errors.New("workflow adapter input too large")
 	}
-	minimum, err := (contracts.ResourceVector{SpoolBytes: input.Decision.Size}).Add(contracts.ResourceVector{SpoolBytes: input.Settings.Size})
-	if err != nil {
-		return out, err
+	type stagedFile struct {
+		name string
+		ref  contracts.Artifact
+	}
+	files := []stagedFile{{input.SettingsFile, input.Settings}}
+	if input.DecisionFile != "" {
+		files = append(files, stagedFile{input.DecisionFile, input.Decision})
+	}
+	for _, f := range []struct {
+		name string
+		ref  *contracts.Artifact
+	}{{input.AcceptedResultsFile, input.AcceptedResults}, {input.ApplicationStateFile, input.ApplicationState}} {
+		if f.ref != nil {
+			files = append(files, stagedFile{f.name, *f.ref})
+		}
+	}
+	var minimum contracts.ResourceVector
+	for _, f := range files {
+		var err error
+		minimum, err = minimum.Add(contracts.ResourceVector{SpoolBytes: f.ref.Size})
+		if err != nil {
+			return out, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return out, err
@@ -246,10 +278,10 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 	if err = os.Mkdir(dir, 0700); err != nil {
 		return out, cancelUnstarted(err)
 	}
-	for _, f := range []struct {
-		name string
-		ref  contracts.Artifact
-	}{{input.DecisionFile, input.Decision}, {input.SettingsFile, input.Settings}} {
+	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return out, cancelUnstarted(err)
+		}
 		src, err := c.store.Open(f.ref.Digest)
 		if err != nil {
 			return out, cancelUnstarted(err)
@@ -276,6 +308,9 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 	}
 	if err = contracts.Decode(bytes.NewReader(stdout.Bytes()), &out); err != nil {
 		return out, err
+	}
+	if len(encoded(out)) > a.cfg.MaxMetadataBytes {
+		return out, errors.New("workflow adapter output too large")
 	}
 	return out, out.Validate()
 }
@@ -306,6 +341,12 @@ func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdap
 		return errors.New("workflow pinned adapter unavailable")
 	}
 	if x.output == nil {
+		if err := workflowInputMetadataBounds(x.input, a.cfg.MaxMetadataBytes); err != nil {
+			return err
+		}
+		if err := c.publishWorkflowInput(ctx, x); err != nil {
+			return err
+		}
 		out, err := c.invokeWorkflowAdapter(ctx, a, x.input)
 		if err != nil {
 			return err
@@ -330,6 +371,21 @@ func (c *Controller) advanceWorkflow(ctx context.Context, a approvedWorkflowAdap
 		tx.Rollback()
 		if err != nil {
 			return err
+		}
+	}
+	if len(encoded(*x.output)) > a.cfg.MaxMetadataBytes {
+		return errors.New("workflow adapter output too large")
+	}
+	// Only publish the exact inline bytes reloaded from the committed intent.
+	// A failed publication/submit retries this same intent, never the adapter.
+	if x.output.Next != nil {
+		for _, f := range x.output.Next.MetadataArtifacts {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := c.PublishArtifact(ctx, f.Artifact.Digest, f.Artifact.Size, "", bytes.NewReader(f.Data)); err != nil {
+				return err
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {

@@ -79,6 +79,38 @@ func TestWorkflowCLIRegistrationPreservesRequest(t *testing.T) {
 		t.Fatal("missing retries", calls)
 	}
 }
+func TestWorkflowCLIReferenceRegistrationPreservesStateWithoutDecision(t *testing.T) {
+	request := workflowCLIRegistration()
+	state := contracts.Artifact{Digest: contracts.Hash([]byte("catalogue")), Size: 9, MediaType: "application/json"}
+	request.ApplicationState = &state
+	request.DecisionUnit, request.DecisionPath = "", ""
+	calls := 0
+	client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/workflows" {
+			t.Errorf("unexpected publication or request: %s %s", r.Method, r.URL)
+		}
+		var received contracts.WorkflowRegistration
+		if err := contracts.Decode(r.Body, &received); err != nil {
+			t.Fatal(err)
+		}
+		if err := received.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if received.ApplicationState == nil || *received.ApplicationState != state || received.DecisionUnit != "" || received.DecisionPath != "" {
+			t.Errorf("reference registration changed: %+v", received)
+		}
+		_ = json.NewEncoder(w).Encode(contracts.WorkflowStatus{SchemaVersion: 1, WorkflowID: request.WorkflowID, Revision: 1, State: "active", RunID: "run"})
+	})
+	var out bytes.Buffer
+	if handled, err := runWorkflowCommand(context.Background(), client, []string{"workflow-register", workflowCLIFile(t, request)}, &out); !handled || err != nil {
+		t.Fatalf("handled=%v err=%v", handled, err)
+	}
+	if calls != 1 {
+		t.Fatalf("registration unexpectedly fetched or published artifacts: calls=%d", calls)
+	}
+}
+
 func TestWorkflowCLIControlAndEscapedStatus(t *testing.T) {
 	id := "workflow&other=value"
 	request := contracts.WorkflowControl{SchemaVersion: 1, RequestID: "stop-once", WorkflowID: id, ExpectedRevision: 1, Action: "stop", TerminateAt: time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)}

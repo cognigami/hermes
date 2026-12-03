@@ -1480,6 +1480,83 @@ Real mTLS/CLI tests cover dispatch, replay, role guards and disabled registratio
 process test separately covers optional startup, charged runtime-copy creation, joined shutdown and
 restart without approval.
 
+### Reference/carry adapter contract
+
+`WorkflowRegistration.application_state` is an optional existing `Artifact` reference
+(`digest`, `size`, `media_type`). Its presence opts that workflow into reference/carry
+continuation. Publish the initial small catalogue through ordinary `artifact-put` before
+registration. Settings remain immutable. Without this field, the legacy designated-decision
+contract and staged input remain unchanged. No new service or provider approval is implied.
+
+In reference mode, `decision_unit` and `decision_path` are optional **as a pair** on registration
+and `WorkflowNext`. Omit both for metadata-only continuation; if supplied, they still name
+one exact file of the designated unit's canonical accepted candidate. Reference mode never
+uses an arbitrary member as a scientific decision. Internally, the legacy stage table's
+required member foreign key stores a deterministic real member when the empty decision path
+marks no designation; that storage anchor is not exposed as a decision or staged payload.
+
+After all current-stage units are canonically accepted, adapter input adds:
+
+- `accepted_results`: artifact reference; `accepted_results_file`: confined relative path to
+  the staged manifest, normally `accepted-results.json`;
+- `application_state`: the current catalogue artifact; `application_state_file`: its staged
+  path, normally `application-state.json`.
+
+`settings`/`settings_file` retain their existing meanings. With no designated decision,
+`candidate_digest`, `decision` and `decision_file` are omitted, not filled with dummy values.
+All staged paths are distinct. The reference manifest and application catalogue each fit
+`max_metadata_bytes` and the 1 MiB protocol ceiling; their actual copied bytes are included
+in the existing child scratch/storage admission. Existing decision/settings admission is
+unchanged. No files named inside a catalogue/manifest are fetched implicitly.
+
+The accepted-reference manifest is strict bounded JSON:
+
+```text
+{schema_version: 1, workflow_id, stage, run_id,
+ results: [{candidate_digest, validator, candidate: <existing Candidate>} ...]}
+```
+
+There is exactly one entry for every current-stage unit, ordered by unit ID. Candidate values
+are preserved exactly, including their declared file order: `candidate_digest` is the original
+canonical candidate identity, not a hash of a sorted projection. Candidate outcome and files
+are application data. Available and prescribed-unavailable outputs both require real normal
+acceptance; raw publication, rejection or a missing payload cannot fill a barrier slot.
+The complete encoded manifest must fit the metadata bound. Bound producer stages accordingly;
+Hermes does not silently truncate, add file selectors or accumulate every historical stage.
+
+A reference-mode `next` explicitly returns `application_state`: the identical incoming
+artifact to retain, or an exact artifact listed in this stage's canonical accepted files to
+replace. Initial explicitly approved publication is the only bootstrap exception. An arbitrary
+catalogued artifact or inline-generated file is not newly accepted catalogue state. The chosen
+reference is persisted with the successor in the existing intent and carried across restart.
+At a callback, `application_state` is the carry chosen **when this current stage was sealed**;
+newly accepted catalogue bytes are not automatically promoted. If the callback needs to read a
+current pack unit's new catalogue, designate that unit/catalogue path as the optional decision
+pair for this stage, then select its accepted artifact in `next.application_state`. The designated
+slot may stage application metadata; its name does not make it a scientific selection verdict.
+
+For a new small unit-spec/input descriptor whose bytes depend on newly learned references,
+`next` may include `metadata_artifacts`:
+
+```text
+[{artifact: {digest, size, media_type}, data_base64: "<base64 of exact bytes>"} ...]
+```
+
+Each item must be directly referenced in the same successor's `Unit.Inputs` or package
+`Preparation`; duplicate digests, unreferenced entries and wrong size/SHA256 are rejected.
+The **entire** adapter output, including the graph and base64 expansion, shares
+`max_metadata_bytes` (at most 1 MiB). This is a small metadata bridge, not a bulk payload
+transport or permission to change accepted scientific results. All normal artifact-size,
+transfer and retained-storage limits also apply.
+
+Hermes commits the exact adapter output first. It then publishes the committed inline bytes
+through normal verified ingress before ordinary successor submission. Ingress/publication
+holds no workflow SQL transaction. Interrupted or capacity-blocked publication preserves the
+intent; retry/restart uses the same bytes and successor request without invoking the adapter
+again. Published artifacts may precede successor creation; no filesystem/SQL atomicity is
+claimed. Only the existing successor transaction advances the stage. No operator forwarding,
+callback API, recursive download or second orchestrator is needed.
+
 `examples/staged-workflow/numerical_workflow_test.go` exercises a fresh application-owned numerical
 workflow through public joined library services, real native-Darwin registration/resources, loopback
 mTLS and separately compiled application children. The fixture in `testdata/numerical-workflow`

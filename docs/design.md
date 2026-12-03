@@ -137,6 +137,52 @@ Routine authorized continuation must run automatically without a live Pi/LLM, ma
 
 The application owns stage/data-access/freeze rules, numerical refinement and phase continuation. Preserve cumulative elapsed/progress history across submissions. An external human review is not a programmed stop: impose a whole-workflow deadline only when actually configured. Finite assignment/session/orphan bounds still apply. A numerical kernel or bounded probe is not a complete application continuation interface.
 
+#### Bounded accepted references and application-state carry
+
+A workflow may opt into reference/carry continuation by registering one already-published
+`application_state` artifact. It is application-owned catalogue metadata, not mutable
+settings or a Hermes scientific verdict. Legacy workflows retain their designated accepted
+decision plus immutable settings interface. Reference-mode registration and successors may
+omit the decision-unit/path pair; when supplied, the pair retains its ordinary exact accepted
+decision semantics. A metadata-only packing stage needs no fabricated scientific decision.
+
+After **every unit in the current sealed stage has a canonical acceptance**, Hermes produces
+one bounded reference-manifest artifact from current accepted candidate/definition/catalog
+metadata. It contains workflow/stage/run identity and each original accepted candidate,
+candidate digest and pinned validator. Only the outer entries are sorted by unit ID;
+identity-bearing candidate fields and file-array order remain unchanged. All declared files
+and exact artifact references remain present. A legitimately unavailable application result
+counts only when its normal pinned validator accepted it; missing bytes, operational failure
+or rejection cannot be inferred into an unavailable row. This acceptance barrier does not
+require remote execution to be quiescent and never clears its outstanding accounting.
+
+The adapter receives the reference manifest, one current application-state catalogue,
+immutable settings and any explicitly designated accepted decision. Only those named bytes
+are staged. Reference/catalogue metadata each fit the existing metadata cap and current
+adapter approval; the complete manifest is bounded by encoded bytes, not only row count.
+Oversize fails visibly: never truncate, silently select files or recursively fetch referenced
+payloads. The application bounds its producer stages and explicitly lists every scientific
+payload/chunk needed by a successor in ordinary `Unit.Inputs`/package preparation.
+
+Each reference-mode successor explicitly chooses its application-state reference: retain
+the exact incoming artifact or select an exact file from this stage's canonical accepted
+candidates. Arbitrary published artifacts, adapter-created metadata and unaccepted candidates
+cannot establish a new accepted state. The choice and successor definition commit together
+in the existing workflow intent. Next-stage creation uses that committed choice in the
+existing idempotent submit/stage transaction; restart never reconstructs it from process
+memory or rescans earlier scientific payloads.
+
+An adapter may also return exact small metadata bytes for explicitly referenced successor
+inputs. Their artifact size/digest must match; the **whole** output, including base64 expansion,
+graph and state, shares the existing adapter metadata limit (at most 1 MiB). These bytes are
+not accepted scientific results or a way to replace catalogue state. Hermes first commits
+the exact output in the existing intent, then publishes its frozen bytes through ordinary
+verified, admitted artifact ingress outside SQL, and only then seals the successor. A crash
+or capacity wait reuses the committed bytes/request and does not rerun the adapter or create
+a different successor. No separate publication queue, catalogue authority or orchestrator is
+introduced. Publication and successor creation are intentionally separate durable steps,
+not a claim of one atomic filesystem/SQL transaction.
+
 ## 7. Connected protocol and scheduling
 
 Use versioned HTTPS requests, agent-initiated long polling and bounded uploads/downloads. No message broker or worker-to-worker transport is required. Use provisioned mutual TLS identities for controller/agents and authenticated operator access. Credentials restrict worker identities and permitted artifact/run access; they do not make arbitrary submitted code safe. Bind controller identity/address through deployment configuration.
