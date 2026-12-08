@@ -2,12 +2,6 @@
   "version": 1,
   "tabs": [
     {
-      "label": "review-hermes",
-      "cwd": "/Users/ricardo/Documents/perry/root",
-      "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-perry-root--/2026-12-01T23-39-56-825Z_01a233fa-b018-77c8-bf88-c973b64e2167.jsonl",
-      "session_id": "01a233fa-b018-77c8-bf88-c973b64e2167"
-    },
-    {
       "label": "coord-hermes",
       "cwd": "/Users/ricardo/Documents/hermes",
       "session_file": "/Users/ricardo/.pi/agent/sessions/--Users-ricardo-Documents-hermes--/2026-11-23T17-21-50-798Z_01a2096d-a6cd-74f7-8a78-2ded4f7a3adf.jsonl",
