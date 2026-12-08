@@ -175,7 +175,13 @@ source remain untouched; the qualification change was described before local pro
   the official SDK configured-token reader supplied authentication for the sole actual submission.
   No raw exception/credential/cookie/capability values were recorded. Safe evidence is in
   `dist/qualification/kaggle-session-cda71c2b0902/{summary,log-schema}.json`; local driver/source/original
-  intent and the completed private notebook are retained, with no cleanup authority inferred.
+  intent and completed private notebook were initially retained, with no cleanup authority inferred.
+  The operator subsequently explicitly requested cleanup: CLI acknowledged logical deletion of
+  only `standingtiger/hermes-identity-cda71c2b0902`; six exact local trial files and their empty leaf
+  directory were removed. The two safe JSON evidence files and committed findings remain.
+  The first version-qualified delete command failed local CLI validation (no individual-version
+  delete); the supported whole-notebook command succeeded. No cancellation, credential/cache
+  removal, other-job operation, physical teardown or capacity-release claim followed.
 - Independent read-only reviewer `01a25725-dcf4` checked only the five safe source/evidence files:
   empirical delivery/disconnect/replay/JSON-switching and privacy/single-Save findings clear.
   Connect/read timeouts are not total wall deadlines, and the schema helper has no per-chunk

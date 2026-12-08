@@ -964,7 +964,8 @@ application qualification**.
   four GetKernelSessionLogsStream. The fourth log request was only a bounded exact-owned
   terminal response-header/JSON-schema check. Save was not retried; exclusive local submit intent
   preceded its one call. No cancellation or deletion request was sent. The private notebook and
-  local evidence remain retained; logical COMPLETE is not physical VM/slot-reuse proof.
+  local evidence were retained at qualification completion; the separately authorized cleanup is
+  recorded below. Logical COMPLETE is not physical VM/slot-reuse proof.
 - **Live delivery is established for this run.** Addressing the log RPC by owner/slug/`v1`, with
   no internal session ID, returned HTTP200 `text/event-stream`. The first stream delivered identity
   and ticks0/1 while an independent status read returned RUNNING. The client deliberately closed
@@ -992,8 +993,8 @@ application qualification**.
   was tested.
 
 Safe filtered evidence is retained at
-`dist/qualification/kaggle-session-cda71c2b0902/{summary,log-schema}.json`; the isolated local
-probe source/driver and original intent remain in `.local-trials/kaggle-session-cda71c2b0902/`.
+`dist/qualification/kaggle-session-cda71c2b0902/{summary,log-schema}.json`. The isolated local
+probe source/driver/original intent were subsequently removed under the cleanup authority below.
 These files contain only the selected own records, safe identity/source/status facts and header
 names/schema—not provider body captures, cookie values, credentials or capability URLs.
 
@@ -1006,6 +1007,16 @@ termination, loss, retry or capacity authority. Independent read-only review of 
 client-disconnect/replay and content-type-switching findings, while requiring the explicit
 client-close-versus-server-EOF and non-hard HTTP-deadline limits above. No further provider call is
 authorized by this completed one-shot qualification.
+
+**Separately authorized cleanup:** after reviewing the results, the operator explicitly requested
+cleanup. The normal Kaggle CLI acknowledged deletion of
+`standingtiger/hermes-identity-cda71c2b0902`. An initial version-qualified CLI invocation was rejected
+locally because individual-version deletion is unsupported; the supported whole-notebook command
+then reported successful deletion. No cancellation was requested. The six exact files in
+`.local-trials/kaggle-session-cda71c2b0902/` and the resulting empty isolated directory were removed.
+The two safe JSON evidence files above and committed findings remain. Credentials, shared caches,
+other local files and existing jobs were untouched. This is logical deletion acknowledgment, not
+physical erasure or reusable-capacity proof; cleanup grants no new execution authority.
 
 ## 22. Native installed-service trial on the operator's Mac
 
