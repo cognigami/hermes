@@ -36,6 +36,17 @@ Keep the existing staged bundle and supplied settings immutable. If current-sour
 
 ## Kaggle qualification boundary
 
+A separately authorized [runtime/log diagnostic](distributed-execution-discovery.md#december-8-isolated-runtime-identity-and-live-log-stream-qualification)
+qualifies provider-mediated live stdout for one private CPU script: exact owner/slug/version yielded
+SSE while RUNNING, client disconnect/reconnect replayed prior records and delivered new ones, and
+after COMPLETE the same API returned persisted JSON. Logs do not require the internal cancellation
+session ID. Hermes has no production log-stream consumer or structured Go-agent telemetry yet.
+`END_OF_LOG`/client close is not execution termination or resource-release evidence; network/rate-limit
+recovery, large logs, hard HTTP/VM deadlines and cancellation remain unqualified. No cancellation ID
+was found in the tested runtime variables; no positive-integer ID was found in the selected session-ID
+headers/JSON fields, and other encodings were not qualified. See the investigation
+for exact scope and retained evidence; it grants no additional provider operation.
+
 The current backend runs a generated Python bootstrap, the Go finite agent and an approved
 application runtime. The controller stays on the Mac; an issued batch does not require a live
 controller connection during execution. Uploaded files are not assumed executable: the bootstrap

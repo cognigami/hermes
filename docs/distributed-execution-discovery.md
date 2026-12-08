@@ -893,7 +893,8 @@ Public references:
 
 ## 21. External termination and reusable capacity: public-source investigation
 
-No account/session/API calls or cancellations were performed. The bounded inspection covered
+The initial public-source investigation performed no account/session/API calls or cancellations.
+A separately authorized runtime/log-stream trial is recorded below. The bounded source inspection covered
 SDK `0.1.38` at `46efde203816039e34205bb6cd62ad57d946c25a` and current public MCP documentation.
 [PyPI package metadata](https://pypi.org/pypi/kagglesdk/0.1.38/json) identifies the official
 `Kaggle/kagglesdk` repository. Current MCP pages are not version-pinned SDK guarantees.
@@ -935,6 +936,76 @@ Public references:
 - [Pinned worker-status names](https://github.com/Kaggle/kagglesdk/blob/46efde203816039e34205bb6cd62ad57d946c25a/kagglesdk/kernels/types/kernels_enums.py)
 - [Current public MCP tool documentation](https://www.kaggle.com/docs/mcp) (ordinary extraction was
   JavaScript-only; readable public text retrieved through Jina).
+
+### December 8: isolated runtime identity and live log-stream qualification
+
+The operator separately approved **one private CPU-only diagnostic**, at most300s notebook runtime
+and900s overall, and explicitly requested log-stream qualification. The original absolute window
+was20:13:43.961–20:28:43.961 UTC and was not extended. No study inputs, existing jobs,
+cancellation, deletion, dataset creation or Hermes deployment/backend change were authorized or
+performed. This was a diagnostic Python script, **not Go-agent progress integration or a numerical
+application qualification**.
+
+- Exact execution: `standingtiger/hermes-identity-cda71c2b0902`, version1, kernel150592299.
+  The actual submitted source was1868B, SHA256
+  `f1cfba6eecf38464c3c157d8df1f914bb20e6701fc938816e9a449ffcccf9fed`.
+  Exact-version GetKernel matched source, original ref/kernel/version, private=true and
+  GPU/TPU/internet=false. `sessionTimeoutSeconds=300`, a source-local alarm bounded at240s
+  or the original absolute cutoff, and12 ten-second ticks bounded the experiment. Code emitted
+  its finished record at120.019s; the provider phase completed in147.348s within the original
+  overall window. These observed short-run timings and requested budgets are **not hard HTTP/VM
+  wall-time qualification**: socket connect/read timeouts are not total request deadlines, and the
+  final schema helper checked the absolute budget before its request but not per response chunk.
+  Arbitrary slow transfers, DNS and physical teardown are not bounded/proven by this trial.
+  The coordinator observed initial local setup assume a legacy credential filename that was absent;
+  that attempt failed **before any request or submit intent**. The official SDK's configured-token
+  reader then supplied protected authentication internally; no credential value was printed.
+- Exactly12 provider requests: one SaveKernel, one GetKernel, six GetKernelSessionStatus and
+  four GetKernelSessionLogsStream. The fourth log request was only a bounded exact-owned
+  terminal response-header/JSON-schema check. Save was not retried; exclusive local submit intent
+  preceded its one call. No cancellation or deletion request was sent. The private notebook and
+  local evidence remain retained; logical COMPLETE is not physical VM/slot-reuse proof.
+- **Live delivery is established for this run.** Addressing the log RPC by owner/slug/`v1`, with
+  no internal session ID, returned HTTP200 `text/event-stream`. The first stream delivered identity
+  and ticks0/1 while an independent status read returned RUNNING. The client deliberately closed
+  that response after two distinct ticks; it did not stop the notebook.
+- A second exact-version stream returned SSE, **replayed identity and ticks0/1**, then delivered
+  new ticks2–11 at approximately ten-second receipt intervals and the finished record. Thus
+  reconnection is not a fresh-only cursor: consumers must tolerate duplicate history. This small
+  run does not establish unlimited retention, gap-free replay or exact-once delivery.
+- The client recognized `END_OF_LOG` in the second stream and closed its response; the reader
+  returned at that marker, so this is **not observed server EOF**. The next independent status was
+  still RUNNING at138.969s; COMPLETE appeared at147.105s. **Neither the sentinel nor stream
+  closure is execution-terminal/resource-release authority.** A third request after COMPLETE
+  returned HTTP200 `application/json` with all14 own records. The additional schema read confirmed
+  an array with entry keys `data`, `stream_name`, `time`. All owned responses were closed.
+- **Cancellation identity remains unresolved.** The startup report contained no environment name
+  containing SESSION and none of the six explicitly tested kernel/session/version ID variables.
+  Twelve Kaggle/runtime variable names were reported, never arbitrary values. The installed
+  `kaggle_session` helper exists; its public implementation, separately inspected by the coordinator,
+  exports notebook source,
+  not a documented session-ID getter. `KAGGLE_CONTAINER_NAME` was present but its value was not
+  inspected. Runtime token/JWT values/claims were not examined. No positive-integer ID was found
+  in the selected session-ID headers/JSON fields; other encodings were not qualified. This does
+  not prove that no other
+  supported metadata source exposes the ID; no ID substitution, guessed mapping or cancellation
+  was tested.
+
+Safe filtered evidence is retained at
+`dist/qualification/kaggle-session-cda71c2b0902/{summary,log-schema}.json`; the isolated local
+probe source/driver and original intent remain in `.local-trials/kaggle-session-cda71c2b0902/`.
+These files contain only the selected own records, safe identity/source/status facts and header
+names/schema—not provider body captures, cookie values, credentials or capability URLs.
+
+The result corrects the assumption that all progress must wait for notebook completion:
+**provider-mediated live stdout logs are feasible without a notebook-to-Mac connection**. Hermes
+still has no production log-stream adapter or structured Go-agent telemetry integration. HTTP429,
+network loss, malformed/large frames, slow consumers, large history and cross-runtime behavior
+remain unqualified. Live telemetry would be advisory/best-effort, never result acceptance,
+termination, loss, retry or capacity authority. Independent read-only review of the five safe probe/evidence files confirmed the live delivery,
+client-disconnect/replay and content-type-switching findings, while requiring the explicit
+client-close-versus-server-EOF and non-hard HTTP-deadline limits above. No further provider call is
+authorized by this completed one-shot qualification.
 
 ## 22. Native installed-service trial on the operator's Mac
 

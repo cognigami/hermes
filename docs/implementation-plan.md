@@ -147,6 +147,46 @@ Verification and retained failure evidence:
 
 No provider/account, deployment, study/Perry-runtime operation, physical OOM/VM/descendant qualification or cancellation-ID research was performed. Legacy unresolved owners lacking positive pre-submit provenance remain held; input effects are retained, not declared absent/deleted. Supported cancellation-session-ID discovery remains a separately scoped follow-up with the operator, not new operational authority.
 
+## Kaggle runtime identity and live log-stream qualification — completed
+
+After S12-R was closed, the operator explicitly approved one private CPU diagnostic (300s maximum
+requested notebook runtime,900s original overall window) and qualification of the log-stream API.
+This was a separately scoped account operation, **not** additional R2-H, deployment, study/Perry,
+cancellation/deletion or standing execution authority. The one-shot provider work is complete;
+no further provider request is authorized by this record. Unrelated session metadata and R2-H
+source remain untouched; the qualification change was described before local probe writes.
+
+- Exact new execution `standingtiger/hermes-identity-cda71c2b0902/1`, kernel150592299; original
+  absolute window2026-12-08 20:13:43.961–20:28:43.961 UTC was not renewed. Source1868B/SHA256
+  `f1cfba6eecf38464c3c157d8df1f914bb20e6701fc938816e9a449ffcccf9fed` was correlated against
+  exact-version private/CPU/internet=false metadata. Exactly one Save, one GetKernel, six status
+  and four log requests; no dataset/upload, existing-job contact, cancellation or deletion.
+- Live SSE delivered identity/ticks0,1 with independent RUNNING. Client close did not stop the
+  notebook; reconnect replayed those records then delivered fresh ticks2–11 about10s apart.
+  Client recognized `END_OF_LOG` and closed, **not a measured server EOF**; next status was still
+  RUNNING138.969s, later COMPLETE147.105s. Terminal retrieval returned JSON with all14 own records.
+  Source finished at120.019s; driver phase147.348s. No Go-agent progress integration is implied.
+- No plain session-ID environment name/selected numeric ID was present. Container-name values,
+  runtime token/JWT values/claims and other metadata routes were not inspected; explicit checked
+  terminal session-ID headers/JSON fields yielded no positive-integer ID; other encodings were not
+  qualified. Cancellation lookup remains unresolved.
+- The coordinator observed the first local attempt fail on an absent legacy credential filename
+  **before any network/intent**;
+  the official SDK configured-token reader supplied authentication for the sole actual submission.
+  No raw exception/credential/cookie/capability values were recorded. Safe evidence is in
+  `dist/qualification/kaggle-session-cda71c2b0902/{summary,log-schema}.json`; local driver/source/original
+  intent and the completed private notebook are retained, with no cleanup authority inferred.
+- Independent read-only reviewer `01a25725-dcf4` checked only the five safe source/evidence files:
+  empirical delivery/disconnect/replay/JSON-switching and privacy/single-Save findings clear.
+  Connect/read timeouts are not total wall deadlines, and the schema helper has no per-chunk
+  absolute guard/timestamp record: the trial does **not** prove hard HTTP/VM budget enforcement
+  under arbitrary slow reads. No rerun requested/permitted merely to strengthen evidence.
+- Runtime helpers executed; source syntax and safe JSON/source hashes checked locally. No Go
+  production source, dependency manifest or command surface changed, so no fresh Go release gate
+  is claimed for this documentation/qualification change. Durable qualification boundaries are in
+  [deployment](deployment.md#kaggle-qualification-boundary); historical evidence lives in
+  [discovery §21](distributed-execution-discovery.md#december-8-isolated-runtime-identity-and-live-log-stream-qualification).
+
 ## R2-H — Bounded workflow references, catalogue carry and generated metadata
 
 The operator authorized the Hermes owner to choose and implement this narrow extension,
