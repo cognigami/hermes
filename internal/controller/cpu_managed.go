@@ -131,7 +131,12 @@ func (c *Controller) advanceKaggleCPUOwner(ctx context.Context, wanted string, s
 			if err != nil {
 				return nil, err
 			}
-			if !state.CreateAcknowledged || owner.Input == nil || owner.Input.Validate() != nil || owner.Input.Owner != state.Dataset.Owner || owner.Input.Slug != state.Dataset.Slug || owner.Input.Version != 1 {
+			// This is a protected post-staging claim: only a successfully
+			// persisted Ready result can move automatic input out of staging.
+			// loadManagedCPUInputOriginal validates its original manifest and
+			// checkpoint; a recorded create intent implies all uploads completed.
+			// Exact observed readiness need not fabricate a lost create ACK.
+			if !state.DatasetCreateStarted || owner.Input == nil || owner.Input.Validate() != nil || owner.Input.Owner != state.Dataset.Owner || owner.Input.Slug != state.Dataset.Slug || owner.Input.Version != 1 {
 				return nil, errors.New("automatic input readiness is not bound to original dataset")
 			}
 			profileDigest, err := contracts.Digest(plan.Bundle.Bundle.KaggleCPU.Profile)

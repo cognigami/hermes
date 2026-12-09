@@ -213,7 +213,11 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 	}
 	if !state.CreateAcknowledged {
 		if state.DatasetCreateStarted {
-			return result, ErrCPUInputUnresolved
+			// The validated original checkpoint proves every upload completed
+			// before this create intent. Observe only that exact namespace:
+			// readiness may be recoverable even when the create reply was lost.
+			// This does not acknowledge or repeat the unknown create effect.
+			return p.inspectCPUInput(ctx, c, result)
 		}
 		if err := cpuInputMayEffect(ctx, plan); err != nil {
 			return result, err

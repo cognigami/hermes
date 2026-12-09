@@ -983,8 +983,10 @@ agent or dataset drift; it derives qualification internally before the normal so
 Pinned recovery still uses the supplied opaque original source, never a regenerated replacement.
 
 An automatic protocol provider snapshot accepts only one `Stage`; each owned claim builds a fresh
-one from protected current state. Ambiguous prior starts, incomplete uploads and unacknowledged
-create intents remain unresolved without retry/resume. See [managed finite sessions](design.md#managed-finite-sessions) for
+one from protected current state. Ambiguous prior starts and incomplete uploads remain unresolved
+without probes/retry/resume. An original create intent after every upload durably completed may
+resume exact-namespace read-only readiness inspection even without a create acknowledgment;
+that observation never replays or acknowledges the create. See [managed finite sessions](design.md#managed-finite-sessions) for
 checkpoint, original-bound and readiness limits. These Go-library fixtures exercise local HTTPS
 and restart/fault behavior; the separate scoped live evidence does not establish universal
 server or mounted-version guarantees.
@@ -1289,12 +1291,33 @@ The diagnostic contains no raw exception, URL, token or response body. Keep priv
 protected; do not unwrap capability-bearing causes for logging.
 
 Each new upload records intent before initiation and its handle before PUT. A recovered started
-upload without a handle, a known incomplete PUT, or create intent without acknowledgment stays
-unresolved: no automatic retry/resume/probe/new session, rebind, dataset replacement, expanded origin
-allowlist or regenerated plan. A private create acknowledgment alone is not readiness. Already
-acknowledged inputs may resume read-only exact-version inspection; already verified output/ACK
-prefixes survive ordinary collection errors. Scientific validation failures, conflicts, data loss
-and uncertain ownership require their actual recovery policy, not a different cloud identity.
+upload without a handle or a known incomplete PUT stays unresolved: no probe, automatic retry/resume,
+new upload session, rebind, dataset replacement, expanded origin allowlist or regenerated plan.
+
+When the **original valid checkpoint proves every upload completed before dataset-create intent**,
+a fresh managed staging step may inspect only that original dataset namespace even if the create
+reply was lost. It performs no Start/PUT/Create replay and does not set `create_acknowledged` from
+observation. Exact private version1 metadata, version history, raw READY status and the complete
+exact-version file-name/size inventory must all pass the existing checks. A404,429, read/close error,
+nonready dataset or mismatching inventory remains unresolved; it never permits replacement effects.
+This is input-readiness reconciliation, not proof that the original Create request succeeded.
+
+The normal managed finish persists `Ready`/exact input and advances the original owner out of
+staging. Only that protected post-stage claim, bound to the original checkpoint/manifest/owner and
+operation revision, permits automatic-input source preparation without a create ACK. A positive
+input pointer while still `phase=stage_intent` is not sufficient. Original start cutoffs, pins and
+requests remain fixed; observation never extends dispatch rights. A create ACK alone likewise
+establishes no readiness. Before any numerical executable runs, the unchanged notebook bootstrap
+verifies every mounted declared artifact's regular-file type, size and SHA256; metadata READY is
+not a remote-content checksum or acceptance result.
+
+There is no operator override or automatic-to-supplied mode switch for this recovery. Restart the
+same approved root/configuration through normal managed service recovery only when separately
+authorized; do not edit private checkpoints. Activation of a repaired controller must wait for a
+safe owned-operation seam so it does not interrupt an upload into a new unknown-upload case.
+Already verified output/ACK prefixes survive ordinary collection errors. Scientific validation
+failures, conflicts, data loss and uncertain ownership require their actual recovery policy, not
+a different cloud identity.
 Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
 use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal or positively proven pre-submit-intent expiry policies release execution accounting; manual logical deletion is not such evidence.
 

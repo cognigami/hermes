@@ -230,14 +230,29 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(reply)
 	case "GetDataset":
+		if f.mode == "absent" {
+			f.inspections++
+			w.WriteHeader(http.StatusNotFound)
+			respond(map[string]any{})
+			return
+		}
 		if f.mode == "metadata-429" {
 			w.Header().Set("Retry-After", "7")
 			http.Error(w, "synthetic throttle", 429)
 			return
 		}
 		f.inspections++
-		if !f.journal.CreateAcknowledged {
-			f.t.Error("inspection preceded original creation acknowledgment")
+		if !f.journal.DatasetCreateStarted {
+			f.t.Error("inspection preceded durable original create intent")
+		}
+		for _, upload := range f.journal.Uploads {
+			if !upload.Complete {
+				f.t.Error("inspection probed an incomplete upload")
+			}
+		}
+		var request cpuInputDatasetRequest
+		if err := contracts.Decode(r.Body, &request); err != nil || request.OwnerSlug != f.journal.Dataset.Owner || request.DatasetSlug != f.journal.Dataset.Slug {
+			f.t.Error("metadata inspection changed original dataset identity", err)
 		}
 		metadata := map[string]any{"id": 9, "ref": "owner/automatic-private", "ownerRef": "owner", "isPrivate": true, "currentVersionNumber": 1, "versions": []any{map[string]any{"versionNumber": 1, "status": "Ready"}}}
 		switch f.mode {
@@ -257,6 +272,10 @@ func (f *cpuStageFixture) serve(w http.ResponseWriter, r *http.Request) {
 			metadata["versions"] = []any{map[string]any{"versionNumber": 1, "status": 0}}
 		case "wrong-owner":
 			metadata["ownerRef"] = "other"
+		case "wrong-ref":
+			metadata["ref"] = "owner/different-input"
+		case "not-ready":
+			metadata["versions"] = []any{map[string]any{"versionNumber": 1, "status": "Pending"}}
 		case "missing-versions":
 			delete(metadata, "versions")
 		}
@@ -397,8 +416,8 @@ func TestCPUInputStageCheckpointFailuresAndRestartNeverRepeatEffects(t *testing.
 	}
 }
 
-func TestCPUInputStageAmbiguousUploadCreateAndFailedPUTStayUnknown(t *testing.T) {
-	for _, mode := range []string{"start-ambiguous", "put-failure", "create-ambiguous"} {
+func TestCPUInputStageAmbiguousUploadAndFailedPUTStayUnknown(t *testing.T) {
+	for _, mode := range []string{"start-ambiguous", "put-failure"} {
 		t.Run(mode, func(t *testing.T) {
 			f := cpuStageNew(t)
 			f.mode = mode
@@ -407,9 +426,10 @@ func TestCPUInputStageAmbiguousUploadCreateAndFailedPUTStayUnknown(t *testing.T)
 				t.Fatal("ambiguous effect became ready", err)
 			}
 			beforeStarts, beforePuts, beforeCreates := append([]int(nil), f.starts...), append([]int(nil), f.puts...), f.creates
+			checkpoint, saves := f.state(), f.saves
 			f.mode = ""
 			result, err = f.stage()
-			if !errors.Is(err, ErrCPUInputUnresolved) || result.Ready || !reflect.DeepEqual(beforeStarts, f.starts) || !reflect.DeepEqual(beforePuts, f.puts) || f.creates != beforeCreates {
+			if !errors.Is(err, ErrCPUInputUnresolved) || result.Ready || result.Input != nil || f.inspections != 0 || f.saves != saves || !reflect.DeepEqual(checkpoint, f.state()) || !reflect.DeepEqual(beforeStarts, f.starts) || !reflect.DeepEqual(beforePuts, f.puts) || f.creates != beforeCreates {
 				t.Fatal("unknown recovery repeated an effect", err)
 			}
 			cpuStageAssertClosed(t, f)
@@ -542,9 +562,10 @@ func TestCPUInputStageCreateAcknowledgmentExactLegacyAndObservedRefs(t *testing.
 			}
 			starts, puts := append([]int(nil), f.starts...), append([]int(nil), f.puts...)
 			saves := f.saves
-			f.mode = "create-observed" // A new positive reply is NOT permission to re-Create.
-			if _, err = f.stage(); err != ErrCPUInputUnresolved || f.creates != 1 || f.saves != saves || f.inspections != 0 || !reflect.DeepEqual(starts, f.starts) || !reflect.DeepEqual(puts, f.puts) || !reflect.DeepEqual(state, f.state()) {
-				t.Fatal("unknown create replay repeated an effect", err)
+			f.mode = "create-observed" // Only independent metadata may resolve readiness, never re-Create.
+			result, err = f.stage()
+			if err != nil || !result.Ready || result.Input == nil || f.creates != 1 || f.saves != saves || f.inspections != 4 || !reflect.DeepEqual(starts, f.starts) || !reflect.DeepEqual(puts, f.puts) || !reflect.DeepEqual(state, f.state()) {
+				t.Fatal("unknown create recovery failed independent inspection or changed original effects/ACK", err)
 			}
 			cpuStageAssertSingleEffects(t, f)
 			cpuStageAssertClosed(t, f)

@@ -27,8 +27,10 @@ type ciFixture struct {
 	manifest              kaggle.CPUInputManifest
 	dataset               kaggle.CPUInputDatasetSpec
 	starts, puts, creates atomic.Int64
+	inspections           atomic.Int64
 	failure               atomic.Int64 // 1: Start429; 2: second PUT503; 3: Create500
 	ready                 atomic.Bool
+	inventoryMismatch     atomic.Bool
 	foreignCallback       atomic.Bool
 	t                     *testing.T
 }
@@ -188,8 +190,18 @@ func (f *ciFixture) serveInput(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(map[string]any{"ref": f.dataset.Owner + "/" + f.dataset.Slug})
 	case "/v1/datasets.DatasetApiService/GetDataset":
-		if !state.CreateAcknowledged {
-			f.t.Error("readiness before durable create acknowledgment")
+		f.inspections.Add(1)
+		if !state.DatasetCreateStarted {
+			f.t.Error("readiness before durable original create intent")
+		}
+		for _, upload := range state.Uploads {
+			if !upload.Complete {
+				f.t.Error("readiness probed an incomplete upload")
+			}
+		}
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["ownerSlug"] != f.dataset.Owner || request["datasetSlug"] != f.dataset.Slug {
+			f.t.Error("readiness changed original dataset identity", err)
 		}
 		status := "Ready"
 		if !f.ready.Load() {
@@ -197,15 +209,21 @@ func (f *ciFixture) serveInput(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(map[string]any{"id": 9, "ref": f.dataset.Owner + "/" + f.dataset.Slug, "isPrivate": true, "currentVersionNumber": 1, "versions": []map[string]any{{"versionNumber": 1, "status": status}}})
 	case "/v1/datasets.DatasetApiService/GetDatasetStatus":
+		f.inspections.Add(1)
 		reply(map[string]any{"status": "READY"})
 	case "/v1/datasets.DatasetApiService/ListDatasetFiles":
+		f.inspections.Add(1)
 		var request map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["datasetVersionNumber"] != float64(1) {
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["datasetVersionNumber"] != float64(1) || request["ownerSlug"] != f.dataset.Owner || request["datasetSlug"] != f.dataset.Slug {
 			f.t.Error("file listing not explicit original v1")
 		}
 		files := []map[string]any{}
 		for _, file := range f.manifest.Files {
-			files = append(files, map[string]any{"name": file.Path, "totalBytes": file.Artifact.Size})
+			size := file.Artifact.Size
+			if f.inventoryMismatch.Load() {
+				size++
+			}
+			files = append(files, map[string]any{"name": file.Path, "totalBytes": size})
 		}
 		reply(map[string]any{"datasetFiles": files})
 	default:
@@ -335,8 +353,8 @@ func TestAutomaticCPUInputRejectsPrematureSourceAndMixedModeBeforeEffects(t *tes
 	}
 }
 
-func TestAutomaticCPUInputRestartNeverRepushesUnknownEffects(t *testing.T) {
-	for _, failure := range []int64{1, 2, 3} {
+func TestAutomaticCPUInputRestartNeverRepushesOrInspectsUnknownUploads(t *testing.T) {
+	for _, failure := range []int64{1, 2} {
 		t.Run(fmt.Sprint(failure), func(t *testing.T) {
 			f := ciNew(t)
 			f.failure.Store(failure)
@@ -352,9 +370,6 @@ func TestAutomaticCPUInputRestartNeverRepushesUnknownEffects(t *testing.T) {
 			if failure == 2 && (!state.Uploads[0].Complete || !state.Uploads[1].Started || state.Uploads[1].Token == "" || state.Uploads[1].Complete) {
 				t.Fatal("good prefix and incomplete known handle not preserved")
 			}
-			if failure == 3 && (!state.DatasetCreateStarted || state.CreateAcknowledged) {
-				t.Fatal("unknown Create state not preserved")
-			}
 			starts, puts, creates := f.starts.Load(), f.puts.Load(), f.creates.Load()
 			if err = f.f.c.Close(); err != nil {
 				t.Fatal(err)
@@ -366,8 +381,8 @@ func TestAutomaticCPUInputRestartNeverRepushesUnknownEffects(t *testing.T) {
 			defer f.f.c.Close()
 			f.failure.Store(0)
 			owner, err = f.advance(t, f.setup)
-			if !errors.Is(err, kaggle.ErrCPUInputUnresolved) || owner.Phase != ManagedStaging || owner.PreparedSource != nil || f.starts.Load() != starts || f.puts.Load() != puts || f.creates.Load() != creates || f.saves.Load() != 0 {
-				t.Fatal("recovery repeated an ambiguous effect or prepared source", err)
+			if !errors.Is(err, kaggle.ErrCPUInputUnresolved) || owner.Phase != ManagedStaging || owner.PreparedSource != nil || f.starts.Load() != starts || f.puts.Load() != puts || f.creates.Load() != creates || f.saves.Load() != 0 || f.inspections.Load() != 0 || !reflect.DeepEqual(state, ciReadCheckpoint(t, f.f.c, owner.ID)) {
+				t.Fatal("recovery repeated/probed an ambiguous upload, changed checkpoint or prepared source", err)
 			}
 		})
 	}

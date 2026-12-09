@@ -523,9 +523,21 @@ Each managed claim constructs a fresh provider from its protected current checkp
 snapshot or an idempotent checkpoint write is not permission to repeat an external effect.
 Automatic staging checkpoints intent before each new blob/create effect and handles before byte
 transfer. Only a handle created in the current owned call is sent once; a previous started or known
-incomplete upload remains unresolved without qualified resume. An unacknowledged create intent is
-not repeated. Positive acknowledgments do not manufacture privacy, version or readiness. Original
-context and execution cutoffs guard new effects; read-only inspection does not renew issued rights.
+incomplete upload remains unresolved without probes or qualified resume. An unacknowledged create
+intent is never repeated. If its original validated checkpoint proves every upload completed before
+that intent, a fresh staging step may instead perform existing read-only inspection of the original
+namespace. Exact private-v1 metadata/history/status and complete versioned file-name/size inventory
+must all pass before the normal fenced stage finish persists Ready/Input and advances the phase.
+The create ACK remains false; this is observed input availability, not a claim about the unknown
+Create effect. Unknown/incomplete uploads never acquire this observation path. A mere Input hint
+without successful stage readiness cannot authorize source preparation. The protected post-stage
+binder retains original owner/bundle/manifest/dataset/operation checks and accepts the persisted
+readiness without inventing an ACK or converting automatic input to supplied mode.
+
+Positive acknowledgments do not manufacture privacy, version or readiness. Original context and
+execution cutoffs guard new effects; read-only inspection does not renew issued rights. Metadata
+readiness does not prove remote bytes: the unchanged notebook bootstrap verifies all declared
+mounted artifacts as regular files with exact size and SHA256 before any numerical executable runs.
 
 Dataset-create acknowledgment accepts the exact legacy `owner/slug` reference with absent or exact
 canonical URL, or the observed exact `/datasets/owner/slug` reference paired with the required exact

@@ -51,6 +51,61 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Unknown dataset-create readiness recovery — current upstream repair
+
+Operator authorized the Hermes owner to implement this narrow repair at upstream head,
+with synthetic checks/docs/review only. R1 deployment, source/pin selection, safe owned-step
+activation and provider operations remain with its separate owner. No R1 root, credentials,
+process, uploads or data are touched here. The declared old controller base is Git
+`5e3684dd035c412942029cf3b22976c61b5a0b47` plus an uncaptured dirty delta: neither the
+pristine base nor current head is claimed source/byte-equivalent to that binary.
+
+| Lane | Owner | State |
+|---|---|---|
+| Stage + post-stage binder, authoritative docs, integration | Coordinator | Implemented: two narrow production hunks; preserve false ACK, all original fences/cutoffs and unknown-upload fail-closed semantics |
+| Existing synthetic stage/integration tests | Worker `01a25867-5914` | Complete/frozen: exact observation/no effect replay, negative evidence, restart through real binder/source path, original deadline controls |
+| Independent correctness review | Reviewer `01a25867-6619` | Final scoped correctness/engineering clearance; no new boolean/schema or outstanding defect |
+
+This is an intentional contract extension: prior unknown-Create recovery never reached
+inspection, and the later binder independently demanded its missing ACK. Reuse the existing
+fenced successful StageResult Ready/Input/phase as positive readiness evidence; add no schema,
+flag, scheduler or supplied-input override. Retain all bootstrap mounted size/SHA checks.
+Unknown/incomplete uploads still permit zero probes/replays. No physical teardown, new rights,
+Create success or numerical acceptance is inferred from metadata readiness.
+
+The separately requested Kaggle logging design is being retrieved from its original owner;
+logging is a separate follow-on commit, not part of this recovery repair or an R1 activation
+requirement. Upstream development builds must never be substituted behind R1's pinned hashes.
+
+### Repair verification and backport boundary
+
+- Build `1796779725511`, full lint/vet `1796779886278`, and full suite `1796779923585`
+  pass. The full controller package ran fresh325.975s and controller command18.867s;
+  other packages were Go-cache hits. Provider tests previously ran fresh13s
+  (`1796779625899`), then passed cached (`1796779812140`). Broader uncached
+  `TestAutomaticCPUInput|TestCPUUnsubmittedExpiry|TestManagedCPU` focus passed24.506s.
+- New local TLS regressions preserve false ACK and full checkpoint, require exact complete
+  readiness, reject absent/public/wrong-owner/v2/history/status/inventory evidence, preserve
+  independent Close failures, and assert zero probes/replays for unknown/incomplete uploads.
+  Original-root reopen, observe, reopen, real binder/source pin/one Save and later reopen
+  preserve bundle/rights/pin identities. Input-only hints across two reopens do not submit;
+  recovered readiness cannot extend the original start cutoff. Existing mounted SHA checks
+  remain unchanged. A test's intermediate nonexistent `ManagedSession.RequestID` reference
+  was corrected to compare the complete original finite bundle before successful checks.
+- The new tests were first run after the fix; no reproduced-red result is claimed.
+  Independent reviewer read the complete source/tests/docs and cleared the narrow change,
+  but ran no commands. Synthetic inert-artifact/TLS fixtures establish protocol/persistence,
+  not live Kaggle effects, content/privacy guarantees, numerical acceptance or R1 activation.
+- Production backport is exactly the stage's unacknowledged-create observation branch and
+  the post-stage binder's complete-upload/create-intent requirement in
+  `internal/controller/kaggle/cpu_input_stage.go` and `internal/controller/cpu_managed.go`.
+  No schema, JSON/checkpoint shape, configuration or public command changes are involved.
+  The same two gates were verified in the declared Git5e source. An isolated R1 source build
+  may apply these reviewed hunks to that explicit base with adapted regressions; no such
+  isolated build/deployment was performed here. This is newly qualified repair source, not
+  reconstruction of the old binary's unknown dirty delta. An old binary may fail closed
+  again on a recovered false-ACK post-stage owner; no seamless behavioral downgrade is claimed.
+
 ## S11 — Perry failure-driven recovery and finite-session autonomy
 
 Findings were static traces, not newly reproduced failing regressions. Reproduce each meaningful
