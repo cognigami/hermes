@@ -562,6 +562,26 @@ nonterminal external session is reported independently.
 
 `request-download OWNER_ID DESTINATION_DIR ACTION_FILE` creates or preserves a bounded operator-local advisory action from original verified execution/bundle/source and final-ACK metadata only. It contains a plain unsigned notebook-page URL, exact version, private local destination and human resolution state; unknown output inventory stays unknown. Full final ACKs suppress the action. Stable locking, strict private-file validation and atomic replacement preserve concurrent/other actions. It grants no provider execution, result acceptance, member release or retry authority. Human `downloaded`/`resolved` markers do not bypass ordinary finite import, integrity checks or validation. The command itself introduces no automatic trigger or server task ledger. The S12 service projection below adds an explicit clean-429 notification rule.
 
+#### Advisory exact-owned Kaggle logs
+
+An explicit operator request may observe logs for an already verified exact private CPU
+execution through its existing frozen service transport. Log access uses the original sealed
+owner/bundle/source/input metadata and exact notebook version, not candidate hints or latest
+lookup. It does not reread payloads, discover credentials, enter effect-capable setup, or
+introduce a provider registry. Ordinary joined transfer admission bounds the read; only its
+temporary accounting changes. Managed phase/slot/cursor, results, execution rights and scientific
+acceptance remain untouched.
+
+Live SSE and persisted JSON logs share bounded parsing and explicit operator-facing log/end/error
+records. An end marker or EOF is not notebook exit; limit termination is not complete history.
+Keep raw/encoded record and total-byte limits, caller/controller cancellation, response-close
+provenance and bounded observation/write deadlines. Ordinary CLI interrupt behavior remains
+unchanged; arbitrary stdout pipes are not hard-bounded by the network timeout. No permanent
+logger, automatic reconnect, replay cursor, deduplication, log archive or numerical progress
+protocol is required. Repeated observations can replay records. Provider errors are safe static
+status/protocol facts, while the intentionally exposed notebook log text is private operator
+content that may contain application secrets. See the [operator command and fixed limits](development.md#bounded-exact-owned-kaggle-logs).
+
 **Managed Kaggle execution is the normal first-release path.** The controller's platform adapter stages permitted inputs/runtime, submits private notebook sessions, tracks exact external versions and progress, collects available outputs and routes each member through ordinary publication/validation. Operators approve resource policy and budgets upfront; individual routine submissions and collections do not require manual intervention. A study/application supplies numerical runtimes and validators; the platform adapter does not import Perry scientific logic.
 
 Separate concurrent session capacity from concurrent package processes within each session. A finite session may group several eligible independent assignments under one durable session owner; persist the owner and membership before staging/submission. Count one session slot per notebook, reserve its members, and collect shared output once before routing member results. Do not cross unresolved application dependency barriers or wait indefinitely to fill a session. Configured capacity is not a permanent account entitlement or a guarantee that a workload fits. Session/process limits are deployment policy, not historical probe counts.

@@ -1321,6 +1321,65 @@ a different cloud identity.
 Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
 use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal or positively proven pre-submit-intent expiry policies release execution accounting; manual logical deletion is not such evidence.
 
+#### Bounded exact-owned Kaggle logs
+
+The normal operator CLI can read one notebook version's stdout/stderr through the controller:
+
+```sh
+dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" managed-logs "$MANAGED_OWNER_ID"
+```
+
+This is one explicit observation, not a background logger. The controller must already have a
+matching frozen CPU service configuration and a **durably verified exact execution** for that
+original owner. A candidate hint, floating latest version or caller-supplied notebook identity is
+insufficient. Credentials stay controller-side; files/auth/CA are not reread. Fixed-owner and
+finite-plan entries match their original owner; standing entries match the original service,
+configuration digest and ordinal, not the newest notebook. No new config flag or credential
+registry is introduced. With no configured log source, the command reports unavailable; do not
+enable CPU planning merely to obtain logs without its separate execution authority.
+
+`GET /v1/managed-sessions/OWNER_ID/logs` is operator-mTLS-only. It reuses the sealed CPU bundle,
+input/source catalog metadata and established verified-execution identity without opening or
+rehashing scientific input/source payloads. The read uses an ordinary joined transfer hold, so
+it consumes existing transfer admission while active. That temporary accounting is released on
+completion/cancellation; it never advances the managed owner, changes its cursor/source/phase,
+releases a slot, imports a result or grants retry rights.
+
+The upstream request is exact owner/slug/`vN` `GetKernelSessionLogsStream`, with a30-second
+wait-for-log-location request. Live SSE and persisted JSON-array responses are supported. One
+observation has a60-second provider/network cutoff; an already shorter configured provider
+HTTP timeout remains effective. Output writes have a bounded5-second terminal-frame grace.
+Only this route overrides the ordinary server write deadline; other endpoints are unchanged.
+Only this CLI command uses a cloned70-second HTTP client; other CLI metadata calls retain their
+normal timeout. These are observation/network bounds, not a hard wall-clock promise for an
+arbitrary blocked stdout pipe. The CLI retains ordinary native interrupt behavior: Ctrl-C stops
+the client observation, not the notebook. No new writer framework or signal interception is used.
+
+Stdout is bounded NDJSON with `schema_version:1`, the exact `owner_id`, and one of:
+
+- `type:"log"`, `log:{data,stream_name,time}`: provider text and opaque provider timestamp;
+- `type:"end"`, `reason`: `end_of_log`, `eof`, `byte_limit` or `time_limit`;
+- `type:"error"`, static `reason` (`provider_error`/`protocol_error`) and optional numeric
+  `http_status`: the command returns nonzero, preserving any usable prefix.
+
+A successful HTTP response without an explicit terminal event is incomplete, not successful.
+HTTP200 or a source `END_OF_LOG`/EOF does **not** prove the execution terminated or all logs were
+retained. Byte/time limits may deliberately end observation. Each raw source frame/entry and each
+encoded emitted event (including newline and JSON escaping) is limited to64KiB. Raw source bytes
+and emitted NDJSON each have a1MiB cap; the emitted cap reserves64KiB for the terminal envelope.
+No oversized record is partially printed. Read/Close/protocol errors remain errors, even when a
+limit or apparent end is also observed; an independent cleanup failure is not a normal timeout.
+
+No silent reconnection, deduplication, history cursor or log store exists. Explicitly rerunning
+may replay earlier records; gap-free or exact-once delivery is not promised. These are raw notebook
+logs, not solver-percent telemetry. Keep saved stdout private: application-produced log text can
+itself contain secrets. Transport errors are static safe messages, not raw provider headers,
+response bodies, cookies, signed locations or unwrapped URL-bearing causes. Logs are never
+acceptance, quiescence, cancellation, loss or capacity authority; use normal status/final/validator
+contracts separately. Local synthetic transport/controller/CLI checks do not qualify a production
+Hermes-to-Kaggle logging deployment; historical live transport evidence is in the qualification guide.
+
 #### Operator-local saved-output download requests
 
 For an explicitly chosen existing CPU owner whose verified exact execution still needs collection:

@@ -66,7 +66,7 @@ func (c *Controller) HandlerWithWorkflows(approval *WorkflowAdapterConfig) http.
 func (c *Controller) serve(w http.ResponseWriter, r *http.Request) {
 	c.serveHTTP(w, r, false, nil, nil)
 }
-func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *WorkflowAdapterConfig, cpuPlanning *ManagedConfig) {
+func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *WorkflowAdapterConfig, cpuPlanning *ManagedConfig, logSources ...ManagedLogSource) {
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.PeerCertificates) == 0 {
 		http.Error(w, "client certificate required", 401)
 		return
@@ -77,6 +77,16 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	worker := strings.HasPrefix(principal, "worker:") && c.allowedWorker(workerID)
 	if !operator && !worker {
 		http.Error(w, "unknown principal", 403)
+		return
+	}
+	if len(logSources) > 1 {
+		panic("one managed log source required")
+	}
+	var logSource ManagedLogSource
+	if len(logSources) == 1 {
+		logSource = logSources[0]
+	}
+	if c.managedLogsRoute(w, r, operator, logSource) {
 		return
 	}
 	if workflows && c.serveWorkflowHTTP(w, r, principal, approval) {

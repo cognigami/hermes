@@ -10,13 +10,20 @@ import (
 // limits are copied once, never accepted from a request or a mutable registry.
 // Nil CPU approval disables new planning only; existing finite read/import and
 // workflow metadata paths retain their ordinary behavior.
-func (c *Controller) HandlerWithApprovals(workflows *WorkflowAdapterConfig, cpuPlanning *ManagedConfig) http.Handler {
+func (c *Controller) HandlerWithApprovals(workflows *WorkflowAdapterConfig, cpuPlanning *ManagedConfig, logSources ...ManagedLogSource) http.Handler {
+	if len(logSources) > 1 {
+		panic("one managed log source required")
+	}
+	var source ManagedLogSource
+	if len(logSources) == 1 {
+		source = logSources[0]
+	}
 	var approved *ManagedConfig
 	if cpuPlanning != nil {
 		copy := *cpuPlanning
 		approved = &copy
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { c.serveHTTP(w, r, true, workflows, approved) })
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { c.serveHTTP(w, r, true, workflows, approved, source) })
 }
 func (c *Controller) planKaggleCPUHTTP(w http.ResponseWriter, r *http.Request, approval *ManagedConfig) (contracts.FiniteBundleEnvelope, error) {
 	var envelope contracts.FiniteBundleEnvelope

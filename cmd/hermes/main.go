@@ -29,13 +29,16 @@ func run() error {
 	flag.Parse()
 	args := flag.Args()
 	if len(args) != 2 && !(len(args) == 3 && (args[0] == "finite-export" || args[0] == "kaggle-cpu-plan" || args[0] == "unit-status")) && !(len(args) == 1 && args[0] == "resource-policy") && !(len(args) == 4 && args[0] == "request-download") {
-		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | managed-status <id> | unit-status <run> <unit> | unit-repair <json> | validation-retry <json> | resource-status <host> | resource-policy [json] | request-download <owner> <destination> <action-file> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
+		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | managed-status <id> | managed-logs <id> | unit-status <run> <unit> | unit-repair <json> | validation-retry <json> | resource-status <host> | resource-policy [json] | request-download <owner> <destination> <action-file> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
 	}
 	client, e := agent.NewClient(*endpoint, *ca, *cert, *key)
 	if e != nil {
 		return e
 	}
 	ctx := context.Background()
+	if handled, err := runManagedLogsCommand(ctx, client, args, os.Stdout); handled {
+		return err
+	}
 	if handled, err := runFiniteCommand(ctx, client, args, os.Stdout); handled {
 		return err
 	}

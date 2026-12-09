@@ -40,7 +40,11 @@ A separately authorized [runtime/log diagnostic](distributed-execution-discovery
 qualifies provider-mediated live stdout for one private CPU script: exact owner/slug/version yielded
 SSE while RUNNING, client disconnect/reconnect replayed prior records and delivered new ones, and
 after COMPLETE the same API returned persisted JSON. Logs do not require the internal cancellation
-session ID. Hermes has no production log-stream consumer or structured Go-agent telemetry yet.
+session ID. Hermes now implements an explicit bounded operator log consumer through frozen
+CPU service configuration; [usage and limits](development.md#bounded-exact-owned-kaggle-logs)
+are locally synthetic-tested. That integrated controller/CLI path has not been live-qualified;
+the diagnostic below establishes the upstream transport, not production Hermes operation.
+Structured Go-agent/numerical telemetry remains unimplemented.
 `END_OF_LOG`/client close is not execution termination or resource-release evidence; network/rate-limit
 recovery, large logs, hard HTTP/VM deadlines and cancellation remain unqualified. No cancellation ID
 was found in the tested runtime variables; no positive-integer ID was found in the selected session-ID

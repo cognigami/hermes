@@ -54,8 +54,9 @@ Application numerical code and actual Perry adoption remain outside Hermes imple
 ## Unknown dataset-create readiness recovery — current upstream repair
 
 Operator authorized the Hermes owner to implement this narrow repair at upstream head,
-with synthetic checks/docs/review only. R1 deployment, source/pin selection, safe owned-step
-activation and provider operations remain with its separate owner. No R1 root, credentials,
+with synthetic checks/docs/review only. R1 safe owned-step activation and provider operations remain with its separate owner.
+The operator explicitly selected compatible current Hermes head as an ordinary tool build;
+no separate checkout, backport, packaging or Hermes release process is required. No R1 root, credentials,
 process, uploads or data are touched here. The declared old controller base is Git
 `5e3684dd035c412942029cf3b22976c61b5a0b47` plus an uncaptured dirty delta: neither the
 pristine base nor current head is claimed source/byte-equivalent to that binary.
@@ -73,11 +74,12 @@ flag, scheduler or supplied-input override. Retain all bootstrap mounted size/SH
 Unknown/incomplete uploads still permit zero probes/replays. No physical teardown, new rights,
 Create success or numerical acceptance is inferred from metadata readiness.
 
-The separately requested Kaggle logging design is being retrieved from its original owner;
-logging is a separate follow-on commit, not part of this recovery repair or an R1 activation
-requirement. Upstream development builds must never be substituted behind R1's pinned hashes.
+The separately requested Kaggle logger is a separate follow-on commit, not part of this
+recovery repair. Preserve prior tool artifacts/history and report actual new byte identity;
+never label a rebuilt head binary as the old hash. Original scientific runtime and worker-agent
+pins are not changed by using an updated controller/operator tool.
 
-### Repair verification and backport boundary
+### Repair verification and source compatibility
 
 - Build `1796779725511`, full lint/vet `1796779886278`, and full suite `1796779923585`
   pass. The full controller package ran fresh325.975s and controller command18.867s;
@@ -96,15 +98,49 @@ requirement. Upstream development builds must never be substituted behind R1's p
   Independent reviewer read the complete source/tests/docs and cleared the narrow change,
   but ran no commands. Synthetic inert-artifact/TLS fixtures establish protocol/persistence,
   not live Kaggle effects, content/privacy guarantees, numerical acceptance or R1 activation.
-- Production backport is exactly the stage's unacknowledged-create observation branch and
+- Production changes are exactly the stage's unacknowledged-create observation branch and
   the post-stage binder's complete-upload/create-intent requirement in
   `internal/controller/kaggle/cpu_input_stage.go` and `internal/controller/cpu_managed.go`.
   No schema, JSON/checkpoint shape, configuration or public command changes are involved.
-  The same two gates were verified in the declared Git5e source. An isolated R1 source build
-  may apply these reviewed hunks to that explicit base with adapted regressions; no such
-  isolated build/deployment was performed here. This is newly qualified repair source, not
-  reconstruction of the old binary's unknown dirty delta. An old binary may fail closed
-  again on a recovered false-ACK post-stage owner; no seamless behavioral downgrade is claimed.
+  The same two old gates were verified in declared Git5e source. The operator subsequently
+  directed use of tested current head, not an isolated old-base backport. Creating the initially
+  requested separate checkout was denied; no alternate path/retry or isolated build occurred.
+  Current head is not claimed to reconstruct the old binary's unknown dirty delta. An old binary
+  may fail closed again on a recovered false-ACK post-stage owner; no seamless behavioral
+  downgrade is claimed.
+
+## Bounded Kaggle operator logs — head tool integration
+
+Operator requested the previously qualified Kaggle logger in the same sprint, in a separate
+commit from recovery. Implemented `managed-logs OWNER_ID` and authenticated nested GET through
+frozen CPU service transports. Reuse exact verified execution/catalog authority and joined
+transfer admission; no effect-capable setup, payload scan, state advance, credential reread,
+new schema/config flag, reconnect loop, durable log store or numerical telemetry.
+
+- Worker `01a2096d` owns provider/controller/config integration; coordinator owns CLI/docs;
+  independent reviewer `01a25867-6619` completed the frozen source pass with no confirmed defect.
+  A suspected mixed-config ordering defect was retracted after checking the actual existing
+  provenance-query guarantee; no needless production correction was added. Real-row mixed-order
+  tests retain that behavior. Ordinary native CLI interrupts are preserved, not intercepted
+  around potentially blocked stdout writes.
+- Normal **build** `1796784012785`, full **lint/vet** `1796784030155`, and full **test**
+  `1796784049955` pass. Full fresh controller330.409s, operator CLI11.022s, controller
+  command24.979s, agent command2.464s, agent34.931s, staged workflow6.307s, provider8.033s;
+  other packages were cached. Focused CLI `1796783702111` passed8.6s; worker provider/command
+  and uncached route focuses passed before integration. A new fixture-field compile typo was
+  corrected before those successful runs; no pre-fix red or live integration proof is claimed.
+- Coverage includes exact-version SSE/JSON, frame/total/escaping limits with reserved terminal
+  space, static safe error envelopes, Close provenance, callback credentials frozen after file
+  replacement, operator/worker authentication, exact owner/standing ordinal binding, no source
+  payload opens or managed-state changes, released transfer holds, caller/controller cancellation,
+  blocked downstream HTTP writes, shorter provider client timeout and explicit terminal CLI framing.
+  There is no real60s cutoff wait or arbitrary CLI stdout-writer wall-clock qualification.
+- The source transport was separately live-qualified historically; this integrated Hermes
+  provider/controller/CLI path has only local synthetic qualification. Logs remain private,
+  advisory and replayable, never acceptance/quiescence/capacity authority. No account/provider
+  request, deleted diagnostic recreation, R1 store/process/deployment action or scientific runtime
+  change occurred. Operator directed ordinary compatible head tool builds, not a separate release
+  ceremony; the normal development build updated `dist/local` and its R1 owner was notified.
 
 ## S11 — Perry failure-driven recovery and finite-session autonomy
 
