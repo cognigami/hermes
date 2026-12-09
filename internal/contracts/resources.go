@@ -107,6 +107,18 @@ func (p ResourcePolicy) Validate() error {
 	return nil
 }
 
+// ValidateAdmission adds requirements for newly installed policy revisions.
+// Validate remains compatible with historical policy/proof metadata.
+func (p ResourcePolicy) ValidateAdmission() error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	if p.ValidatorReservation.CPUMilli <= 0 {
+		return errors.New("validator reservation requires positive CPU")
+	}
+	return nil
+}
+
 type HostObservation struct {
 	Resources           ResourceVector `json:"resources"`
 	AvailableSpoolBytes int64          `json:"available_spool_bytes"`

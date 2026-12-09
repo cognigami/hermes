@@ -50,6 +50,9 @@ func (c *Controller) installPolicy(tx *sql.Tx, p contracts.ResourcePolicy) error
 			return errors.New("resource policy revision is immutable")
 		}
 	} else if errors.Is(e, sql.ErrNoRows) {
+		if e = p.ValidateAdmission(); e != nil {
+			return e
+		}
 		if _, e = tx.Exec("INSERT INTO resource_policies VALUES(?,?,?)", p.Revision, digest, encoded(p)); e != nil {
 			return e
 		}

@@ -206,6 +206,12 @@ Resource reservations include preparation, application processes, native childre
 Use explicit execution environments rather than inheriting service credentials. Project the approved
 CPU reservation into Go and common numerical-library thread hints (ceil of CPU milli/1000); these
 cooperative settings do not establish an OS CPU quota or universal native-thread enforcement.
+New resource-policy revisions require a positive validator CPU reservation, and new controller
+child admission refuses a retained zero-CPU reservation before creating a claim. Historical
+zero-CPU policy/claim metadata and positive exit evidence remain readable; reopening an exact
+existing policy does not grant it new child-start authority. Use an ordinary corrected policy
+revision rather than rewriting old records. Validators and continuation adapters share this
+helper reservation and its existing positive-CPU start check.
 Controller-owned validators and continuation adapters also consume approved host resources. A
 controller crash or released metadata-root lock does not prove those child processes have exited;
 persisted started claims remain reserved/uncertain until observed exit or a qualified terminal boundary
@@ -332,6 +338,18 @@ Every unit-start grant checks the locally persisted control revision and `stop_n
 
 After drain acknowledgment, no new unit grants occur. The agent begins cooperative interruption early enough to fit its configured shutdown grace before `terminate_at` (or an earlier operator drain deadline), then forces termination of the entire owned process tree at that cutoff. A deadline too near for the grace shortens it; it does not move the cutoff. Retain results published before termination; incomplete files are not results. Deadlines include preparation and collection, not only solver time. Record execution quiescence separately from successful handoff.
 
+For the qualified owned-leaf agent path, execution finalization retains its single `Cmd.Wait`
+after successful enforced stop until the earlier of the original assignment `handoff_deadline`
+and caller cancellation, not the already expired `terminate_at`. Close the unit-start gate and
+consume any ready Wait result at the observation boundary before declaring uncertainty. Only
+that synchronized Wait plus a positive `ProcessState` proves leaf exit; nonzero exit or copy/log
+errors may coexist with positive proof and retain their operational causes. Failed enforcement
+keeps its short, prompt fail-closed observation path. No background result patches an already
+published uncertain lifecycle. At the whole finite handoff expiry, output publication may also
+be canceled: retain the uncertain local journal and previously published candidate prefix without
+promising a newly exported inventory/final or releasing the execution reservation. None of this
+qualifies descendant/tree containment or changes original execution, grant or delivery bounds.
+
 Drain returns `complete` only when affected execution is confirmed quiescent and its result/remainder inventory is durably known to the controller. It may return `pending_delivery`, `pending_offline_expiry` or `uncertain` at the operator deadline. Do not turn an unreachable worker into a success to satisfy a timer. Offline cancellation is available only if a platform integration proves it; otherwise the preissued finite bounds remain the control mechanism.
 
 Process-tree containment and enforcement are OS-specific admission requirements. Proposed backends are Linux cgroups, Windows Job Objects if native Windows is selected, and a separately qualified macOS process-tree backend. Do not claim hard host-RAM/VRAM limits on a platform that only samples usage. A profile requiring hard enforcement is ineligible on a backend without it. Windows versus WSL and macOS enforcement limitations must be settled before promising those release capabilities.
@@ -408,6 +426,17 @@ Kaggle planning uses a known, upfront-qualified environment profile, not a perma
 Managed-session advancement and collection reuse one owner/claim/finish state machine for the native-Darwin fake path and an explicitly configured local CPU protocol entry. CPU owners retain the planned CPU provider kind for capacity accounting; a fixed owner-kind/protocol pairing does not retag them or relax native fake validation. The library entry alone does not activate controller-main cadence or credential discovery. Optional service activation freezes explicit controller-local fixed-owner or finite preapproved planning-request entries. Each resolves to one sealed owner; supplied mode uses upfront-qualified input, while explicit automatic mode uses the checkpointed staging contract below. Missing configuration constructs no CPU client or runner and reads no credentials. The service scopes both stale-owner recovery and due selection to that exact owner; it must not claim other owners merely to reject them in setup. It invokes bounded advancement with cancellable waits, retaining the existing lightweight controller lifetime through idle and active I/O and joining before root release. Only positively committed, entirely expected per-owner errors may continue; SQL, authority and invariant failures stay loud, including when joined with cancellation. Protected explicit authorization remains on the controller, separate from generated source. Supplied-input mode creates no datasets; automatic mode may stage its specified private dataset. Neither configuration qualifies mounts or termination, replenishes external capacity, or authorizes live provider operations. One controller-database owner references one sealed bundle; membership, attempts, resources and original deadlines remain the existing finite-assignment authority. Creation seals ownership and reserves a session slot transactionally before staging. `max_sessions`, declared `workers_per_session` and bundle member count are distinct; a stage-plan process setting is not itself evidence that a remote runtime enforces it. There is no provider credential/configuration endpoint. Optional cadence and finite planning requests come only from explicit local configuration, not live capacity discovery or refill.
 
 Bounded advancement persists stage/submission intent before external effects and resolves ambiguous submission rather than blindly resubmitting. References bind a private exact version. Collection uses ordinary bound artifact/candidate/final ingress and genuine acknowledgments, preserving usable siblings across errors/rate limits; page progress cannot skip failed entries. Provider entries retain canonical paths and an optional payload length: absence remains unknown, never zero or an inferred listing value. Metadata reads remain bounded by the existing metadata limit, and any supplied length must also match. Canonical candidate references retain their independent exact blob digest/size authority and ordinary pre-transfer reservations; an absent listing length neither grants credit nor relaxes stream verification. The CPU adapter uses the exact-version session-output path inventory, not the basename/size UI listing; downloads still obtain a fresh exact-version redirect and send no API credentials to the allowed download origin. Only exact reserved SDK housekeeping paths are ignored; an absent housekeeping length is not evidence of a zero-byte file. Provider terminal evidence can release external session-slot bookkeeping, never substitute for unit quiescence, missing finite finals or irrecoverable-spool-loss proof. Cancellation/join retains controller authority through outstanding I/O and metadata completion. Qualified fake-provider outcomes are not guarantees of Kaggle idempotency, readiness, cursor stability or environment termination; real transport needs its own evidence.
+
+Collection retry scheduling preserves the longest listing or per-entry HTTP `Retry-After` hint
+in durable `NextDue`, including joined failures, without losing independent operational or cleanup
+causes. Partial-candidate retries skip a blob only when the verified artifact catalogue and the
+original assignment's existing output link both match its exact digest/size and the local store
+confirms its presence. An unlinked local artifact is reusable only when it exactly matches an
+`Inputs` digest/size of the candidate's original sealed unit/spec. It then passes unchanged ordinary
+finite artifact ingress, including admission, streaming digest verification, output linking and
+accounting. Mere local presence or another unit's reference is insufficient; unrelated candidate
+bytes still come from the exact remote execution. These optimizations change neither source/path,
+member/assignment, first-valid-result, raw-publication nor final-inventory authority.
 
 **Successive finite sessions and live refill are different capabilities.** Autonomous turnover
 from finished/refused or positively proven unsubmitted-expired batch A to eligible finite notebook B within standing approved

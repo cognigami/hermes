@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -125,13 +126,14 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 			}
 		}
 		if err != nil {
+			progress.RetryAfter = max(progress.RetryAfter, managedCollectionRetryAfter(err))
 			entryErrors = errors.Join(entryErrors, err)
 			continue
 		}
 		// Page cursors are opaque. Do not skip a later failing sibling by saving the
 		// page's end cursor after just one good entry. Ordinary ACKs retain its work.
 		if err = checkpoint(progress); err != nil {
-			return progress, errors.Join(pageErr, err)
+			return progress, errors.Join(pageErr, entryErrors, err)
 		}
 	}
 	if entryErrors != nil {
@@ -140,9 +142,26 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 	progress.Cursor = page.Cursor
 	progress.Complete = page.Complete && owner.ExecutionTerminal && pageErr == nil
 	if err = checkpoint(progress); err != nil {
-		return ManagedCollectionProgress{Cursor: owner.Cursor, RetryAfter: page.RetryAfter}, errors.Join(pageErr, err)
+		return ManagedCollectionProgress{Cursor: owner.Cursor, RetryAfter: progress.RetryAfter}, errors.Join(pageErr, err)
 	}
 	return progress, pageErr
+}
+
+// Preserve every remote hint in a joined entry failure without changing its
+// error classification or hiding an independent local/cleanup cause.
+func managedCollectionRetryAfter(err error) time.Duration {
+	var after time.Duration
+	if remote, ok := err.(*kaggle.CPUHTTPError); ok {
+		after = remote.RetryAfter
+	}
+	if many, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, child := range many.Unwrap() {
+			after = max(after, managedCollectionRetryAfter(child))
+		}
+	} else if one, ok := err.(interface{ Unwrap() error }); ok {
+		after = max(after, managedCollectionRetryAfter(one.Unwrap()))
+	}
+	return after
 }
 
 func (c *Controller) importManagedFinal(ctx context.Context, owner ManagedSession, provider kaggle.Provider, envelope contracts.FiniteBundleEnvelope, ack contracts.FiniteImportAck, inventory contracts.FiniteFinalInventory) (contracts.FiniteImportAck, error) {
@@ -280,9 +299,16 @@ func (c *Controller) importManagedCandidate(ctx context.Context, owner ManagedSe
 		return ack, err
 	}
 	memberDigest := ""
+	var originalInputs []contracts.Artifact
 	for _, member := range envelope.Bundle.Members {
 		if member.Work.Assignment.AssignmentID == report.AssignmentID {
 			memberDigest = member.AssignmentDigest
+			for _, unit := range member.Work.Units {
+				if unit.UnitID == report.Candidate.UnitID && unit.SpecDigest == report.Candidate.SpecDigest {
+					originalInputs = unit.Inputs
+					break
+				}
+			}
 			break
 		}
 	}
@@ -301,9 +327,57 @@ func (c *Controller) importManagedCandidate(ctx context.Context, owner ManagedSe
 	}
 	if !published {
 		for _, file := range report.Candidate.Files {
-			source, err := provider.OpenOutput(ctx, *owner.Execution, "blobs/"+file.Artifact.Digest)
-			if err != nil {
-				return ack, &collectionFailure{assignment: report.AssignmentID, unit: report.Candidate.UnitID, operation: "blob", cause: err}
+			// A prior partial collection may have durably published this blob
+			// before another file failed or the candidate ACK committed. Reuse
+			// only verified catalog bytes already linked to this original member;
+			// an unreferenced on-disk file alone grants no publication authority.
+			var catalogSize, outputSize int64
+			err := c.db.QueryRowContext(ctx, `SELECT a.size,o.size FROM artifacts a JOIN assignment_output_blobs o ON o.digest=a.digest WHERE a.digest=? AND o.assignment_id=?`, file.Artifact.Digest, report.AssignmentID).Scan(&catalogSize, &outputSize)
+			if err == nil {
+				if catalogSize != file.Artifact.Size || outputSize != file.Artifact.Size {
+					return ack, fmt.Errorf("%w: retained candidate artifact size mismatch", ErrManagedInvalid)
+				}
+				if err = c.store.Contains(file.Artifact.Digest, file.Artifact.Size); err != nil {
+					return ack, err
+				}
+				continue
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return ack, err
+			}
+			// Candidates may retain their original unit inputs. These exact sealed
+			// bytes are already approved locally, but still pass ordinary finite
+			// ingress to establish this member's output link and accounting.
+			originalInput := false
+			for _, input := range originalInputs {
+				if input.Digest == file.Artifact.Digest {
+					if input.Size != file.Artifact.Size {
+						return ack, fmt.Errorf("%w: original input artifact size mismatch", ErrManagedInvalid)
+					}
+					originalInput = true
+					break
+				}
+			}
+			var source io.ReadCloser
+			if originalInput {
+				if err = c.db.QueryRowContext(ctx, "SELECT size FROM artifacts WHERE digest=?", file.Artifact.Digest).Scan(&catalogSize); err != nil {
+					return ack, err
+				}
+				if catalogSize != file.Artifact.Size {
+					return ack, fmt.Errorf("%w: original input catalog size mismatch", ErrManagedInvalid)
+				}
+				if err = c.store.Contains(file.Artifact.Digest, file.Artifact.Size); err != nil {
+					return ack, err
+				}
+				source, err = c.store.Open(file.Artifact.Digest)
+				if err != nil {
+					return ack, err
+				}
+			} else {
+				source, err = provider.OpenOutput(ctx, *owner.Execution, "blobs/"+file.Artifact.Digest)
+				if err != nil {
+					return ack, &collectionFailure{assignment: report.AssignmentID, unit: report.Candidate.UnitID, operation: "blob", cause: err}
+				}
 			}
 			if source == nil {
 				return ack, fmt.Errorf("%w: missing artifact stream", ErrManagedInvalid)

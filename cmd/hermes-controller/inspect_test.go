@@ -30,7 +30,7 @@ func TestInspectionCommandClosedCurrentRoot(t *testing.T) {
 		t.Fatal(e)
 	}
 	v := contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 256 << 20, SpoolBytes: 64 << 20}
-	p := &contracts.ResourcePolicy{SchemaVersion: 1, Revision: 1, ControllerHostID: "controller", Hosts: []contracts.HostApproval{{HostID: "controller", Limits: v, MaxAssignments: 1}}, Profiles: []contracts.ResourceProfile{{ID: "synthetic-local", Conservative: true, Allocation: contracts.Allocation{Resources: contracts.ResourceVector{CPUMilli: 1, MemoryBytes: 1, SpoolBytes: 1}}}}, TransferSlots: 1, ValidatorSlots: 1, TransferReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}, ValidatorReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}}
+	p := &contracts.ResourcePolicy{SchemaVersion: 1, Revision: 1, ControllerHostID: "controller", Hosts: []contracts.HostApproval{{HostID: "controller", Limits: v, MaxAssignments: 1}}, Profiles: []contracts.ResourceProfile{{ID: "synthetic-local", Conservative: true, Allocation: contracts.Allocation{Resources: contracts.ResourceVector{CPUMilli: 1, MemoryBytes: 1, SpoolBytes: 1}}}}, TransferSlots: 1, ValidatorSlots: 1, TransferReservation: contracts.ResourceVector{SpoolBytes: 1 << 20}, ValidatorReservation: contracts.ResourceVector{CPUMilli: 1, SpoolBytes: 1 << 20}}
 	root := filepath.Join(t.TempDir(), "controller")
 	c, e := controller.Open(controller.Config{Root: root, Workers: []string{"local"}, ResourcePolicy: p, Runtime: "synthetic-v1", Validator: "synthetic-v1", Profile: "synthetic-local", ValidatorArgv: []string{exe}, MaxArtifactBytes: 1 << 20})
 	if e != nil {

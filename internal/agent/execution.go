@@ -144,9 +144,13 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 	}
 	launched = true
 	stop := make(chan struct{})
-	monitor := make(chan error, 1)
+	type enforcement struct {
+		killDelivered bool
+		err           error
+	}
+	monitor := make(chan enforcement, 1)
 	go func() {
-		err := r.supervise(bounded, cmd, stop)
+		killed, err := r.supervise(bounded, cmd, stop)
 		if err != nil {
 			r.mu.Lock()
 			r.j.GateClosed = true
@@ -161,38 +165,57 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		// still does not prove exit or guarantee that a pipe will reach EOF.
 		stdin.Close()
 		stdout.Close()
-		monitor <- err
+		monitor <- enforcement{killed, err}
 	}()
 	exit := make(chan error, 1)
 	waitStarted, waited, monitorRead := false, false, false
 	var waitErr, enforcementErr error
+	killDelivered := false
 	beginWait := func() {
 		if !waitStarted {
 			waitStarted = true
-			go func() { exit <- cmd.Wait() }()
+			go func() {
+				if r.testWait != nil {
+					exit <- r.testWait(cmd)
+				} else {
+					exit <- cmd.Wait()
+				}
+			}()
 		}
 	}
 	defer func() {
-		cleanupKillDelivered := false
+		// No new grants while finalization owns the remaining observation window.
+		r.mu.Lock()
+		r.j.GateClosed = true
+		r.mu.Unlock()
 		close(stop)
 		if !monitorRead {
-			enforcementErr = <-monitor
+			observed := <-monitor
+			enforcementErr, killDelivered = observed.err, observed.killDelivered
 		}
 		if !waited {
-			if enforcementErr == nil {
-				enforcementErr = r.signal(cmd, syscall.SIGKILL)
-				cleanupKillDelivered = enforcementErr == nil
-			}
-			beginWait()
-			// Signal delivery is not exit proof. Even successful Kill may leave an
-			// uninterruptible process; never wait without a bound on the failure path.
-			timer := time.NewTimer(100 * time.Millisecond)
+			// Prefer already available owned proof before attempting another signal.
 			select {
 			case waitErr = <-exit:
 				waited = true
-			case <-timer.C:
+			default:
 			}
-			timer.Stop()
+		}
+		if !waited {
+			if enforcementErr == nil && !killDelivered {
+				enforcementErr = r.signal(cmd, syscall.SIGKILL)
+				killDelivered = enforcementErr == nil
+			}
+			beginWait()
+			if enforcementErr == nil && killDelivered {
+				// TerminateAt bounds execution, not exit observation. Keep the one
+				// Wait owned until the original handoff or earlier caller cancellation.
+				waitErr, waited = joinLeafWait(ctx, a.HandoffDeadline, exit)
+			} else {
+				// Retain the existing short failed-enforcement observation bound;
+				// positive exit cannot excuse the independent signal error.
+				waitErr, waited = joinLeafWait(ctx, time.Now().Add(100*time.Millisecond), exit)
+			}
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -213,7 +236,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 				reason = reason[:4096]
 			}
 			r.j.OperationalReason = reason
-			resultErr = errors.Join(resultErr, errors.New(reason), enforcementErr, waitErr)
+			resultErr = errors.Join(resultErr, errors.New(reason), enforcementErr, waitErr, ctx.Err())
 			if err := r.save(); err != nil {
 				resultErr = errors.Join(resultErr, err)
 			}
@@ -224,7 +247,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		// primary stop plus successful cleanup delivery and its matching OS exit
 		// is expected; a resource journal cannot excuse another primary/error.
 		status, hasStatus := cmd.ProcessState.Sys().(syscall.WaitStatus)
-		expectedResourceKill := resultErr == errResourceStopped && cleanupKillDelivered && hasStatus && status.Signaled() && status.Signal() == syscall.SIGKILL
+		expectedResourceKill := resultErr == errResourceStopped && killDelivered && hasStatus && status.Signaled() && status.Signal() == syscall.SIGKILL
 		// The final protocol wait can return this exact observed exit as its
 		// primary error. Tag that origin before the duplicate-cause check; an
 		// outer mixed error or caller cancellation must never become local.
@@ -242,7 +265,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 				resultErr = errors.Join(resultErr, waitErr)
 			}
 		}
-		if ctx.Err() != nil && resultErr != nil {
+		if ctx.Err() != nil {
 			resultErr = errors.Join(resultErr, ctx.Err())
 		}
 		if resultErr != nil {
@@ -333,24 +356,42 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 	case waitErr = <-exit:
 		waited = true
 		return waitErr
-	case enforcementErr = <-monitor:
+	case observed := <-monitor:
 		monitorRead = true
+		enforcementErr, killDelivered = observed.err, observed.killDelivered
 		if enforcementErr != nil {
 			return enforcementErr
 		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if bounded.Err() != nil {
+			return applicationError(bounded.Err())
+		}
+		return nil
 	case <-bounded.Done():
 		if ctx.Err() == nil && bounded.Err() == context.DeadlineExceeded {
 			return applicationError(bounded.Err())
 		}
 		return bounded.Err()
 	}
-	// A successful termination signal still requires observed exit, with a bound.
+}
+
+// A boundary cannot discard a Wait result already ready for this owner. A Kill,
+// EOF or missing process alone never supplies this synchronized observation.
+func joinLeafWait(ctx context.Context, handoff time.Time, exit <-chan error) (error, bool) {
+	observation, cancel := context.WithDeadline(ctx, handoff)
+	defer cancel()
 	select {
-	case waitErr = <-exit:
-		waited = true
-		return waitErr
-	case <-time.After(100 * time.Millisecond):
-		return errors.New("leaf exit proof unavailable after termination")
+	case err := <-exit:
+		return err, true
+	case <-observation.Done():
+		select {
+		case err := <-exit:
+			return err, true
+		default:
+			return nil, false
+		}
 	}
 }
 

@@ -187,7 +187,7 @@ func (r *runner) signal(cmd *exec.Cmd, sig os.Signal) error {
 	}
 	return cmd.Process.Signal(sig)
 }
-func (r *runner) supervise(ctx context.Context, cmd *exec.Cmd, stop <-chan struct{}) error {
+func (r *runner) supervise(ctx context.Context, cmd *exec.Cmd, stop <-chan struct{}) (killDelivered bool, err error) {
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	sent := false
@@ -207,24 +207,24 @@ func (r *runner) supervise(ctx context.Context, cmd *exec.Cmd, stop <-chan struc
 		}
 		if remaining <= 0 {
 			if e := r.signal(cmd, syscall.SIGKILL); e != nil {
-				return fmt.Errorf("force termination: %w", e)
+				return false, fmt.Errorf("force termination: %w", e)
 			}
-			return nil
+			return true, nil
 		}
 		if remaining <= grace && !sent {
 			if e := r.signal(cmd, syscall.SIGTERM); e != nil {
-				return fmt.Errorf("cooperative termination: %w", e)
+				return false, fmt.Errorf("cooperative termination: %w", e)
 			}
 			sent = true
 		}
 		select {
 		case <-stop:
-			return nil
+			return false, nil
 		case <-ctx.Done():
 			if e := r.signal(cmd, syscall.SIGKILL); e != nil {
-				return fmt.Errorf("cancel termination: %w", e)
+				return false, fmt.Errorf("cancel termination: %w", e)
 			}
-			return nil
+			return true, nil
 		case <-ticker.C:
 		}
 	}

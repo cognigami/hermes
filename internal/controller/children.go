@@ -54,6 +54,11 @@ func (c *Controller) reserveControllerChild(tx *sql.Tx, role, reference string, 
 	if e != nil {
 		return nil, e
 	}
+	// Retained legacy policy metadata may contain zero CPU, but it cannot
+	// authorize a new child whose native thread environment requires CPU > 0.
+	if p.ValidatorReservation.CPUMilli <= 0 {
+		return nil, errors.New("validator reservation requires positive CPU")
+	}
 	if !minimum.Fits(p.ValidatorReservation) {
 		return nil, fmt.Errorf("%w: per-path staging/minimum exceeds approved helper reservation", ErrControllerCapacity)
 	}

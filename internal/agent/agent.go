@@ -14,6 +14,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/platform"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"time"
@@ -67,6 +68,8 @@ type runner struct {
 	finiteOutput      *finiteOutput
 	// Tests may replace signals on this owned live child; never a numeric PID lookup.
 	testSignal func(*os.Process, os.Signal) error
+	// Tests control delivery of the single owned Wait; production uses Cmd.Wait.
+	testWait func(*exec.Cmd) error
 	// Synthetic helper selectors supplied explicitly by tests, never inherited.
 	testEnvironment []string
 }

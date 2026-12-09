@@ -115,6 +115,13 @@ dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
   --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" resource-policy
 ```
 
+New policy revisions must reserve positive `validator_reservation.cpu_milli`; validators and
+continuation adapters use this same helper reservation to construct their native thread hints.
+Zero is not a valid way to disable validators. Exact historical zero-CPU policy/claim metadata
+remains readable on restart, but cannot admit/start a new child. Install a corrected revision
+through the normal policy operation; do not edit historical proofs or the database. Other
+resource ceilings and already issued assignments remain unchanged.
+
 `unit-status` supplies original spec identity, accepted candidate, ownership/uncertainty, charged
 attempts and effective allowance, retained validation state, missing dependencies, qualified
 resource floors, approved profile candidates and localized blockers. Profile fit is not admission:
@@ -271,6 +278,16 @@ Use `MessageReader`, `ReadMessage` and `WriteMessage` for newline-terminated pro
 4. Application closes its result files and candidate manifest, then emits `unit_result` with `unit_id` and relative `manifest_path`.
 5. Agent verifies and durably publishes locally, then sends `published` for the same unit. This is **local durable publication**, not controller receipt or domain acceptance; controller outages do not prevent continuing issued finite work.
 6. Only after that acknowledgment may the next grant be sent. `finish` after any outstanding result is locally published elicits `finished` and successful exit.
+
+After successful enforced stop, the agent keeps ownership of its single `Cmd.Wait` through the
+original handoff deadline or earlier caller cancellation. It closes new grants and records true
+observed leaf exit before its first lifecycle/final publication; the old short post-Kill delay is
+not the successful-stop observation limit. Failed signal delivery remains prompt/fail-closed.
+Only synchronized Wait plus positive process state proves leaf exit, not Kill, EOF, disappearance
+or `ECHILD`. If the entire finite handoff expires first, the local uncertain journal and already
+published prefix remain; a canceled output context need not export a new uncertain inventory.
+The real-child barrier regressions in `internal/agent/late_wait_test.go` exercise these native
+leaf contracts, not arbitrary descendants or live Kaggle operation.
 
 Application exit, unexpected messages and missing bytes are operational failures. `finished` is a protocol report, not proof of successful process exit; the agent still owns quiescence and result/remainder inventory. A later nonzero exit or the assignment's own original deadline can be isolated only after joined positive exit, complete delivery/reconciliation, FINAL acknowledgment and durable `FinalSent`. Original caller cancellation and independent cleanup/storage/signal failures remain host-level. The fixture does not implement agent gates, deadline enforcement, journaling, durable artifact publication or controller acceptance.
 
@@ -1496,6 +1513,22 @@ Usable entries accompanying a provider 429/error are committed before returning
 that error/backoff. A partially failed page is replayed without rereading payloads
 already covered by current raw ACKs; cached mutation responses cannot regress the
 current ACK. No historical accepted-result scan or hash is used.
+
+The longest listing/per-entry HTTP `Retry-After` hint is retained in the owner's durable `NextDue`,
+including hints wrapped in joined entry errors; scheduling backoff does not erase independent
+operation or response-close causes. For a partially collected candidate without a raw ACK, an
+already linked blob is skipped only after exact artifact-catalogue and original-assignment output
+sizes agree and the local store's `Contains` check succeeds. This avoids reopening the retained
+payload, not all local I/O.
+
+An unlinked local catalogue blob may supply the stream only if its digest and size are exact
+`Inputs` of the candidate's original sealed unit/spec. The stream still goes through unchanged
+`PublishFiniteArtifact`, admission, hashing, original-member output linking and ordinary accounting.
+Other local catalogue bytes do not qualify: unrelated candidate files still download from the
+exact remote execution. Source/path/member identity, first-valid acceptance and raw/final ACK
+rules are unchanged. A synthetic72-file candidate with71 original inputs exercises one remote
+blob fetch and72 normally charged output links; this is local fixture evidence, not live account
+qualification or a zero-I/O claim.
 
 Listing order need not follow dependencies. A positive final is first validated
 against its original assignment, then only missing candidate digests explicitly

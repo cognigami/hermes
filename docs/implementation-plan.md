@@ -371,6 +371,65 @@ state ledger, result validator or file-selector API is introduced.
   outputs were rebuilt; isolated pinned R1 deployment artifacts remain untouched.
   The collection retry/catalog-reuse corrections remain separate, unimplemented follow-ups.
 
+## R1 worker cleanup and validator CPU admission repair — local source
+
+The R1 coordinator authorized this narrow compatible-head repair and owns all relaunch/deployment
+and live operations. Scope here is agent cleanup, policy admission, synthetic tests and these docs;
+no application/scientific runtime, provider requests, live roots/data, deployment or old-pin changes.
+Collection-path fixes are a separate writer's scope; their durable retry/prefix/original-input
+reuse contracts are integrated in design/development. A72-file synthetic candidate with71 exact
+original inputs exercises one remote blob and72 normal charged output links, not zero local I/O
+or live qualification. Final joined-cause/mixed-page follow-up and assembled checks remain with
+that writer and the R1 coordinator. No shared working-change commit/advance occurs while that
+writer is active.
+
+- Agent finalization now retains its one owned Wait after successful enforced stop through the
+  original handoff/caller cancellation boundary, closes grants, drains ready proof at the boundary,
+  and persists observed leaf exit before its first uncertain/final publication. Successful monitor
+  SIGKILL is carried explicitly so cleanup does not send a redundant Kill. Failed enforcement keeps
+  the existing short prompt observation bound. No new timeout/configuration, scheduler, process-tree
+  claim, journal shape or delayed background lifecycle update was added.
+- New policy installation and controller child admission require positive validator CPU. Legacy
+  policy/claim decoding and exact existing-policy reopen stay unchanged; the existing start-time
+  native-thread guard still refuses zero. A corrected policy revision restores normal admission.
+- Synthetic regressions hold delivery of a real owned Wait beyond the old100ms bound at readiness,
+  unit interruption and finished boundaries, verify exact completed/interrupted/unstarted finite
+  inventory and one stop/Wait, and cover original handoff expiry with durable uncertainty, held
+  execution accounting and retained published prefix without a promised new export. Earlier caller
+  cancellation (including simultaneous successful exit), ready-result boundary selection and
+  ECHILD/no-ProcessState controls are included.
+  Existing signal-denial, independent-cause and positive-exit/copy-error controls remain intact.
+- SDK and collection independent review cleared, including the nil-Wait fixture assertion and
+  mixed-page/checkpoint independent-cause regression. The nil-primary cancellation fixture now
+  nonfatally asserts actual `Cmd.Wait` success before canceling, so cleanup/delivery still runs
+  and a slow killed leaf cannot masquerade as the intended clean-exit corner.
+- The first assembled full gate `1796829989279` **failed** (5m29s): existing command fixtures
+  admitted zero validator CPU. Three synthetic policy declarations in
+  `cmd/hermes-controller/{cpu_managed_test,finite_test,inspect_test}.go` now reserve1 CPU milli;
+  no production guard, RAM, profile or host ceiling was weakened. That run passed fresh
+  controller319.398s, agent40.918s, CLI9.457s, agent-command1.519s and staged-workflow5.358s;
+  artifacts/contracts/provider/operator-actions/packaging/platform were cached.
+- Final normal build `1796830353477` and all changed-Go-path lint/vet `1796830353868` pass.
+  First corrected command test `1796830355033` **failed** at the existing application's5s
+  controller-shutdown fixture (`custom-false`, signal:killed); no root cause or production
+  attribution is claimed and its bound was not extended. The fresh command retry
+  `1796830403841` passes17.596s. Full module gate `1796830424970` passes2.1s using successful
+  package caches, not a fresh rerun of every package. Earlier whole-agent/contracts and focused
+  admission/claimed-leaf controls passed; new behavior tests first ran after implementation,
+  with no reproduced-red claim. `just check-linux-agent` passes compile-only afterward, with
+  no foreign execution. No Linux/cloud/production/descendant qualification or OOM diagnosis
+  follows. No deployment, R1-store, provider or scientific-runtime operation occurred.
+
+Normal assembled development binaries (absolute root `/Users/ricardo/Documents/hermes/`;
+not deployment pins or an old-release reconstruction):
+
+| Path below root | Bytes | SHA256 |
+|---|---:|---|
+| `dist/local/hermes-agent` | 16280288 | `5f79a55b0329a00f955d8456f150f7e91ba0f9b7ff433b0efbc802901b163890` |
+| `dist/local/hermes-controller` | 18539184 | `4e7724c30cb0952fcc0b26819805897845612cae9a37452680515c373e412b7e` |
+| `dist/local/hermes` | 15242080 | `dcea6d79c068e3e1006a9480e226613086ac1784046c10f94d074b8d35d3b79f` |
+| `dist/checks/linux-amd64/hermes-agent` | 15943792 | `3dc73fa77d79486c270c1bf4cff586d0161b0453c117d4f935f9d5e3e6a90762` |
+
 ## Coordinator operating model
 
 Default to delegating substantial bounded implementation, investigation and independent review;
