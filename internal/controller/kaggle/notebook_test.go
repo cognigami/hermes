@@ -2,8 +2,11 @@ package kaggle
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"math/rand"
 	"path"
 	"strings"
 	"testing"
@@ -45,12 +48,12 @@ func nbFixture(t *testing.T) (StagePlan, TrustedBootstrapSpec) {
 }
 func nbConfiguration(t *testing.T, source PreparedSource) notebookConfiguration {
 	t.Helper()
-	marker := "CONFIG = json.loads(base64.b64decode(\""
+	marker := "CONFIG = json.loads(zlib.decompress(base64.b64decode(\""
 	_, tail, ok := strings.Cut(source.Text, marker)
 	if !ok {
 		t.Fatal("missing fixed bootstrap configuration")
 	}
-	encoded, _, ok := strings.Cut(tail, "\"))")
+	encoded, _, ok := strings.Cut(tail, "\")))")
 	if !ok {
 		t.Fatal("unbounded bootstrap configuration")
 	}
@@ -58,8 +61,17 @@ func nbConfiguration(t *testing.T, source PreparedSource) notebookConfiguration 
 	if err != nil {
 		t.Fatal(err)
 	}
+	reader, err := zlib.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, readErr := io.ReadAll(reader)
+	closeErr := reader.Close()
+	if readErr != nil || closeErr != nil {
+		t.Fatal("invalid compressed bootstrap configuration", readErr, closeErr)
+	}
 	var cfg notebookConfiguration
-	if err = json.Unmarshal(data, &cfg); err != nil {
+	if err = json.Unmarshal(decoded, &cfg); err != nil {
 		t.Fatal(err)
 	}
 	return cfg
@@ -255,9 +267,17 @@ func TestNotebookExactDeploymentPortionAndWholeSourceBound(t *testing.T) {
 		t.Fatal("new capacity invented beyond sealed baseline")
 	}
 	spec.DeploymentBudgetBytes = 1 << 20
-	spec.Runtimes[0].Argv = append(spec.Runtimes[0].Argv, strings.Repeat("x", 700<<10))
-	if source, err = GenerateNotebook(plan, spec); err == nil || source.Text != "" {
-		t.Fatal("whole encoded source/stamp bound ignored")
+	// Repeated text now compresses legitimately. Use deterministic high-entropy
+	// printable text so only the final stamped source, not deployment, is too big.
+	random := rand.New(rand.NewSource(1))
+	argument := make([]byte, 980<<10)
+	const alphabet = "!#$%'()*+,-./0123456789:;=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+	for i := range argument {
+		argument[i] = alphabet[random.Intn(len(alphabet))]
+	}
+	spec.Runtimes[0].Argv = append(spec.Runtimes[0].Argv, string(argument))
+	if source, err = GenerateNotebook(plan, spec); err == nil || err.Error() != "prepared source exceeds bound" || source.Text != "" {
+		t.Fatal("whole encoded source/stamp bound ignored or masked by another limit", err)
 	}
 }
 func TestNotebookApprovedArgumentsCannotInjectSource(t *testing.T) {

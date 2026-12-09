@@ -109,6 +109,32 @@ pins are not changed by using an updated controller/operator tool.
   may fail closed again on a recovered false-ACK post-stage owner; no seamless behavioral
   downgrade is claimed.
 
+## Compact embedded notebook configuration — launch blocker
+
+The operator's normal delivery reached source construction after input recovery, where the
+nested base64 representation exceeded the unchanged1MiB prepared-source limit for a bounded
+four-member plan. This repair changes only opaque configuration transport: zlib-compress exact
+configuration JSON before outer base64; Python stdlib reconstructs it before deployment. All
+four inner metadata files, SHA checks, per-file/deployment budgets, source stamping, identities
+and original deadlines remain unchanged. Existing pinned source is still reused opaquely.
+
+- Normal build `1796784743928` passes; existing provider package ran fresh7.7s
+  (`1796784828728`), final cached pass `1796784882561`; scoped lint/vet
+  `1796784872570` passes. Uncached controller automatic-input recovery/source integration
+  focus also passes3.158s. No new full qualification campaign was required or performed.
+- A representative4member ×20unit ×70shared-reference fixture proves former uncompressed
+  source exceeds the same binder cap and new deterministic compressed source fits. It checks
+  exact four-file metadata bytes/hash/deadlines and exact/one-byte-short physical budget;
+  the actual generated Python import/CONFIG prefix decodes and checks file hashes/sizes.
+  All existing notebook/deployment/mounted-SHA controls pass. The first high-entropy bound
+  fixture hit JSON HTML-escaping/deployment bounds rather than source; it was corrected to
+  safe printable data and explicitly requires the source-bound error.
+- Independent source review cleared the two narrow renderer changes; final representative
+  test readback is scoped to this transport fix. No live root, dataset/version/file, provider
+  request, owner/attempt/window reset, science/runtime change or process activation occurred.
+  The normal controller build was handed to the R1 owner immediately after focused checks;
+  source bookkeeping does not impose another release/backport or activation gate.
+
 ## Bounded Kaggle operator logs — head tool integration
 
 Operator requested the previously qualified Kaggle logger in the same sprint, in a separate

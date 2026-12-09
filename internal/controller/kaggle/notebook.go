@@ -1,6 +1,8 @@
 package kaggle
 
 import (
+	"bytes"
+	"compress/zlib"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -257,8 +259,18 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 	if err != nil {
 		return empty, err
 	}
-	// The shared binder measures the complete UTF-8 text INCLUDING its one stamp.
-	return BindCPUPreparedSource(binding, notebookPrefix+base64.StdEncoding.EncodeToString(encoded)+notebookSuffix)
+	// Compact only the opaque transport representation. The four metadata files
+	// retain their exact bytes, hashes and deployment bounds after decoding.
+	var compact bytes.Buffer
+	writer := zlib.NewWriter(&compact)
+	if _, err := writer.Write(encoded); err != nil {
+		return empty, err
+	}
+	if err := writer.Close(); err != nil {
+		return empty, err
+	}
+	// The shared binder still bounds complete stamped source, not decoded size.
+	return BindCPUPreparedSource(binding, notebookPrefix+base64.StdEncoding.EncodeToString(compact.Bytes())+notebookSuffix)
 }
 
 // Shared literally with the bootstrap so directory behavior can be exercised
@@ -440,10 +452,10 @@ def prepare_deployment(config):
 `
 
 const notebookPrefix = `# Hermes fixed finite CPU bootstrap. Source only; no attachment/readiness proof.
-import base64, hashlib, json, os, pathlib, stat, subprocess, sys
-CONFIG = json.loads(base64.b64decode("`
+import base64, hashlib, json, os, pathlib, stat, subprocess, sys, zlib
+CONFIG = json.loads(zlib.decompress(base64.b64decode("`
 
-const notebookSuffix = `"))
+const notebookSuffix = `")))
 # No Kaggle-account or controller credentials are supplied or inherited by children.
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 os.environ.clear()

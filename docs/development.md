@@ -899,6 +899,12 @@ neither an atomic provider-ready version nor the notebook's mounted attachment.
 
 The protocol issues one `SaveKernel`, then checks an exact positive returned version/source/key/
 profile/input/private CPU correlation. The configured raw-source bound is validated before Save.
+The renderer zlib-compresses its opaque embedded configuration before outer base64 encoding;
+Python's standard library decodes it before deployment. Each of the four deployment metadata
+files is reconstructed byte-for-byte, retaining its existing size/SHA and deployment-budget
+checks. The complete stamped script still has the same1MiB bound; compression neither changes
+input datasets nor renews sealed identities/deadlines. Retained prepared source is reused as
+opaque original bytes, never rerendered merely to adopt this transport representation.
 Private exact `GetKernel` correlation has one narrow encoded-envelope allowance: at most checked
 `6 * MaxSourceBytes + 1 MiB`, while decoded raw source independently remains at most
 `MaxSourceBytes`. Only its source string literal is blanked in the **original JSON** before ordinary
