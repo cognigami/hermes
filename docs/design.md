@@ -59,6 +59,52 @@ application producer / operator
 
 **CLI:** a replaceable API client for submit, status, policy, drain, reconciliation and batch exchange. Exiting the CLI has no execution effect.
 
+### Unified job observability
+
+The controller's ordinary protected log is the common observation stream for Hermes operational
+messages and customer-job progress. Customers write human-readable diagnostics/progress to stderr
+and flush promptly; no new customer logging API or progress schema is required. Hermes relays
+application text, not synthesized SDK lifecycle events: a quiet healthy application remains quiet.
+Application stdout remains exclusively the existing stdin/stdout protocol. Logs do not replace
+SQLite/status APIs as execution or acceptance authority, and text saying a job succeeded never
+establishes acceptance,
+quiescence, cancellation or reusable capacity.
+
+Connected agents relay bounded stderr batches asynchronously over authenticated transport. The
+controller binds each batch to the certificate's worker and original assignment/session, derives
+run/package attribution from its own metadata, and JSON-quotes customer text into its normal log.
+Late exact-bound batches remain admissible after final reporting. Receipt acknowledges observation,
+not a durable database mutation, fsync, request replay guarantee or scientific result. A finite
+agent instead emits attributed stderr batches to its inherited stderr; in a managed notebook these
+become provider logs, not controller-received observations until retrieval succeeds. Existing
+pinned agent binaries do not gain this behavior merely by updating the controller.
+
+Automatic Kaggle observation uses frozen configured transports, durably verified exact notebook
+versions and existing joined transfer admission. It starts immediately and repeats after each pass
+with a default one-hour interval (`--kaggle-log-interval`, zero disables). It runs independently of
+managed execution/collection; sequential observations each retain the existing 60-second network
+cutoff. The cadence is not a promise of receipt every hour. Current owners and a bounded tail of
+64 most recently sealed closed owners are considered; one successful bounded closed observation
+is enough to stop polling that owner. Execution-terminal owners still collecting/unresolved remain
+observable. Hint-only/pre-submit owners never authorize a log request. Logging never stages input,
+pins source, advances an owner, imports results or changes execution rights.
+
+This is best-effort observability, not a lossless logging subsystem. Bounded nonblocking agent
+buffers discard excess/unavailable output with explicit gap counts. No log delivery failure may
+fail an application or block unit execution. Provider snapshots are byte/time/entry bounded;
+unchanged-prefix suppression uses bounded in-memory metadata, with explicit replay/reset/limit
+markers. Restart/cache eviction may replay output; provider truncation, long outages, or more than
+64 closed owners between observations can leave gaps. No archival backfill or durable log cursor
+is promised. Controller receipt/deployment-log retention, not an additional Hermes log store, owns
+retained observations. Operators read that ordinary log through existing service/file tools;
+Hermes exposes no retained-log read API. On-demand `managed-logs` is a fresh upstream observation,
+not history retrieval, and is not needed for automatic collection. See the
+[consumer checklist](development.md#consumer-checklist) for emission, activation and upgrade steps.
+Ordinary OS log-sink writes are not a hard wall-clock filesystem/device containment guarantee.
+Both native and provider customer output can contain secrets: protect the combined log and do not
+treat raw text as safe transport diagnostics. Retrieval failures expose
+static reasons/numeric statuses, never credential-bearing provider error bodies or URLs.
+
 ## 4. Durable storage and authority
 
 ### Controller storage
@@ -605,9 +651,11 @@ Live SSE and persisted JSON logs share bounded parsing and explicit operator-fac
 records. An end marker or EOF is not notebook exit; limit termination is not complete history.
 Keep raw/encoded record and total-byte limits, caller/controller cancellation, response-close
 provenance and bounded observation/write deadlines. Ordinary CLI interrupt behavior remains
-unchanged; arbitrary stdout pipes are not hard-bounded by the network timeout. No permanent
-logger, automatic reconnect, replay cursor, deduplication, log archive or numerical progress
-protocol is required. Repeated observations can replay records. Provider errors are safe static
+unchanged; arbitrary stdout pipes are not hard-bounded by the network timeout. The on-demand
+command adds no reconnect, deduplication or durable log cursor/archive. Automatic observations
+into the controller log follow [unified job observability](#unified-job-observability), including
+its bounded in-memory prefix suppression and explicit gaps/replays; no numerical progress API
+is required. Repeated on-demand observations can replay records. Provider errors are safe static
 status/protocol facts, while the intentionally exposed notebook log text is private operator
 content that may contain application secrets. See the [operator command and fixed limits](development.md#bounded-exact-owned-kaggle-logs).
 

@@ -18,6 +18,10 @@ integration, scoped independent review and assembled checks. Demand-blocked reco
 are in the task ledger. Qualification remains supplied-synthetic, not permission to access study data or deploy. See [the current qualification boundaries](deployment.md)
 and [historical automatic-input evidence](distributed-execution-discovery.md#23-automatic-input-normal-command-qualification--december-1).
 
+Customer-job observability joins bounded native application stderr and scheduled exact-owned Kaggle
+output to the protected controller log; this is best-effort progress, separate from validated results.
+See [application logs](development.md#customer-job-logs-and-progress) for configuration and limits.
+
 ## Start here
 
 - **Human operators:** follow the ordered workflow and command/configuration reference in

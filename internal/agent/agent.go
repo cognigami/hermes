@@ -3,7 +3,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -13,6 +12,7 @@ import (
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
 	"hermes/internal/platform"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,6 +70,8 @@ type runner struct {
 	testSignal func(*os.Process, os.Signal) error
 	// Tests control delivery of the single owned Wait; production uses Cmd.Wait.
 	testWait func(*exec.Cmd) error
+	// A copy-error fixture can replace the observational stderr relay.
+	testStderr io.Writer
 	// Synthetic helper selectors supplied explicitly by tests, never inherited.
 	testEnvironment []string
 }
@@ -434,13 +436,4 @@ func (r *runner) deliver(ctx context.Context) error {
 			return e
 		}
 	}
-}
-
-type logBuffer struct{ buffer bytes.Buffer }
-
-func (b *logBuffer) Write(p []byte) (int, error) {
-	if b.buffer.Len()+len(p) > contracts.MaxMessageBytes {
-		return 0, errors.New("application log limit")
-	}
-	return b.buffer.Write(p)
 }

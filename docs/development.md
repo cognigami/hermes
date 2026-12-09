@@ -270,7 +270,7 @@ The foundation exposes immutable *record contracts*, not an immutable Go object 
 
 ## Application stdin/stdout
 
-Use `MessageReader`, `ReadMessage` and `WriteMessage` for newline-terminated protocol JSON (maximum 64 KiB per line). Stdout contains only protocol; stderr contains operational diagnostics and must be bounded by the agent.
+Use `MessageReader`, `ReadMessage` and `WriteMessage` for newline-terminated protocol JSON (maximum 64 KiB per line). Stdout contains only protocol; stderr contains customer diagnostics/progress, relayed with bounded best-effort buffering by the agent. See [customer-job logs](#customer-job-logs-and-progress).
 
 1. Agent launches the application with an explicit executable/argv, local manifest and private output directory.
 2. Application prepares once, then emits `ready`.
@@ -290,6 +290,129 @@ The real-child barrier regressions in `internal/agent/late_wait_test.go` exercis
 leaf contracts, not arbitrary descendants or live Kaggle operation.
 
 Application exit, unexpected messages and missing bytes are operational failures. `finished` is a protocol report, not proof of successful process exit; the agent still owns quiescence and result/remainder inventory. A later nonzero exit or the assignment's own original deadline can be isolated only after joined positive exit, complete delivery/reconciliation, FINAL acknowledgment and durable `FinalSent`. Original caller cancellation and independent cleanup/storage/signal failures remain host-level. The fixture does not implement agent gates, deadline enforcement, journaling, durable artifact publication or controller acceptance.
+
+## Customer-job logs and progress
+
+**No customer logging API is required.** Write ordinary progress/diagnostics to stderr and flush
+promptly (for Python, `print(..., file=sys.stderr, flush=True)` or an appropriately configured
+logger). Keep stdout exclusively for Hermes protocol messages. Do not print secrets. Hermes does
+not parse percentages, infer unit completion from text or require a structured customer format.
+
+### Consumer checklist
+
+1. **Emit useful application status.** Write coarse preparation/phase/unit start, completion and
+   failure messages to stderr, with application/unit identifiers where useful. Flush promptly;
+   avoid per-record noise and secrets. Hermes relays this text: it does **not** generate its own
+   preparation/ready/unit-start/publication/success progress events or mirror stdout protocol
+   messages. An application that logs only fatal exceptions will still be quiet while healthy.
+2. **Use updated controller and agent binaries.** The normal [build workflow](#supported-workflows)
+   includes this feature; no separate release or customer API is required. Native workers need
+   the updated agent. For future Kaggle notebooks, build the Linux agent with the documented
+   `just check-linux-agent` recipe (`dist/checks/linux-amd64/hermes-agent`) and publish/pin that
+   artifact through the existing approved bootstrap/input workflow. This is compile-only output,
+   not deployment qualification; do not upload the Darwin `dist/local/hermes-agent` to Kaggle.
+3. **Enable ordinary observation.** Start the updated controller with the existing approved
+   configuration and protected log destination. Native forwarding needs no extra logging flag.
+   Existing CPU service configurations enable automatic exact-owned Kaggle retrieval with
+   `--kaggle-log-interval=1h` by default; `15m` selects a shorter interval and `0` disables it.
+   Logging does not require enabling planning or a standing issuer. Retain any issuance hold.
+4. **Read the controller log.** Its normal service log or redirected stderr contains both Hermes
+   messages and attributed `job_log`/observation/gap records. Existing log viewing/retention is
+   sufficient: no operator intervention, manual relay or log-history API is needed for automatic
+   collection. `managed-logs` is an optional **fresh upstream read**, not a reader of retained
+   controller records; Hermes exposes no API/CLI for reading that retained log history.
+5. **Keep upgrades separate from live work.** Stop/join and replace an owned controller through
+   the existing authorized lifecycle, retaining the same root and original owner/configuration
+   identities. An updated controller can harvest notebook output already exposed by old agents,
+   but cannot recover their private application stderr buffers. Pin updated agents for future
+   work; do not modify/reissue running notebooks, reset history or extend deadlines for logging.
+
+For example, an application can report a preparation phase without changing its existing protocol:
+
+```python
+import sys
+
+print("phase=prepare state=start", file=sys.stderr, flush=True)
+# Perform the application's existing preparation here.
+print("phase=prepare state=complete", file=sys.stderr, flush=True)
+# Continue the existing stdout ready/execute/result/publication protocol unchanged.
+```
+
+These are illustrative human-readable messages, not required field names or a new protocol.
+They report application observations, not controller acceptance. Qualify the application's actual
+emitted text together with the relay before promising progress visibility: synthetic Hermes
+transport tests alone do not prove a particular customer application emits useful status.
+
+### Delivery, scheduling and limits
+
+The normal protected **controller log** is the combined observation stream. Native `job_log` JSON
+records carry controller-derived `run_id`, `assignment_id` (also the attempt identity), `worker_id`,
+`session_id`, `package_digest`, `stream:stderr`, agent capture `time`, controller `received_at`, and
+quoted `data`. Newlines/control characters cannot forge separate infrastructure records. Shared
+preparation/process output is assignment-scoped; Hermes does not guess a unit identity from text.
+The existing status APIs/SQLite catalogue remain authoritative for execution and validated results.
+
+Connected agents forward asynchronously via worker-mTLS `POST /v1/job-logs`. The bounded
+`contracts.JobLogBatch` is an internal agent/controller envelope, not a customer interface. Each
+batch has at most16 entries of4096 UTF-8 text bytes, original assignment/worker/session identity,
+and optional nonnegative `dropped` **byte** count. The controller validates certificate and stored
+binding, including late exact-bound output, then emits to its ordinary logger. Its explicit received
+ACK is not durable result receipt, fsync or request-id replay. No log tables or durable delivery
+journal are introduced. Transport failures never become application errors. Each agent queue holds
+at most64 text entries plus one4096-byte partial buffer. A250ms tick flushes partial text; delivery
+can lag under backpressure. Sends/final flushing use a2-second network budget. Overflow/unavailable output is dropped rather than retried; a loss marker is sent
+with fresh text or a final best-effort flush when delivery is possible. An unreachable endpoint or
+canceled agent cannot guarantee delivery even of that marker.
+
+Finite agents emit one-entry attributed JSON batches to inherited stderr instead of contacting a
+controller, keeping individual frames within the provider's record bound even after escaping. A
+process-local context-aware token protects shared stderr deadline/write/reset ownership across
+concurrent finite assignments. The managed notebook inherits this stream; scheduled retrieval brings it to the
+controller log. Standalone offline finite exchange has only that local stderr sink, not automatic
+controller forwarding. Application stdout remains untouched. New agent binaries are required for
+this relay: changing the controller does not update already-pinned native/finite executables or a
+running notebook's source.
+
+When CPU service transports are configured, the controller observes exact-owned notebook logs
+immediately, then waits **one hour after each pass** by default. Override at controller startup:
+`--kaggle-log-interval=15m`; use `--kaggle-log-interval=0` to disable automatic retrieval (on-demand
+`managed-logs` still works). Negative/overflow/invalid durations fail startup. This flag grants no
+CPU planning/submission rights and does not create transports or discover credentials. Without
+CPU services no observer runs. Kaggle records carry managed `owner_id`, exact notebook owner/slug/
+version, provider `stream`, opaque `provider_time`, controller `received_at`, and quoted `data`.
+Finite application batches retain their original assignment/worker/session attribution in the
+provider text; notebook-wide output does not invent a single run or unit identity.
+
+Automatic observation is an independent joined loop, not part of execution/collection advancement.
+It reuses exact verified ownership, frozen credentials, transfer admission and existing60-second
+provider/network limits. Both automatic harvest and on-demand `managed-logs` use the same upstream
+`GetKernelSessionLogsStream` read (30-second wait for a log location), accepting live SSE or
+persisted JSON arrays; there is no separate instant-snapshot mode. The on-demand route streams to
+its caller, whereas automatic harvest buffers one bounded observation until end/error/limit and
+then suppresses an unchanged previous prefix and emits remaining records to the controller log.
+Immediate first observation does not mean immediate first received progress. Sequential reads and
+admission can delay log observations; the interval is not a receipt SLA. Metadata is keyset-paged for nonclosed owners plus the64 most recently sealed
+closed owners; a successful bounded final closed observation is not retried. Terminal executions
+still collecting/unresolved continue hourly observation. No candidate hint/latest-version lookup
+or pre-submit owner authorizes a request.
+
+Each provider snapshot is bounded by1MiB raw input, at most4096 entries and1MiB encoded observation
+budget (including reserved terminal space); oversized64KiB records are not partially printed.
+Only the unchanged previous prefix is suppressed, preserving repeated identical messages within a
+snapshot. A changed/shorter history produces `history_reset_replay`; startup or an evicted owner
+may replay its snapshot. At most128 owner prefix/count/final states are retained in memory; eviction
+is reported. These are not durable provider cursors. Byte/time limits explicitly mark gaps, not
+'up to date': a provider returning only a capped prefix can permanently hide later output. More
+than64 closed owners between passes can miss the bounded terminal tail. There is no historical
+backfill, gap-free/exactly-once guarantee or log-payload database.
+
+`job_log_gap`/observation markers expose retrieval failures, truncation and replay boundaries with
+static reasons/numeric HTTP statuses, never raw provider errors/headers/credential-bearing URLs.
+Agent queue/transport loss is similarly counted when delivery is possible. Retention/rotation of
+the combined log follows the existing service/operator log destination; protect it as customer
+content. A controller log ACK does not promise that an arbitrary failed log sink retained bytes.
+Normal OS log writes have no hard wall-clock guarantee for blocked devices/filesystems. Logs are
+advisory: logging loss must not affect calculation, ownership, retry allowances or acceptance.
 
 ## Synthetic executables
 
@@ -1353,13 +1476,15 @@ dist/local/hermes --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
   --cert "$OPERATOR_CERT_PEM" --key "$OPERATOR_KEY_PEM" managed-logs "$MANAGED_OWNER_ID"
 ```
 
-This is one explicit observation, not a background logger. The controller must already have a
+This command is one explicit observation; automatic observation into the controller log is
+configured separately by `--kaggle-log-interval` (see [customer-job logs](#customer-job-logs-and-progress)).
+The controller must already have a
 matching frozen CPU service configuration and a **durably verified exact execution** for that
 original owner. A candidate hint, floating latest version or caller-supplied notebook identity is
 insufficient. Credentials stay controller-side; files/auth/CA are not reread. Fixed-owner and
 finite-plan entries match their original owner; standing entries match the original service,
-configuration digest and ordinal, not the newest notebook. No new config flag or credential
-registry is introduced. With no configured log source, the command reports unavailable; do not
+configuration digest and ordinal, not the newest notebook. No separate credential registry is
+introduced. With no configured log source, the command reports unavailable; do not
 enable CPU planning merely to obtain logs without its separate execution authority.
 
 `GET /v1/managed-sessions/OWNER_ID/logs` is operator-mTLS-only. It reuses the sealed CPU bundle,
@@ -1394,8 +1519,9 @@ and emitted NDJSON each have a1MiB cap; the emitted cap reserves64KiB for the te
 No oversized record is partially printed. Read/Close/protocol errors remain errors, even when a
 limit or apparent end is also observed; an independent cleanup failure is not a normal timeout.
 
-No silent reconnection, deduplication, history cursor or log store exists. Explicitly rerunning
-may replay earlier records; gap-free or exact-once delivery is not promised. These are raw notebook
+The on-demand command has no silent reconnection, deduplication, history cursor or log store.
+Explicitly rerunning may replay earlier records; gap-free or exact-once delivery is not promised.
+Automatic controller logging separately applies bounded in-memory unchanged-prefix suppression. These are raw notebook
 logs, not solver-percent telemetry. Keep saved stdout private: application-produced log text can
 itself contain secrets. Transport errors are static safe messages, not raw provider headers,
 response bodies, cookies, signed locations or unwrapped URL-bearing causes. Logs are never

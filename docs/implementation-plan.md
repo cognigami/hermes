@@ -51,6 +51,47 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Unified customer-job observability — current local change
+
+The operator explicitly approved native customer stderr and scheduled Kaggle output joining the
+normal Hermes controller log, with authoritative documentation updates. Scope is local source,
+synthetic tests and review only: no live jobs, provider/account requests, deployment or sibling
+study access. Best effort, no new customer API, durable log store or execution/acceptance change.
+
+| Lane | Owner | State |
+|---|---|---|
+| Native/finite bounded stderr relay and regressions | Existing worker `01a25b53` | Complete: nonfatal bounded queue, native batches, one-entry finite frames and shared sink deadline ownership |
+| Authenticated receipt, scheduled exact-owned Kaggle observation, config/docs/integration | Coordinator `01a25cdb` | Complete: immediate first pass, hourly default, zero disables; authoritative docs updated |
+| Independent correctness/engineering review | Existing read-only reviewer `01a25cd2` | Cleared assembled source and both finite corrections; test-only readiness/watchdog corrections separately reviewed |
+
+Current contract lives in design §3 and development's application-log guidance. First observation
+is immediate; subsequent passes wait the configured interval. Network/retention/truncation limits
+and upgrade boundaries must be reported honestly. Prior recovery/logger qualification below stays
+historical; it does not qualify this new logging path or activate it in an installed deployment.
+
+- Final assembled build `1796857189224`, full lint/vet `1796857194657` and full test
+  `1796857198775` pass. Final suite reused Go-cache successes; earlier fresh controller package
+  passed318.982s and provider7.646s, final fresh command-package check `1796857155143` passed19s,
+  worker fresh whole-agent `1796856555120` passed43s. New controller logging focus passed1.004s.
+- Synthetic evidence covers certificate/original-assignment binding and late batches without
+  authority mutations, nonblocking bounded flood/loss/UTF-8 handling, real child progress before
+  readiness with unchanged protocol/results, finite framing through actual provider/controller
+  parsing, shared pollable-pipe deadline ownership, exact-owned admission/cancellation, prefix
+  suppression/multiplicity/reset, limits, cadence, hint rejection and bounded cache state.
+- Earlier focused logging run timed out in its synthetic blocked HTTP handler; flushing its
+  response and adding cleanup release corrected that fixture. First assembled run
+  `1796856626338` failed an existing plan test's cancellation-before-checkpoint race; wait now
+  uses its original expected durable input hint/released-operation facts. Later full run
+  `1796857028091` and command-only `1796857095465` hit an existing process-test watchdog that
+  killed at the same5s boundary as production HTTP shutdown. Only the outer test allowance is
+  now7s; production5s shutdown and clean-exit assertion remain unchanged. Equal nested limits
+  concealed the outcome; a specific production shutdown root cause is not claimed proved.
+- Independent reviewer performed source review only. Review confirmed/fixed finite batch frames
+  exceeding the chosen provider limit and concurrent senders overwriting the shared stderr
+  deadline. No remaining confirmed finding. No live Kaggle/provider request, deployment, pinned
+  runtime change or study access occurred; OS-sink latency and best-effort gaps/replays remain
+  documented limits. New binaries are not automatically activated in an installed service.
+
 ## Unknown dataset-create readiness recovery — current upstream repair
 
 Operator authorized the Hermes owner to implement this narrow repair at upstream head,

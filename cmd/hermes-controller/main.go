@@ -55,6 +55,7 @@ func run() (resultErr error) {
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
 	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
+	jobLogInterval := flag.Duration("kaggle-log-interval", time.Hour, "automatic Kaggle job log observation interval (0 disables; default 1h)")
 	var cpuServiceFiles []string
 	flag.Func("kaggle-cpu-service-config", "optional CPU service configuration JSON (repeatable; at most 64 files)", func(value string) error {
 		return appendCPUServiceFile(&cpuServiceFiles, value)
@@ -65,6 +66,9 @@ func run() (resultErr error) {
 	}
 	if *version {
 		return json.NewEncoder(os.Stdout).Encode(platform.Current())
+	}
+	if *jobLogInterval < 0 {
+		return errors.New("kaggle-log-interval must not be negative")
 	}
 	if e := validateMaxArtifactBytes(*maxArtifactBytes); e != nil {
 		return e
@@ -134,7 +138,8 @@ func run() (resultErr error) {
 			entry.prepared.close()
 		}
 	}()
-	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval, cpuManagedLogSource(c, cpuEntries)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, Certificates: []tls.Certificate{serverCertificate}}}
+	logSource := cpuManagedLogSource(c, cpuEntries)
+	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval, logSource), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, Certificates: []tls.Certificate{serverCertificate}}}
 	validation := make(chan error, 1)
 	go func() { validation <- c.RunValidators(ctx) }()
 	var workflows <-chan error
@@ -163,10 +168,17 @@ func run() (resultErr error) {
 		operatorActions = done
 		go func() { done <- c.RunOperatorActions(ctx, interval) }()
 	}
+	var jobLogs <-chan error
+	if logSource != nil && *jobLogInterval > 0 {
+		done := make(chan error, 1)
+		jobLogs = done
+		go func() { done <- c.RunManagedJobLogs(ctx, logSource, *jobLogInterval) }()
+	}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServeTLS("", "") }()
 	validationDone, workflowsDone, serverDone := false, approval == nil, false
 	operatorActionsDone := operatorActions == nil
+	jobLogsDone := jobLogs == nil
 	cpuRemaining := len(cpuEntries)
 	select {
 	case e = <-validation:
@@ -179,6 +191,8 @@ func run() (resultErr error) {
 		cpuRemaining--
 	case e = <-operatorActions:
 		operatorActionsDone = true
+	case e = <-jobLogs:
+		jobLogsDone = true
 	case <-ctx.Done():
 		e = nil
 	}
@@ -207,6 +221,9 @@ func run() (resultErr error) {
 	}
 	if !operatorActionsDone {
 		record(<-operatorActions)
+	}
+	if !jobLogsDone {
+		record(<-jobLogs)
 	}
 	for cpuRemaining > 0 {
 		record(<-cpuSessions)

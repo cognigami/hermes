@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
@@ -14,6 +15,16 @@ import (
 	"testing"
 	"time"
 )
+
+// Test-only copy failure injection; production stderr never returns this error.
+type logBuffer struct{ buffer bytes.Buffer }
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	if b.buffer.Len()+len(p) > contracts.MaxMessageBytes {
+		return 0, errors.New("application log limit")
+	}
+	return b.buffer.Write(p)
+}
 
 func TestLogBufferCopyEnforcesBound(t *testing.T) {
 	buffer := &logBuffer{}
@@ -42,6 +53,22 @@ func TestBoundedLogApplicationHelper(t *testing.T) {
 		t.Fatal(e)
 	}
 	reader := contracts.MessageReader(os.Stdin)
+	if gate := os.Getenv("HERMES_TEST_LOG_PROGRESS_GATE"); gate != "" {
+		if _, e = os.Stderr.WriteString("application preparing before unit/result/exit\n"); e != nil {
+			t.Fatal(e)
+		}
+		// Cross-process barrier: a log observer must release this real leaf.
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			if _, e = os.Stat(gate); e == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("progress never reached observer before application exit")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
 	if e = contracts.WriteMessage(os.Stdout, contracts.Message{SchemaVersion: 1, Type: "ready"}); e != nil {
 		t.Fatal(e)
 	}
@@ -90,7 +117,7 @@ func TestObservedWaitLogCopyErrorIsQuiescentAndRetainsPrefix(t *testing.T) {
 	w.Assignment.StopNewUnitsAt = now.Add(2 * time.Second)
 	w.Assignment.TerminateAt = now.Add(3 * time.Second)
 	w.Assignment.HandoffDeadline = now.Add(4 * time.Second)
-	r := runner{cfg: Config{Root: root, RuntimeArgv: []string{binary, "-test.run=^TestBoundedLogApplicationHelper$", "--"}}, testEnvironment: []string{"HERMES_TEST_LOG_LEAF=1"}, j: journal{Work: w, ReceiptWall: now.UTC()}, store: store, received: now}
+	r := runner{cfg: Config{Root: root, RuntimeArgv: []string{binary, "-test.run=^TestBoundedLogApplicationHelper$", "--"}}, testEnvironment: []string{"HERMES_TEST_LOG_LEAF=1"}, testStderr: &logBuffer{}, j: journal{Work: w, ReceiptWall: now.UTC()}, store: store, received: now}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	e = r.execute(ctx)

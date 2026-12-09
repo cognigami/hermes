@@ -360,7 +360,10 @@ func TestControllerApplicationStartupIdentitiesAndValidatorArguments(t *testing.
 					_ = command.Process.Signal(syscall.SIGTERM)
 					select {
 					case exit = <-done:
-					case <-time.After(5 * time.Second):
+					// main permits five seconds for HTTP shutdown, then joins its
+					// owned loops. The test watchdog must not kill it at that same
+					// boundary and conceal a real shutdown result/error.
+					case <-time.After(7 * time.Second):
 						_ = command.Process.Kill()
 						exit = <-done
 					}

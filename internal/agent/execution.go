@@ -138,7 +138,12 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		return e
 	}
 	defer stdout.Close()
-	cmd.Stderr = &logBuffer{}
+	logs := newJobLogs(ctx, a, r.cfg.Client)
+	defer logs.Close()
+	cmd.Stderr = logs
+	if r.testStderr != nil {
+		cmd.Stderr = r.testStderr
+	}
 	if e = cmd.Start(); e != nil {
 		return e
 	}

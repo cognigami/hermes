@@ -222,7 +222,12 @@ func TestCPUPlanServiceEmptyReadyWaitThenNormalSubmission(t *testing.T) {
 	}
 	op := cpsRun(t, f.c, entries[0])
 	cpsSubmit(t, f.c, "late-ready-work", 1)
-	cpsWait(t, op, func() bool { return f.metadata.Load() > 0 })
+	// A mock handler counter precedes response consumption and the durable
+	// owner checkpoint. Cancel only after the original input hint is persisted.
+	cpsWait(t, op, func() bool {
+		owner, err := f.c.ManagedSession(context.Background(), request.Identity().OwnerID)
+		return f.metadata.Load() > 0 && err == nil && owner.Phase == controller.ManagedStaging && owner.Input != nil && owner.ActiveInstance == ""
+	})
 	op.stop(t)
 	owner, err := f.c.ManagedSession(context.Background(), request.Identity().OwnerID)
 	if err != nil || owner.Phase != controller.ManagedStaging || owner.Input == nil || owner.PreparedSource != nil {
