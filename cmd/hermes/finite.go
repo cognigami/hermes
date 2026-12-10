@@ -109,6 +109,9 @@ func validateFiniteExportReply(request contracts.FiniteExportRequest, envelope c
 	}
 	for _, m := range b.Members {
 		a := m.Work.Assignment
+		if a.ExecutionClocksOmitted() != request.ExecutionClocksOmitted() {
+			return errors.New("finite export response changed requested execution clock form")
+		}
 		if a.StopNewUnitsAt.After(request.StopNewUnitsAt) || a.TerminateAt.After(request.TerminateAt) || a.HandoffDeadline.After(request.HandoffDeadline) {
 			return errors.New("finite export response extended requested deadlines")
 		}

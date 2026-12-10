@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -23,11 +24,29 @@ import (
 type cpuStandingPlan struct {
 	ServiceID            string     `json:"service_id"`
 	MemberLimit          int        `json:"member_limit"`
-	StopAfterMillis      int64      `json:"stop_after_millis"`
-	TerminateAfterMillis int64      `json:"terminate_after_millis"`
-	HandoffAfterMillis   int64      `json:"handoff_after_millis"`
+	StopAfterMillis      int64      `json:"stop_after_millis,omitzero"`
+	TerminateAfterMillis int64      `json:"terminate_after_millis,omitzero"`
+	HandoffAfterMillis   int64      `json:"handoff_after_millis,omitzero"`
 	DispatchUntil        *time.Time `json:"dispatch_until,omitempty"`
 	MaxSealedBatches     *int64     `json:"max_sealed_batches,omitempty"`
+}
+
+func (s *cpuStandingPlan) UnmarshalJSON(data []byte) error {
+	type plain cpuStandingPlan
+	var value plain
+	if err := contracts.Decode(bytes.NewReader(data), &value); err != nil {
+		return err
+	}
+	result := cpuStandingPlan(value)
+	request := result.request(contracts.Hash(nil), 1)
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if err := contracts.ValidateClockFields(data, request.ExecutionClocksOmitted(), "stop_after_millis", "terminate_after_millis", "handoff_after_millis"); err != nil {
+		return err
+	}
+	*s = result
+	return nil
 }
 
 func (s cpuStandingPlan) request(digest string, ordinal int64) contracts.StandingCPUPlanRequest {

@@ -38,6 +38,11 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			r.terminalPersisted = true
 		}
 	}()
+	bounded, cancel, contextErr := r.executionContext(ctx)
+	if contextErr != nil {
+		return contextErr
+	}
+	defer cancel()
 	if e := r.reserveInputs(ctx); e != nil {
 		return e
 	}
@@ -47,8 +52,6 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		}
 	}
 	a := r.j.Work.Assignment
-	bounded, cancel := context.WithDeadline(ctx, a.TerminateAt)
-	defer cancel()
 	dir := filepath.Join(r.cfg.Root, "work")
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
@@ -385,7 +388,11 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 // A boundary cannot discard a Wait result already ready for this owner. A Kill,
 // EOF or missing process alone never supplies this synchronized observation.
 func joinLeafWait(ctx context.Context, handoff time.Time, exit <-chan error) (error, bool) {
-	observation, cancel := context.WithDeadline(ctx, handoff)
+	observation := ctx
+	cancel := func() {}
+	if !handoff.IsZero() {
+		observation, cancel = context.WithDeadline(ctx, handoff)
+	}
 	defer cancel()
 	select {
 	case err := <-exit:

@@ -50,7 +50,7 @@ func sealKaggleCLI(t *testing.T, env *contracts.FiniteBundleEnvelope) {
 	}
 }
 func TestKaggleCPUPlanRejectsWrongValidRepliesBeforeDestinationOrGET(t *testing.T) {
-	for _, kind := range []string{"bundle", "owner", "worker", "session", "host", "member-limit", "stop", "terminate", "handoff", "nil-profile"} {
+	for _, kind := range []string{"bundle", "owner", "worker", "session", "host", "member-limit", "stop", "terminate", "handoff", "nil-profile", "omitted-clocks"} {
 		t.Run(kind, func(t *testing.T) {
 			request, env := kaggleCLIEnvelope(t)
 			b := &env.Bundle
@@ -85,6 +85,13 @@ func TestKaggleCPUPlanRejectsWrongValidRepliesBeforeDestinationOrGET(t *testing.
 				request.HandoffDeadline = request.HandoffDeadline.Add(-time.Millisecond)
 			case "nil-profile":
 				b.KaggleCPU = nil
+			case "omitted-clocks":
+				b.KaggleCPU.Profile.MaxSessionSeconds = 0
+				for _, m := range b.Members {
+					m.Work.Assignment.StopNewUnitsAt = time.Time{}
+					m.Work.Assignment.TerminateAt = time.Time{}
+					m.Work.Assignment.HandoffDeadline = time.Time{}
+				}
 			}
 			sealKaggleCLI(t, &env)
 			if e := request.Validate(); e != nil {

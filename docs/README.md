@@ -1,6 +1,13 @@
 # Hermes
 
-Hermes is a standalone Go-implemented execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions. Perry is the first intended consumer, not the owner of Hermes.
+Hermes is a standalone Go-implemented execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions.
+
+**Application integrators:** use the installed Hermes commands and
+[supported application/operator interfaces](development.md#operator-start-status-stop-and-recovery).
+Build instructions and internal controller tests are for Hermes development—not
+application qualification. Do not embed Hermes internals or controller-test
+overlays in an application's qualification harness. A Linux worker does not
+require a Linux controller.
 
 The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows, GPU execution and live refill of running Kaggle notebooks are outside this release. Autonomous successive finite notebooks within standing approved limits are required.
 
@@ -12,7 +19,7 @@ numerical acceptance. No manual download/import was needed. The path retains the
 and uses image Python, deploying application code rather than an interpreter.
 
 The bounded installed-service trial passes on this Intel Mac. Other Macs/LAN, arm64 execution,
-reboot/login, agent crash, arbitrary applications/Perry and general hard containment remain
+reboot/login, agent crash, arbitrary applications and general hard containment remain
 unqualified. Recovery fixes and standing successive-finite-session operation pass local synthetic
 integration, scoped independent review and assembled checks. Demand-blocked recovery now supports accounted overlapping attempts, first-valid-result cancellation of redundant native work, and operator download/cancellation requests. Positive pre-submit-intent expiry recovery preserves input uncertainty and original history. Real-account successive turnover/overlap and direct Kaggle cancellation remain unqualified. Live notebook refill remains unsupported. Progress and scoped acceptance
 are in the task ledger. Qualification remains supplied-synthetic, not permission to access study data or deploy. See [the current qualification boundaries](deployment.md)
@@ -21,6 +28,9 @@ and [historical automatic-input evidence](distributed-execution-discovery.md#23-
 Customer-job observability joins bounded native application stderr and scheduled exact-owned Kaggle
 output to the protected controller log; this is best-effort progress, separate from validated results.
 See [application logs](development.md#customer-job-logs-and-progress) for configuration and limits.
+Future fixed-Kaggle batches also support explicitly approved execution-clock omission, with strict
+legacy/native bounds preserved and trusted per-candidate validator assignment context. This has
+local synthetic qualification only; see [clock forms](development.md#fixed-kaggle-execution-clock-forms).
 
 ## Start here
 
@@ -49,4 +59,4 @@ See [application logs](development.md#customer-job-logs-and-progress) for config
 | [Distributed-execution discovery](distributed-execution-discovery.md) | Historical requirements exploration, platform trials, optional Dagu reuse assessment and design provenance |
 | [WP05-D compute lessons](wp05d-distributed-compute-lessons.md) | Historical failure analysis informing the contracts |
 
-Background observations are not current operating instructions or readiness claims. Optional links into `../../perry/root/docs/` require a sibling Perry checkout. Implementation and deployment follow the operator's actual release; these documents do not authorize remote execution, research-data movement or Kaggle submissions.
+Background observations are not current operating instructions or readiness claims. Implementation and deployment follow the operator's actual release; these documents do not authorize remote execution, research-data movement or Kaggle submissions.

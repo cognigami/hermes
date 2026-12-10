@@ -44,6 +44,34 @@ func TestLateWaitLeafHelper(t *testing.T) {
 	if err = json.Unmarshal(body, &local); err != nil {
 		t.Fatal(err)
 	}
+	if gate := os.Getenv("HERMES_TEST_CLOCK_OMISSION_GATE"); gate != "" {
+		var raw map[string]json.RawMessage
+		if err = json.Unmarshal(body, &raw); err != nil || len(raw) != 3 || raw["schema_version"] == nil || raw["assignment"] == nil || raw["units"] == nil {
+			t.Fatal("clock omission changed the application manifest envelope", err)
+		}
+		var assignment map[string]json.RawMessage
+		if err = json.Unmarshal(raw["assignment"], &assignment); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"stop_new_units_at", "terminate_at", "handoff_deadline"} {
+			if _, present := assignment[key]; present {
+				t.Fatal("omission became a zero/sentinel clock", key)
+			}
+		}
+		if err = os.WriteFile(gate+".entered", []byte("real child preparing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			if _, err = os.Stat(gate); err == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("fixture preparation barrier was not released")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
 	send := func(kind, unit, path string) {
 		if err := contracts.WriteMessage(os.Stdout, contracts.Message{SchemaVersion: 1, Type: kind, UnitID: unit, ManifestPath: path}); err != nil {
 			t.Fatal(err)

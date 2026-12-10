@@ -257,7 +257,7 @@ unchanged; run this separate recipe when checking the Python example.
 
 ## Metadata and immutable identity
 
-`internal/contracts` is the single Go definition of the implemented wire structs. JSON uses `schema_version: 1`. `Decode` accepts at most 1 MiB, rejects unknown fields, duplicate keys (including case aliases), nesting beyond 64 levels and trailing values. Call the concrete record's `Validate` **after** `Decode`: decoding does not silently apply semantic validation. `ValidateGraph` validates the bounded sealed unit list, duplicate IDs, missing dependencies and cycles before issuance. Graphs/packages/assignments have at most 1024 units; results have at most 1024 declared files. Large data is never embedded in these records.
+`internal/contracts` is the single Go definition of the implemented wire structs. JSON uses `schema_version: 1`. `Decode` accepts at most 1 MiB, rejects unknown fields, duplicate keys (including case aliases), nesting beyond 64 levels and trailing values. Call the concrete record's `Validate` **after** `Decode`: concrete codecs enforce required-field presence and clock shapes, but decoding does not establish full semantic or execution-context authority. `ValidateGraph` validates the bounded sealed unit list, duplicate IDs, missing dependencies and cycles before issuance. Graphs/packages/assignments have at most 1024 units; results have at most 1024 declared files. Large data is never embedded in these records.
 
 - `Artifact`: lowercase SHA256 digest, byte size and media type; no mutable location.
 - `Unit`: application unit ID and supplied scientific spec digest; input artifacts, operation, runtime compatibility, validator revision, dependencies and capabilities. `CompatibleUnit` compares the entire immutable definition and rejects mutation even when a caller reuses the supplied digest. Exact repeated registration is idempotent. Arrays are ordered and are not normalized (including nil versus empty); producers should retain one representation.
@@ -290,6 +290,29 @@ The real-child barrier regressions in `internal/agent/late_wait_test.go` exercis
 leaf contracts, not arbitrary descendants or live Kaggle operation.
 
 Application exit, unexpected messages and missing bytes are operational failures. `finished` is a protocol report, not proof of successful process exit; the agent still owns quiescence and result/remainder inventory. A later nonzero exit or the assignment's own original deadline can be isolated only after joined positive exit, complete delivery/reconciliation, FINAL acknowledgment and durable `FinalSent`. Original caller cancellation and independent cleanup/storage/signal failures remain host-level. The fixture does not implement agent gates, deadline enforcement, journaling, durable artifact publication or controller acceptance.
+
+### Trusted validation assignment context
+
+Normal controller validation stages `assignment.json` beside the existing `unit.json` in the
+private validation directory, **outside** the result root. A validator derives the trusted path
+as `Path(unit_path).parent / "assignment.json"`. There is no new argv option, environment variable,
+result mode flag or private database lookup. Existing `--manifest`, `--root`, `--unit`, their
+candidate/unit bytes, verdict protocol and five-second validator limit are unchanged. Existing
+validators may ignore the extra file.
+
+The controller snapshots the original assignment from its indexed candidate assignment binding
+in the same short metadata transaction as the candidate, pinned unit and child reservation. It
+checks assignment/attempt/run/runtime and original unit/spec membership, then stages those exact
+bytes and accounts for them in both child admission and scratch reservation. Result content named
+`assignment.json` remains under the result root and cannot replace this trusted sibling file.
+Missing/corrupt/mismatched controller context is an operational failure, not scientific rejection.
+
+A consumer validator using this context must match candidate assignment/attempt and pinned
+unit/spec before selecting an application-owned predicate. The original assignment's complete
+clock triplet selects legacy bound-dependent checks; complete omission selects only the explicitly
+supported new form. Never infer this from result text, a global mode or absent sidecar. Standalone
+legacy validator fixtures without context may retain their bounded-only behavior; missing context
+must not license omitted-clock results. This metadata addition does not alter scientific guards.
 
 ## Customer-job logs and progress
 
@@ -783,7 +806,7 @@ Apply only a **genuine controller import acknowledgment** to the original host r
 
 Registration is real, authenticated inventory registration under the provisioned host authority, not a fabricated budget/receipt or a cold-start exception. A fresh total inventory mutation must reflect retained bytes before export decisions; disconnected execution cannot expand operator-approved capacity. Pending connected polls or unresolved unrelated host work must be reconciled rather than hidden by a new root, identity or fake acknowledgment.
 
-`RunFinite` executes one sealed graph with original finite bounds and no connected client: there is no live remote refill or drain channel. A retained started execution without positively observed leaf exit remains uncertain and blocks new starts; it may still publish retained candidates. Restart does not replay a completed/accepted prefix. Deadline expiry, missing PID, process-parent death or controller silence is not proof of termination and never releases ownership by itself. Later retry/rollover requires ordinary terminal evidence and retained-result reconciliation, not another run of the copied bundle.
+`RunFinite` executes one sealed graph with its original issued clock form and no connected client: registered-host work remains bounded; only [qualified fixed-Kaggle work](#fixed-kaggle-execution-clock-forms) may omit execution clocks. There is no live remote refill or drain channel. A retained started execution without positively observed leaf exit remains uncertain and blocks new starts; it may still publish retained candidates. Restart does not replay a completed/accepted prefix. Deadline expiry, missing PID, process-parent death or controller silence is not proof of termination and never releases ownership by itself. Later retry/rollover requires ordinary terminal evidence and retained-result reconciliation, not another run of the copied bundle.
 
 The current SDK accepts a read-only input `--bundle` directory outside the host root, and independently approved absolute executable/support paths may also be external. Those external, operator-provisioned read-only source/deployment files are **outside the SDK spool quota**, under deployment/source-storage responsibility. Exact approved bindings, targets, sizes and digests are still verified, and the operator must protect runtime/support immutability throughout issued work. This is not a whole-machine or external-source quota guarantee. A source already inside the host root remains subject to normal owned-file accounting; copying an external source into SDK-private storage creates a separately charged managed copy. No arbitrary SDK-owned external output location is supported: only the fixed-profile, explicitly bound compact publication root described below is available. Fresh filesystem free-space observations restrict SDK writes, but are not an approved entitlement or accounting reservation for external directories.
 
@@ -808,8 +831,9 @@ The local controller-library API is
 identity: it supplies an upfront approved budget, not an observation or registered machine. Runtime
 references must already exist in the verified catalog and match the explicit Linux target. The plan
 request is the shared `contracts.KaggleCPUPlanRequest` (the controller keeps a compatibility alias).
-Its only fields are `schema_version`, `request_id`, `bundle_id`, `member_limit`,
-`stop_new_units_at`, `terminate_at` and `handoff_deadline`. It cannot choose a profile, runtime,
+Its fields are `schema_version`, `request_id`, `bundle_id`, `member_limit`, and either the complete
+legacy `stop_new_units_at`/`terminate_at`/`handoff_deadline` triplet or its complete absence under
+[qualified fixed-Kaggle omission](#fixed-kaggle-execution-clock-forms). It cannot choose a profile, runtime,
 argv, worker/session/host identity, policy or managed capacity limits. Group worker/session/host identities derive from its
 single owner. No registration, poll or receipt is fabricated. Each group is an independent capacity
 domain; current configuration does not rewrite an earlier sealed profile, budget or deadline.
@@ -831,7 +855,54 @@ space—not a global cgroup proof, resource-reporting handshake or controller ap
 Provisioned capacity is explicit authority, never a `HostObservation`. Existing admission, grants,
 issued rights and retained-copy accounting remain shared, including real disk-space checks. A charged
 local session-to-bundle/profile/owner binding survives archival and prevents refill with another
-batch under the same execution identity. Original time bounds never restart at notebook launch.
+batch under the same execution identity. Original issued time bounds never restart at notebook
+launch; qualified omission creates no replacement launch-time deadline.
+
+### Fixed-Kaggle execution clock forms
+
+Choose a coherent form for **new work**; do not edit a previously issued plan/profile/bundle to
+change its rights. Native connected work and registered-host `FiniteExportRequest` remain bounded.
+
+| Field group | Legacy bounded form | Qualified fixed-Kaggle omission form |
+|---|---|---|
+| CPU plan / each issued assignment | All `stop_new_units_at`, `terminate_at`, `handoff_deadline`, nonzero and ordered | All three keys absent |
+| Approved CPU profile | Positive `max_session_seconds` | Key absent in a new approved profile |
+| Standing approval | Ordered positive `stop_after_millis`, `terminate_after_millis`, `handoff_after_millis` | All three keys absent |
+| Provider SaveKernel request | Original positive `sessionTimeoutSeconds` | Key absent |
+
+For example, the CPU request's omission form is:
+
+```json
+{"schema_version":1,"request_id":"future-request","bundle_id":"future-batch","member_limit":1}
+```
+
+This is not execution authority by itself. The configured new profile must also omit its lifetime
+and match independent SDK local approval; all members must use the same form. Other capacity,
+resource, runtime and artifact approvals remain explicit. The controller's standing template must
+use the matching relative-clock form. Explicit `null`, numeric zero, exact zero timestamps,
+partial triplets and mixed forms are rejected, including the private service DTO. Old nonzero
+canonical JSON/digests, request replay and source pins retain their exact meaning. Old agents
+reject the new form: use an updated future SDK, not a patched running notebook or rewritten root.
+
+Omission removes framework clocks, not scientific guards: no derived fetch/stage/grant/execution/
+supervisor/handoff expiry or replacement inactivity watchdog is installed. The application
+manifest is still `{schema_version,assignment,units}`; its assignment omits the three keys after
+Hermes proves exact finite Kaggle bundle/profile/local approval and original journal binding.
+No new customer mode flag is supplied. Connected/native receive and recovered/pending polls reject
+omission even at a clean `Finite=nil` crash prefix. Applications must remove their own hidden
+assignment-derived deadline/remaining-budget checks for the new form while preserving legacy
+behavior and independent scientific limits; the new wire shape alone does not qualify them.
+
+`issued_at` stays original identity metadata. Without an original start cutoff there is no timed
+pre-submit-expiry retirement/refund; unknown input/submission effects remain held under existing
+reconciliation. Optional standing `dispatch_until` restricts only new seals, not running work.
+Ordinary bounded provider/network operations and the validator's five-second limit stay unchanged.
+Explicit stop/cancellation and real failures retain owned exit proof or uncertainty; no absent
+handoff is turned into a zero deadline or new cleanup timer. Real platform expiry may still lose
+an atomic unit/output without SDK finals. There is no unlimited-cloud, checkpoint/resume or
+successful-flush guarantee. No already-issued computation rights are extended by an upgrade.
+See [trusted validation context](#trusted-validation-assignment-context) for per-candidate original
+assignment metadata without changing validator argv or trusting a result-provided clock mode.
 
 ### Local upfront configuration
 
@@ -1390,7 +1461,10 @@ Select `standing` instead of `owner_id`/`plan_request` in the same service file.
 }
 ```
 
-The values are illustrative, not approved resources or provider entitlements. Durations must fit the actual approved CPU profile. `dispatch_until` is an optional absolute UTC cutoff for **new seals**. Optional positive `max_sealed_batches` counts every committed seal, even a later refused or unsubmitted-expired one; omission means no lifetime seal cap, not unlimited execution retries. Neither limit revokes old execution/collection rights. Standing mode requires the explicit planning configuration and positive `http.capacity_refusal_cooldown_millis`; no cooldown is guessed.
+The values are illustrative, not approved resources or provider entitlements. In this bounded
+example, durations must fit the actual positive-lifetime CPU profile. For the omission form, remove
+all three duration keys together and use the newly approved omitted-lifetime profile; do not put
+zero/null durations into this fragment or mutate a historical template. `dispatch_until` is an optional absolute UTC cutoff for **new seals**. Optional positive `max_sealed_batches` counts every committed seal, even a later refused or unsubmitted-expired one; omission means no lifetime seal cap, not unlimited execution retries. Neither limit revokes old execution/collection rights. Standing mode requires the explicit planning configuration and positive `http.capacity_refusal_cooldown_millis`; no cooldown is guessed.
 
 Use exactly one `{sequence}` in each notebook `http.slug` and `input_staging.dataset.slug`, for example `synthetic-run-{sequence}` and `synthetic-input-{sequence}`. Use `{dataset_slug}` in `bootstrap.input_root`, for example `/kaggle/input/datasets/OWNER/{dataset_slug}`; bind agent/runtime paths under that same root. Only notebook/dataset identity/title, explicit bootstrap paths, runtime `argv[0]` and support-path values permit the documented tokens. Other argv, credentials/CA paths, origins, account/license, service ID, agent version and saved-working root are literal. There is no shell or whole-file JSON templating. Supply disjoint notebook/dataset namespaces for separately approved services.
 
@@ -1400,7 +1474,7 @@ Only exact verified execution status `COMPLETE`, `ERROR` or `CANCEL_ACKNOWLEDGED
 
 With the explicit cooldown enabled, only a clean decoded application error exactly `Maximum batch CPU session count of 5 reached`, zero/omitted kernel/version, empty ref/URL and no invalid-source identity qualifies as non-admission. The number five is not a configured quota. HTTP429, a timeout/lost response or any independent read/decode/Close failure remains uncertain and held. Qualified refusal closes that original attempt without a fake final/loss/scientific verdict, refunds only its never-admitted reservation charge once, and gates fresh batches by the original absolute cooldown across all refused owners. A new ordinal is a genuinely new request; the refused owner is never reset to staged/resubmitted. Restart does not extend the cooldown. Input/dataset metadata may still exist and is not automatically deleted.
 
-An original start cutoff expiring **before durable submit intent** can automatically close a positively proven unsubmitted CPU batch as `cpu_unsubmitted_start_expired`. Existing fenced metadata checks must establish original membership/resources and no contradictory execution evidence. The exact never-admitted attempt is refunded once; the slot and those member owners release without SDK finals, a data-loss assertion or a provider-terminal claim. Private input/upload/dataset checkpoints, any unknown input effects, source and history remain retained. Already expired qualified pre-intent owners retire before factory/source/provider I/O. Standing approval can seal fresh identities/windows, but the old seal still consumes any explicit cumulative cap and retains its original owner identity/issued rights on replay. Reload current managed status for durable closure; a cached issuance response is not a refreshed phase snapshot. Do not repair by SQL or renew its old bounds. `submitting`/ambiguous Save and legacy `unresolved` owners lacking positive provenance remain held; absence of an execution reference is insufficient.
+For a legacy bounded owner only, an original start cutoff expiring **before durable submit intent** can automatically close a positively proven unsubmitted CPU batch as `cpu_unsubmitted_start_expired`. Existing fenced metadata checks must establish original membership/resources and no contradictory execution evidence. The exact never-admitted attempt is refunded once; the slot and those member owners release without SDK finals, a data-loss assertion or a provider-terminal claim. Private input/upload/dataset checkpoints, any unknown input effects, source and history remain retained. Already expired qualified pre-intent owners retire before factory/source/provider I/O. Standing approval can seal fresh identities/windows, but the old seal still consumes any explicit cumulative cap and retains its original owner identity/issued rights on replay. Reload current managed status for durable closure; a cached issuance response is not a refreshed phase snapshot. Do not repair by SQL or renew its old bounds. `submitting`/ambiguous Save and legacy `unresolved` owners lacking positive provenance remain held; absence of an execution reference is insufficient.
 
 These policies have local synthetic tests; they do not establish physical VM destruction, available account capacity or a live A-to-B cloud qualification. Missing saved output or a free slot alone is not permission to clear original members. The locally tested [demand-blocked recovery policy](design.md#demand-blocked-result-recovery) permits a separately accounted attempt when inaccessible results obstruct otherwise-ready work; it does not use timed owner retirement.
 

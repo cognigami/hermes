@@ -72,6 +72,8 @@ type runner struct {
 	testWait func(*exec.Cmd) error
 	// A copy-error fixture can replace the observational stderr relay.
 	testStderr io.Writer
+	// Synthetic clock-omission fixtures still use the real owned leaf/protocol.
+	testFiniteEnvironment func(context.Context) error
 	// Synthetic helper selectors supplied explicitly by tests, never inherited.
 	testEnvironment []string
 }
@@ -230,11 +232,13 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 		var admitted bool
 		admitted, executionErr = r.waitAdmission(ctx)
 		if admitted && executionErr == nil {
-			fetchCtx, fetchCancel := context.WithDeadline(ctx, r.j.Work.Assignment.TerminateAt)
+			var fetchCtx context.Context
+			var fetchCancel context.CancelFunc
+			fetchCtx, fetchCancel, executionErr = r.executionContext(ctx)
 			if executionErr == nil {
 				executionErr = r.fetchInputs(fetchCtx)
+				fetchCancel()
 			}
-			fetchCancel()
 			if executionErr == nil {
 				executionErr = r.execute(ctx)
 			}

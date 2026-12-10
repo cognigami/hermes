@@ -111,8 +111,9 @@ func (r FiniteRuntimeRef) Validate() error {
 	}
 	return nil
 }
-func (r FiniteExportRequest) Validate() error {
-	if version(r.SchemaVersion) != nil || !id(r.RequestID) || !SafeFiniteBundleID(r.BundleID) || !id(r.WorkerID) || !id(r.SessionID) || !id(r.HostID) || r.MemberLimit < 1 || r.MemberLimit > MaxFiniteMembers || r.StopNewUnitsAt.IsZero() || r.StopNewUnitsAt.After(r.TerminateAt) || !r.TerminateAt.Before(r.HandoffDeadline) {
+func (r FiniteExportRequest) Validate() error { return r.validate(false) }
+func (r FiniteExportRequest) validate(allowOmission bool) error {
+	if version(r.SchemaVersion) != nil || !id(r.RequestID) || !SafeFiniteBundleID(r.BundleID) || !id(r.WorkerID) || !id(r.SessionID) || !id(r.HostID) || r.MemberLimit < 1 || r.MemberLimit > MaxFiniteMembers || validateExecutionClocks(r.StopNewUnitsAt, r.TerminateAt, r.HandoffDeadline) != nil || !allowOmission && r.ExecutionClocksOmitted() {
 		return errors.New("invalid finite export request")
 	}
 	return finiteMetadata(r)
@@ -182,6 +183,9 @@ func (b FiniteBundle) Validate() error {
 		a := w.Assignment
 		if e := a.Validate(); e != nil {
 			return e
+		}
+		if a.ExecutionClocksOmitted() && b.KaggleCPU == nil {
+			return errors.New("execution clock omission requires a fixed Kaggle bundle")
 		}
 		if e := a.Allocation.Validate(); e != nil {
 			return e

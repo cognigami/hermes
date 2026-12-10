@@ -92,6 +92,14 @@ func (r *runner) gateOpenLocked() (bool, error) {
 		}
 	}
 	a := r.j.Work.Assignment
+	omitted, err := r.executionClocksOmitted()
+	if err != nil {
+		r.j.GateClosed = true
+		return false, err
+	}
+	if omitted {
+		return !r.j.GateClosed && r.j.Control.Revision == 0 && !r.j.Uncertain, nil
+	}
 	now := time.Now()
 	wall := now.UTC()
 	if wall.Before(r.j.ReceiptWall) || (!r.lastWall.IsZero() && wall.Before(r.lastWall)) {
@@ -123,7 +131,11 @@ func (r *runner) applyControl(c contracts.AssignmentControl) (contracts.ControlA
 		}
 		return ack, nil
 	}
-	if c.Action != "drain" || c.TerminateAt.IsZero() || c.TerminateAt.After(a.TerminateAt) {
+	omitted, err := r.executionClocksOmitted()
+	if err != nil {
+		return ack, err
+	}
+	if c.Action != "drain" || c.TerminateAt.IsZero() || (!omitted && c.TerminateAt.After(a.TerminateAt)) {
 		return ack, errors.New("invalid drain cutoff")
 	}
 	persist := func() error {
@@ -188,34 +200,40 @@ func (r *runner) signal(cmd *exec.Cmd, sig os.Signal) error {
 	return cmd.Process.Signal(sig)
 }
 func (r *runner) supervise(ctx context.Context, cmd *exec.Cmd, stop <-chan struct{}) (killDelivered bool, err error) {
+	omitted, err := r.executionClocksOmitted()
+	if err != nil {
+		return false, err
+	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	sent := false
 	for {
 		r.mu.Lock()
 		cutoff := r.j.Work.Assignment.TerminateAt
-		if r.j.Control.Revision > 0 && r.j.Control.TerminateAt.Before(cutoff) {
+		if r.j.Control.Revision > 0 && (cutoff.IsZero() || r.j.Control.TerminateAt.Before(cutoff)) {
 			cutoff = r.j.Control.TerminateAt
 		}
 		grace, base := r.cfg.ShutdownGrace, r.received
 		r.mu.Unlock()
-		remaining := time.Until(cutoff)
-		if !base.IsZero() {
-			if mono := time.Until(base.Add(cutoff.Sub(base.UTC()))); mono < remaining {
-				remaining = mono
+		if !omitted || !cutoff.IsZero() {
+			remaining := time.Until(cutoff)
+			if !base.IsZero() {
+				if mono := time.Until(base.Add(cutoff.Sub(base.UTC()))); mono < remaining {
+					remaining = mono
+				}
 			}
-		}
-		if remaining <= 0 {
-			if e := r.signal(cmd, syscall.SIGKILL); e != nil {
-				return false, fmt.Errorf("force termination: %w", e)
+			if remaining <= 0 {
+				if e := r.signal(cmd, syscall.SIGKILL); e != nil {
+					return false, fmt.Errorf("force termination: %w", e)
+				}
+				return true, nil
 			}
-			return true, nil
-		}
-		if remaining <= grace && !sent {
-			if e := r.signal(cmd, syscall.SIGTERM); e != nil {
-				return false, fmt.Errorf("cooperative termination: %w", e)
+			if remaining <= grace && !sent {
+				if e := r.signal(cmd, syscall.SIGTERM); e != nil {
+					return false, fmt.Errorf("cooperative termination: %w", e)
+				}
+				sent = true
 			}
-			sent = true
 		}
 		select {
 		case <-stop:

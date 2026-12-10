@@ -100,7 +100,10 @@ func workflowAccept(t *testing.T, f *workflowFixture, run string, decision contr
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	readyExec(t, tx, `INSERT INTO assignments(id,run_id,worker,session,manifest) VALUES(?,?,'worker','session',?)`, v.AssignmentID, run, encoded(contracts.Assignment{AssignmentID: v.AssignmentID, RunID: run, TerminateAt: time.Now().Add(time.Minute)}))
+	// Even this metadata-only accepted-owner fixture carries a coherent legacy
+	// clock triplet; a partial triplet is not a valid bounded wire form.
+	now := time.Now().UTC()
+	readyExec(t, tx, `INSERT INTO assignments(id,run_id,worker,session,manifest) VALUES(?,?,'worker','session',?)`, v.AssignmentID, run, encoded(contracts.Assignment{AssignmentID: v.AssignmentID, RunID: run, StopNewUnitsAt: now, TerminateAt: now.Add(time.Minute), HandoffDeadline: now.Add(2 * time.Minute)}))
 	readyExec(t, tx, `INSERT INTO owners VALUES(?,?,?)`, run, u.UnitID, v.AssignmentID)
 	readyExec(t, tx, `INSERT INTO candidates(digest,run_id,unit_id,assignment_id,manifest,output_digest,state) VALUES(?,?,?,?,?,'output','valid')`, digest, run, u.UnitID, v.AssignmentID, encoded(v))
 	readyExec(t, tx, `INSERT INTO acceptances VALUES(?,?,?,'synthetic-v1','{}')`, run, u.UnitID, digest)

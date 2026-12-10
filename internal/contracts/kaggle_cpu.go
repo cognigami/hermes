@@ -15,13 +15,14 @@ type KaggleCPUProfile struct {
 	ID                string         `json:"id"`
 	Revision          int64          `json:"revision"`
 	Capacity          ResourceVector `json:"capacity"`
-	MaxSessionSeconds int64          `json:"max_session_seconds"`
+	MaxSessionSeconds int64          `json:"max_session_seconds,omitzero"`
 	GOARCH            string         `json:"goarch"`
 	ISABaseline       string         `json:"isa_baseline"`
 }
 
 // KaggleCPUSession is sealed with the bundle's existing worker/session/host IDs.
-// IssuedAt anchors the original finite window; startup/reopen cannot renew it.
+// IssuedAt anchors legacy finite windows. With an omitted profile lifetime it
+// remains issuance identity metadata, never an implicit execution cutoff.
 type KaggleCPUSession struct {
 	Profile  KaggleCPUProfile `json:"profile"`
 	OwnerID  string           `json:"owner_id"`
@@ -35,9 +36,9 @@ type KaggleCPUPlanRequest struct {
 	RequestID       string    `json:"request_id"`
 	BundleID        string    `json:"bundle_id"`
 	MemberLimit     int       `json:"member_limit"`
-	StopNewUnitsAt  time.Time `json:"stop_new_units_at"`
-	TerminateAt     time.Time `json:"terminate_at"`
-	HandoffDeadline time.Time `json:"handoff_deadline"`
+	StopNewUnitsAt  time.Time `json:"stop_new_units_at,omitzero"`
+	TerminateAt     time.Time `json:"terminate_at,omitzero"`
+	HandoffDeadline time.Time `json:"handoff_deadline,omitzero"`
 }
 
 // KaggleCPUIdentity is the one deterministic managed-group identity rule. It is
@@ -52,10 +53,10 @@ func (r KaggleCPUPlanRequest) FiniteRequest() FiniteExportRequest {
 	identity := r.Identity()
 	return FiniteExportRequest{SchemaVersion: r.SchemaVersion, RequestID: r.RequestID, BundleID: r.BundleID, WorkerID: identity.WorkerID, SessionID: identity.SessionID, HostID: identity.HostID, MemberLimit: r.MemberLimit, StopNewUnitsAt: r.StopNewUnitsAt, TerminateAt: r.TerminateAt, HandoffDeadline: r.HandoffDeadline}
 }
-func (r KaggleCPUPlanRequest) Validate() error { return r.FiniteRequest().Validate() }
+func (r KaggleCPUPlanRequest) Validate() error { return r.FiniteRequest().validate(true) }
 
 func (p KaggleCPUProfile) Validate() error {
-	if version(p.SchemaVersion) != nil || !id(p.ID) || p.Revision < 1 || p.Capacity.Validate() != nil || p.Capacity.CPUMilli != 4000 || p.Capacity.MemoryBytes <= 0 || p.Capacity.SpoolBytes <= 0 || p.MaxSessionSeconds < 1 || p.MaxSessionSeconds > math.MaxInt64/int64(time.Second) {
+	if version(p.SchemaVersion) != nil || !id(p.ID) || p.Revision < 1 || p.Capacity.Validate() != nil || p.Capacity.CPUMilli != 4000 || p.Capacity.MemoryBytes <= 0 || p.Capacity.SpoolBytes <= 0 || p.MaxSessionSeconds < 0 || p.MaxSessionSeconds > math.MaxInt64/int64(time.Second) {
 		return errors.New("invalid prequalified Kaggle CPU profile")
 	}
 	// The first released cross-compiled numerical/agent target is explicit. Other
@@ -86,7 +87,10 @@ func (s KaggleCPUSession) ValidateForBundle(b FiniteBundle) error {
 	if !id(b.WorkerID) || !id(b.SessionID) || !id(b.HostID) || len(b.Members) < 1 || len(b.Members) > MaxFiniteMembers || len(b.RuntimeRefs) == 0 || len(b.RuntimeRefs) > MaxFiniteMembers {
 		return errors.New("invalid fixed Kaggle session membership")
 	}
-	deadline := s.IssuedAt.Add(time.Duration(p.MaxSessionSeconds) * time.Second)
+	var deadline time.Time
+	if p.MaxSessionSeconds > 0 {
+		deadline = s.IssuedAt.Add(time.Duration(p.MaxSessionSeconds) * time.Second)
+	}
 	first := b.Members[0].Work.Budget
 	if first == nil {
 		return errors.New("Kaggle session lacks issued HostBudget")
@@ -123,7 +127,10 @@ func (s KaggleCPUSession) ValidateForBundle(b FiniteBundle) error {
 		if actualBudget != budgetDigest {
 			return errors.New("inconsistent Kaggle member issued budgets")
 		}
-		if a.StopNewUnitsAt.Before(s.IssuedAt) || a.HandoffDeadline.After(deadline) {
+		if a.ExecutionClocksOmitted() != (p.MaxSessionSeconds == 0) {
+			return errors.New("Kaggle member execution clocks contradict its approved profile")
+		}
+		if !a.ExecutionClocksOmitted() && (a.StopNewUnitsAt.Before(s.IssuedAt) || a.HandoffDeadline.After(deadline)) {
 			return errors.New("Kaggle member exceeds original session time bounds")
 		}
 		if a.Allocation.RequiresHardTreeMemory || a.Allocation.Exclusive && len(b.Members) > 1 {

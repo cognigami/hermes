@@ -47,7 +47,7 @@ func cpuUnsubmittedExpiryPlan(tx *sql.Tx, owner ManagedSession) (kaggle.StagePla
 	expired := false
 	now := time.Now().UTC()
 	for _, member := range plan.Bundle.Bundle.Members {
-		if !member.Work.Assignment.StopNewUnitsAt.After(now) {
+		if !member.Work.Assignment.ExecutionClocksOmitted() && !member.Work.Assignment.StopNewUnitsAt.After(now) {
 			expired = true
 		}
 	}

@@ -313,6 +313,17 @@ Application compliance is part of admission: the agent cannot infer safe boundar
 4. The first application-valid candidate to commit acceptance atomically establishes the canonical result and dependency changes. Concurrent successful verdicts cannot overwrite that acceptance. Rejecting a candidate preserves the verdict and bytes; further computation follows the recorded retry policy, not an unconditional recomputation.
 5. Agent may discard its transferred copies after raw-publication acknowledgment under retention policy; it need not wait for domain acceptance. It must not delete unpublished results on controller disconnect.
 
+Each normal validator invocation additionally receives trusted original `assignment.json` beside
+its staged `unit.json`, outside result payloads. The controller loads the original assignment in
+the candidate/definition/claim metadata transaction and verifies assignment/attempt/run/runtime
+and matching unit/spec membership. Exact checked assignment bytes consume the same existing child
+scratch reservation as candidate/unit metadata. Validator argv and candidate/unit bytes remain
+unchanged; old validators may ignore the sibling file. A new validator derives its path from the
+parent of `--unit`, verifies identities and uses original assignment context for application-owned
+predicates—not result-provided mode fields. Missing/corrupt/mismatched context is an operational
+failure, not domain rejection or permission to omit a guard. Application-only legacy fixtures
+without this context may retain bounded-only behavior; absence never proves clock omission.
+
 The validator loop checks cancellation before starting a step, then lets each short metadata
 step finish without SQL's automatic context rollback. The external application validator still
 receives the original cancellable context and runs outside either transaction. Callers cancel
@@ -376,17 +387,56 @@ Check the original context before each new reservation or successor step. A comp
 intent retained during shutdown is reused on a later live continuation without rerunning the
 adapter; cancellation does not authorize a fresh logical step or extend issued deadlines.
 
-Every assignment carries `stop_new_units_at`, `terminate_at` and a final `handoff_deadline`, with `stop_new_units_at ≤ terminate_at < handoff_deadline`. These are finite execution/delivery bounds, not a guarantee that a remote collector will be available. Profiles also include a cooperative shutdown interval. Agents use elapsed-time timers after receipt and stop conservatively when deadline/clock validity is uncertain; disconnected/offline deployment must establish usable clocks before execution.
+Native connected/registered-host execution and all legacy bounded fixed-Kaggle assignments carry
+`stop_new_units_at`, `terminate_at` and `handoff_deadline`, ordered as
+`stop_new_units_at ≤ terminate_at < handoff_deadline`. These are original execution/delivery bounds,
+not a guarantee that a remote collector will be available. Agents enforce their original elapsed
+and wall-clock checks conservatively; a restart never renews them. Every bounded unit-start grant
+checks the persisted control revision and stop cutoff, including while disconnected.
 
-Every unit-start grant checks the locally persisted control revision and `stop_new_units_at`, even without controller connectivity. Reaching that time closes the start gate; it does not depend on receiving a drain request.
+### Qualified fixed-Kaggle execution clock omission
+
+A newly approved fixed-Kaggle finite batch may instead omit **all three execution clock keys**.
+Its new profile approval must omit `max_session_seconds`; a standing approval must omit all three
+relative execution clocks. A plan/member/profile combination must be uniformly bounded or uniformly
+omitted. Partial triplets, explicit null/zero/exact zero timestamps and mixed forms are invalid,
+including direct JSON decoding and locally constructed records. All legacy nonzero JSON ordering,
+canonical digests, source pins, request replay and timer semantics remain unchanged. This is a new
+formerly invalid shape under the existing version, not permission to reinterpret old issued work.
+
+Omission is authorized only by the original sealed `kaggle_cpu` bundle/profile, exact independent
+local runtime/profile approval and persisted fixed-session owner/bundle/profile/journal bindings.
+Structural `Assignment.Validate` acceptance alone grants nothing. Connected/native receive, pending
+poll replay and recovered active work must reject it even when a crash prefix has `Finite=nil`.
+The SDK rechecks its finite context at actual execution/grant. The application manifest stays
+`{schema_version,assignment,units}` with absent keys, not a new flag or synthetic disabling value.
+
+For that qualified form there is no framework execution, input-fetch, start-grant, supervisor or
+handoff expiry, nor a seal-relative/launch-relative replacement clock or inactivity watchdog.
+`issued_at` remains issuance identity, not a new zero-duration horizon. SaveKernel omits its optional
+`sessionTimeoutSeconds`. Explicit caller cancellation, resource/storage failure, owned process
+signals/Wait and uncertainty rules still apply. A missing handoff is never passed as a year-1
+observation deadline: natural completion/cleanup uses the caller lifetime without fabricated exit
+proof. Native/legacy enforcement, independent bounded network/metadata operations and the validator's
+five-second limit remain unchanged.
+
+Omission means finish the sealed work subject to actual stop/failure and the external platform,
+not unlimited entitlement or guaranteed output flushing. Platform termination may lose an atomic
+unit without a final inventory; no checkpoint/resume or safe automatic replacement is inferred.
+Unknown upload/create/submit effects stay unknown and charged. With no original start cutoff there
+is no timed pre-submit-expiry retirement/refund. `dispatch_until`, when supplied, controls only new
+standing seals, not execution of old members. Existing ownership/attempt/result policies still
+apply. Application-owned budgets/guards must adapt explicitly to absent framework clocks without
+changing their scientific rules; this contract alone does not qualify a customer runtime.
 
 **Worker drain:** controller persists a control revision and stops issuing assignments to that worker. Agent serializes drain with its local start-grant gate, persists the revision and acknowledges the last granted unit. Any unit granted before this acknowledgment may finish. The request timestamp alone is not a barrier. A run drain first persists a run-level issuance barrier, then applies the same operation to every issued assignment, including acknowledged-but-not-started work.
 
 After drain acknowledgment, no new unit grants occur. The agent begins cooperative interruption early enough to fit its configured shutdown grace before `terminate_at` (or an earlier operator drain deadline), then forces termination of the entire owned process tree at that cutoff. A deadline too near for the grace shortens it; it does not move the cutoff. Retain results published before termination; incomplete files are not results. Deadlines include preparation and collection, not only solver time. Record execution quiescence separately from successful handoff.
 
 For the qualified owned-leaf agent path, execution finalization retains its single `Cmd.Wait`
-after successful enforced stop until the earlier of the original assignment `handoff_deadline`
-and caller cancellation, not the already expired `terminate_at`. Close the unit-start gate and
+after successful enforced stop until the earlier of an issued assignment `handoff_deadline`
+and caller cancellation, not an already expired `terminate_at`. Qualified omission has no such
+assignment deadline and retains the caller-lifetime/exit-proof rules above. Close the unit-start gate and
 consume any ready Wait result at the observation boundary before declaring uncertainty. Only
 that synchronized Wait plus a positive `ProcessState` proves leaf exit; nonzero exit or copy/log
 errors may coexist with positive proof and retain their operational causes. Failed enforcement
@@ -396,7 +446,7 @@ be canceled: retain the uncertain local journal and previously published candida
 promising a newly exported inventory/final or releasing the execution reservation. None of this
 qualifies descendant/tree containment or changes original execution, grant or delivery bounds.
 
-Drain returns `complete` only when affected execution is confirmed quiescent and its result/remainder inventory is durably known to the controller. It may return `pending_delivery`, `pending_offline_expiry` or `uncertain` at the operator deadline. Do not turn an unreachable worker into a success to satisfy a timer. Offline cancellation is available only if a platform integration proves it; otherwise the preissued finite bounds remain the control mechanism.
+Drain returns `complete` only when affected execution is confirmed quiescent and its result/remainder inventory is durably known to the controller. It may return `pending_delivery`, `pending_offline_expiry` or `uncertain` at the operator deadline. Do not turn an unreachable worker into a success to satisfy a timer. Offline cancellation is available only if a platform integration proves it; otherwise issued finite bounds remain enforceable where present. An omission-form Kaggle batch has no replacement offline timer or invented remote cancellation capability.
 
 Process-tree containment and enforcement are OS-specific admission requirements. Proposed backends are Linux cgroups, Windows Job Objects if native Windows is selected, and a separately qualified macOS process-tree backend. Do not claim hard host-RAM/VRAM limits on a platform that only samples usage. A profile requiring hard enforcement is ineligible on a backend without it. Windows versus WSL and macOS enforcement limitations must be settled before promising those release capabilities.
 

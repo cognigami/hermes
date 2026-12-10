@@ -106,7 +106,8 @@ func (e *KaggleCPUPlanExpiredError) Unwrap() error { return e.cause }
 
 // Static fresh authority checks precede waitable capacity/selection outcomes.
 // Expiry is checked separately, after every hard static constraint.
-func (c *Controller) kaggleCPUPlanAuthority(tx *sql.Tx, cfg ManagedConfig, r contracts.FiniteExportRequest, now time.Time) (contracts.KaggleCPUProfile, contracts.HostApproval, []contracts.FiniteRuntimeRef, contracts.ResourcePolicy, error) {
+func (c *Controller) kaggleCPUPlanAuthority(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time) (contracts.KaggleCPUProfile, contracts.HostApproval, []contracts.FiniteRuntimeRef, contracts.ResourcePolicy, error) {
+	r := request.FiniteRequest()
 	profile, h, runtimes, err := c.fixedCPUConfig(tx)
 	var policy contracts.ResourcePolicy
 	if err != nil {
@@ -122,7 +123,10 @@ func (c *Controller) kaggleCPUPlanAuthority(tx *sql.Tx, cfg ManagedConfig, r con
 	if _, collision := approvalForHost(policy, r.HostID); collision || c.allowedWorker(r.WorkerID) {
 		return profile, h, runtimes, policy, fmt.Errorf("%w: group identity collides with native identity", ErrFiniteInvalid)
 	}
-	if r.HandoffDeadline.After(now.Add(time.Duration(profile.MaxSessionSeconds) * time.Second)) {
+	if request.ExecutionClocksOmitted() != (profile.MaxSessionSeconds == 0) {
+		return profile, h, runtimes, policy, fmt.Errorf("%w: fixed CPU request/profile clock mode mismatch", ErrFiniteInvalid)
+	}
+	if !request.ExecutionClocksOmitted() && r.HandoffDeadline.After(now.Add(time.Duration(profile.MaxSessionSeconds)*time.Second)) {
 		return profile, h, runtimes, policy, fmt.Errorf("%w: original fixed session time bounds", ErrFiniteInvalid)
 	}
 	return profile, h, runtimes, policy, nil
@@ -177,7 +181,7 @@ func (c *Controller) ValidateKaggleCPUPlanSetup(ctx context.Context, cfg Managed
 	now := time.Now().UTC()
 	fresh := errors.Is(err, sql.ErrNoRows)
 	if fresh {
-		_, h, _, _, err = c.kaggleCPUPlanAuthority(tx, cfg, request.FiniteRequest(), now)
+		_, h, _, _, err = c.kaggleCPUPlanAuthority(tx, cfg, request, now)
 		if err != nil {
 			return err
 		}
@@ -217,7 +221,7 @@ func (c *Controller) ValidateKaggleCPUPlanSetup(ctx context.Context, cfg Managed
 	if deploymentBudgetBytes > h.Baseline.SpoolBytes {
 		return fmt.Errorf("%w: deployment exceeds original CPU baseline storage", ErrFiniteInvalid)
 	}
-	if fresh && !request.StopNewUnitsAt.After(now) {
+	if fresh && !request.ExecutionClocksOmitted() && !request.StopNewUnitsAt.After(now) {
 		return &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
 	}
 	return nil
@@ -228,7 +232,7 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 	if e := cfg.Validate(); e != nil {
 		return owner, e
 	}
-	if e := request.FiniteRequest().Validate(); e != nil {
+	if e := request.Validate(); e != nil {
 		return owner, e
 	}
 	input := struct {
@@ -250,14 +254,14 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time) (ManagedSession, error) {
 	r := request.FiniteRequest()
 	id := request.Identity().OwnerID
-	profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, r, now)
+	profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, request, now)
 	if e != nil {
 		return ManagedSession{}, e
 	}
 	if e = kaggleCPUPlanIdentityAvailable(tx, r, id); e != nil {
 		return ManagedSession{}, e
 	}
-	if !r.StopNewUnitsAt.After(now) {
+	if !request.ExecutionClocksOmitted() && !r.StopNewUnitsAt.After(now) {
 		return ManagedSession{}, &KaggleCPUPlanExpiredError{cause: ErrFiniteInvalid}
 	}
 	retryAt, e := kaggleCPUCapacityRetryAt(tx)

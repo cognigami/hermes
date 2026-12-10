@@ -115,7 +115,7 @@ func TestKaggleCPUProfileRequiresExplicitSupportedEnvironment(t *testing.T) {
 			case "storage":
 				s.Profile.Capacity.SpoolBytes = 0
 			case "duration":
-				s.Profile.MaxSessionSeconds = 0
+				s.Profile.MaxSessionSeconds = -1
 			case "duration-overflow":
 				s.Profile.MaxSessionSeconds = math.MaxInt64
 			case "target":

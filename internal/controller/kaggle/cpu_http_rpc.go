@@ -144,7 +144,7 @@ type cpuSaveRequest struct {
 	EnableGPU              bool     `json:"enableGpu"`
 	EnableTPU              bool     `json:"enableTpu"`
 	EnableInternet         bool     `json:"enableInternet"`
-	SessionTimeoutSeconds  int64    `json:"sessionTimeoutSeconds"`
+	SessionTimeoutSeconds  int64    `json:"sessionTimeoutSeconds,omitempty"`
 	MachineShape           string   `json:"machineShape"`
 }
 type cpuSaveResponse struct {

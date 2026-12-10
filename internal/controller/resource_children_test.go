@@ -17,8 +17,8 @@ func TestControllerHelperStagingCountsEveryPathBeforeLaunch(t *testing.T) {
 	for i := 0; i < 1024; i++ {
 		v.Files = append(v.Files, contracts.ResultFile{Artifact: contracts.Artifact{Size: 1 << 20}})
 	}
-	minimum, e := validationScratch(v, []byte("manifest"), []byte("unit"))
-	if e != nil || minimum.SpoolBytes != (1<<30)+12 {
+	minimum, e := validationScratch(v, []byte("manifest"), []byte("unit"), []byte("assignment"))
+	if e != nil || minimum.SpoolBytes != (1<<30)+22 {
 		t.Fatal("duplicate digest copies undercharged", minimum, e)
 	}
 	if _, e = f.c.ReserveControllerChild(context.Background(), "validator", "per-path", minimum); !errors.Is(e, ErrControllerCapacity) {

@@ -129,7 +129,8 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	if e := validateKaggleLocalApproval(b, cfg.KaggleCPUProfile); e != nil {
 		return e
 	}
-	if b.KaggleCPU != nil && time.Now().Before(b.KaggleCPU.IssuedAt) {
+	clocksOmitted := b.Members[0].Work.Assignment.ExecutionClocksOmitted()
+	if !clocksOmitted && b.KaggleCPU != nil && time.Now().Before(b.KaggleCPU.IssuedAt) {
 		return errors.New("local clock precedes original Kaggle session issuance")
 	}
 	var handoff time.Time
@@ -138,8 +139,11 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 			handoff = member.Work.Assignment.HandoffDeadline
 		}
 	}
-	ctx, cancel := context.WithDeadline(ctx, handoff)
-	defer cancel()
+	if !clocksOmitted {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, handoff)
+		defer cancel()
+	}
 	if cfg.Config.Client != nil {
 		return errors.New("finite execution must not have a connected client")
 	}
@@ -413,6 +417,9 @@ func (h *host) trackFiniteSources(cfg FiniteConfig, envelope contracts.FiniteBun
 	return nil
 }
 func (r *runner) checkFiniteEnvironment(ctx context.Context) error {
+	if r.testFiniteEnvironment != nil {
+		return r.testFiniteEnvironment(ctx)
+	}
 	if r.admission != nil && r.admission.kaggleCPU != nil {
 		return r.checkKaggleCPUEnvironment(ctx)
 	}
@@ -494,7 +501,10 @@ func (r *runner) runFinite(ctx context.Context, source *os.Root, out *finiteOutp
 			admitted, executionErr = r.waitAdmission(ctx)
 		}
 		if admitted && executionErr == nil {
-			inputCtx, cancelInputs := context.WithDeadline(ctx, r.j.Work.Assignment.TerminateAt)
+			inputCtx, cancelInputs, contextErr := r.executionContext(ctx)
+			if contextErr != nil {
+				return contextErr
+			}
 			seen := map[string]bool{}
 			for _, artifact := range workInputs(r.j.Work) {
 				if seen[artifact.Digest] {

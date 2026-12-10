@@ -359,7 +359,7 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 		}
 		if action == "submit" {
 			for _, m := range plan.Bundle.Bundle.Members {
-				if !m.Work.Assignment.StopNewUnitsAt.After(time.Now()) {
+				if !m.Work.Assignment.ExecutionClocksOmitted() && !m.Work.Assignment.StopNewUnitsAt.After(time.Now()) {
 					if kind == fixedCPUPlannedKind {
 						return finishOwner(nil, nil)
 					} // Fenced CPU finish retires only proven pre-intent reservations.

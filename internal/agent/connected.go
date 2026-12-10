@@ -62,8 +62,8 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 		return errors.New("incomplete receive requires same original sealed work, not connected polling")
 	}
 	for _, r := range h.active {
-		if r.j.Finite != nil {
-			return errors.New("retained finite work requires finite execution/import acknowledgment, not connected polling")
+		if r.j.Finite != nil || r.j.Work.Assignment.ExecutionClocksOmitted() {
+			return errors.New("retained finite or clock-omitted work requires exact finite authority, not connected polling")
 		}
 	}
 	runningCtx, cancel := context.WithCancel(ctx)
@@ -97,7 +97,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 				return e
 			}
 		}
-		if e = validateWork(w); e != nil {
+		if e = validateConnectedWork(w); e != nil {
 			return e
 		}
 		if h.inventory.Receiving != nil && w.Assignment == nil {
@@ -221,7 +221,7 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 			}
 			continue
 		}
-		if e = validateWork(work); e != nil {
+		if e = validateConnectedWork(work); e != nil {
 			return e
 		}
 		if e = h.confirmInventory(); e != nil {

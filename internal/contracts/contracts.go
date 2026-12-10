@@ -237,9 +237,9 @@ type Assignment struct {
 	Profile         string     `json:"profile"`
 	Allocation      Allocation `json:"allocation"`
 	PolicyRevision  int64      `json:"policy_revision"`
-	StopNewUnitsAt  time.Time  `json:"stop_new_units_at"`
-	TerminateAt     time.Time  `json:"terminate_at"`
-	HandoffDeadline time.Time  `json:"handoff_deadline"`
+	StopNewUnitsAt  time.Time  `json:"stop_new_units_at,omitzero"`
+	TerminateAt     time.Time  `json:"terminate_at,omitzero"`
+	HandoffDeadline time.Time  `json:"handoff_deadline,omitzero"`
 }
 
 func (a Assignment) Validate() error {
@@ -251,7 +251,7 @@ func (a Assignment) Validate() error {
 			return errors.New("invalid assignment identity")
 		}
 	}
-	if !validDigest(a.PackageDigest) || a.PolicyRevision < 1 || a.StopNewUnitsAt.IsZero() || a.StopNewUnitsAt.After(a.TerminateAt) || !a.TerminateAt.Before(a.HandoffDeadline) {
+	if !validDigest(a.PackageDigest) || a.PolicyRevision < 1 || validateExecutionClocks(a.StopNewUnitsAt, a.TerminateAt, a.HandoffDeadline) != nil {
 		return errors.New("invalid assignment bounds")
 	}
 	return refs(a.Units)

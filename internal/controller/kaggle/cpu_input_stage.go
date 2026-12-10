@@ -90,7 +90,7 @@ func cpuInputMayEffect(ctx context.Context, plan StagePlan) error {
 		return err
 	}
 	for _, member := range plan.Bundle.Bundle.Members {
-		if !time.Now().Before(member.Work.Assignment.StopNewUnitsAt) {
+		if !member.Work.Assignment.ExecutionClocksOmitted() && !time.Now().Before(member.Work.Assignment.StopNewUnitsAt) {
 			return ErrCPUInputUnresolved
 		}
 	}

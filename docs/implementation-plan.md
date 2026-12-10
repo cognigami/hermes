@@ -51,7 +51,62 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
-## Unified customer-job observability — current local change
+## Future fixed-Kaggle execution clock omission — completed local change
+
+The operator directed implementation now, separately from completed observability. Coordinator
+`01a25cdb` owns Hermes source/interfaces/integration; R1 owns application/runtime/codec adoption.
+Scope is local source, synthetic tests, review and docs only. The five already-issued jobs, their
+original clocks/source/worker pins, ownership and results remain immutable. Future issuance and
+controller deployment stay held; no provider/live/root/study operation is authorized here.
+
+| Lane | Owner | State |
+|---|---|---|
+| Shared omission-only wire contracts/canonical compatibility, command DTO/CLI, authoritative docs/integration | Coordinator `01a25cdb` | Complete: strict omission-only contracts, fixed legacy JSON/digest goldens, command/CLI rejection and authoritative docs |
+| Fixed-Kaggle SDK context/receive/reopen, grants/fetch/execution/cleanup | Existing worker `01a25b53` | Complete: context-qualified omission, natural caller cleanup, connected/native/clean `Finite=nil` prefix rejection; fresh whole-agent46.225s |
+| Controller issuance/standing/effect/expiry/drain, provider timeout, trusted validation sidecar | Reassigned worker `01a25b54` | Complete: no derived provider/expiry clocks; trusted sidecar binding and scratch accounting; legacy/unknown-effect regressions pass |
+| Independent correctness/engineering review | Existing reviewer `01a25cd2` | Final assembled correctness/engineering source clearance; no remaining confirmed finding |
+
+Settled contract: no new mode/version/flag. Future qualified fixed-Kaggle assignments/CPU requests
+omit the entire execution triplet, new profile approval omits its lifetime, standing approval
+omits all relative clocks, and SaveKernel omits its optional timeout. Explicit null/zero/partial
+forms and mixed profiles/members are rejected. Native/connected stay bounded. No rebasing or
+replacement watchdog/expiry; short independent network and validator5s bounds remain. Trusted
+finite bundle/profile/local approval and original journal bindings authorize execution, not a
+structural zero shape. Application manifest stays `{schema_version,assignment,units}`.
+
+A concrete R1 validation dependency adds only trusted original `assignment.json` beside staged
+`unit.json`, outside result payloads, with original candidate/attempt/run/unit/spec binding and
+existing scratch accounting. Validator argv and candidate/unit bytes and5s remain unchanged;
+old validators ignore the file. This provides original execution context for application-owned
+legacy-versus-omitted guard predicates, not a result-provided mode or new execution permission.
+Current contracts and operating guidance belong in design/development, not this task ledger.
+
+- Assembled build `1796866143193`, full lint/vet `1796866157293`, full test
+  `1796866161637` pass. Final controller package ran fresh335.543s; other package successes were
+  cached, including fresh agent46.225s `1796865618946`, commands/contracts28s `1796865588886`,
+  provider8.1s, controller legacy/clock planning-standing-expiry32.186s and final trusted-sidecar
+  binding/cancellation focus5.768s. Documented `just check-linux-agent` cross-compilation passes;
+  the resulting Linux agent was not executed or installed.
+- First assembled suite `1796865693642` failed only three workflow tests whose metadata-only
+  accepted-owner fixture had a `TerminateAt`-only partial triplet. The fixture now supplies
+  Stop=now/original Terminate=now+1m/Handoff=now+2m; all assertions and production strict decoding
+  remain intact. Affected workflow focus passes1.835s. A sidecar negative fixture initially hit
+  an unrelated setup FK refusal; it was corrected to corrupt the original manifest's run binding.
+- Review cleared exact nonzero canonical compatibility, strict direct/normal decoding and
+  private standing DTO provenance, uniform original profile/member rights, no hidden SDK timer,
+  actual child queue/fetch/preparation/normal/caller-cancel/drain/failure/held-Wait behavior,
+  nil-prefix and Linux-target exclusion, same-root unknown-effect retention, optional provider
+  timeout omission, CLI pre-materialization rejection and trusted-sidecar binding/accounting.
+  Reviewer performed source/test/document review only, not independent command execution.
+- R1 separately reports a real bounded native-finite six-unit composition through SDK stderr,
+  TLS provider ReadLogs/observer, ordinary controller log, genuine import ACK and six validator
+  acceptances. That is consumer-reported bounded composition, not Linux/clockless Kaggle or
+  new Perry clock/guard qualification. R1 owns further application adoption checks.
+- No provider request, study/live-root operation, current-flight modification, issuance,
+  controller deployment or old pin/clock rewrite occurred. All existing five jobs remain
+  unchanged; future activation is a separate owner/operator decision after application checks.
+
+## Unified customer-job observability — completed local change
 
 The operator explicitly approved native customer stderr and scheduled Kaggle output joining the
 normal Hermes controller log, with authoritative documentation updates. Scope is local source,

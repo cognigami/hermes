@@ -42,7 +42,7 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	if e := c.cleanupExitedScratch(metadata); e != nil {
 		return e
 	}
-	var digest, run, unit string
+	var digest, run, unit, assignmentID string
 	var b []byte
 	tx, e := c.db.BeginTx(metadata, nil)
 	if e != nil {
@@ -50,11 +50,11 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 	var position int64
-	query := `SELECT c.rowid,c.digest,c.run_id,c.unit_id,c.manifest FROM candidates c LEFT JOIN candidate_retry_grants g ON g.candidate=c.digest WHERE c.rowid>? AND c.state IN('pending','operational_failed') AND c.attempts<3+coalesce(g.extra_attempts,0) AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.candidate=c.digest) ORDER BY c.rowid LIMIT 1`
-	e = tx.QueryRow(query, c.validatorCursor).Scan(&position, &digest, &run, &unit, &b)
+	query := `SELECT c.rowid,c.digest,c.run_id,c.unit_id,c.assignment_id,c.manifest FROM candidates c LEFT JOIN candidate_retry_grants g ON g.candidate=c.digest WHERE c.rowid>? AND c.state IN('pending','operational_failed') AND c.attempts<3+coalesce(g.extra_attempts,0) AND NOT EXISTS(SELECT 1 FROM acceptances a WHERE a.candidate=c.digest) ORDER BY c.rowid LIMIT 1`
+	e = tx.QueryRow(query, c.validatorCursor).Scan(&position, &digest, &run, &unit, &assignmentID, &b)
 	if errors.Is(e, sql.ErrNoRows) && c.validatorCursor != 0 {
 		c.validatorCursor = 0
-		e = tx.QueryRow(query, 0).Scan(&position, &digest, &run, &unit, &b)
+		e = tx.QueryRow(query, 0).Scan(&position, &digest, &run, &unit, &assignmentID, &b)
 	}
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil
@@ -75,9 +75,36 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	if e = json.Unmarshal(definition, &pinned); e != nil {
 		return e
 	}
+	var assignment []byte
+	if e = tx.QueryRow("SELECT manifest FROM assignments WHERE id=?", assignmentID).Scan(&assignment); e != nil {
+		return e
+	}
+	var original contracts.Assignment
+	if e = contracts.Decode(bytes.NewReader(assignment), &original); e != nil {
+		return e
+	}
+	if e = original.Validate(); e != nil {
+		return e
+	}
+	if e = v.Validate(); e != nil {
+		return e
+	}
+	if original.AssignmentID != assignmentID || v.AssignmentID != assignmentID || v.AttemptID != assignmentID || original.RunID != run || original.Runtime != pinned.Runtime || v.UnitID != unit || pinned.UnitID != unit || v.SpecDigest != pinned.SpecDigest {
+		return errors.New("validator candidate differs from original assignment/unit binding")
+	}
+	member := false
+	for _, ref := range original.Units {
+		if ref.UnitID == pinned.UnitID && ref.SpecDigest == pinned.SpecDigest {
+			member = true
+			break
+		}
+	}
+	if !member {
+		return errors.New("validator unit outside original assignment")
+	}
 	var claim *ChildClaim
 	if pinned.Validator == c.cfg.Validator && pinned.Runtime == c.cfg.Runtime {
-		minimum, e := validationScratch(v, b, definition)
+		minimum, e := validationScratch(v, b, definition, assignment)
 		if e != nil {
 			return e
 		}
@@ -103,7 +130,7 @@ func (c *Controller) validateNext(ctx context.Context) error {
 	if pinned.Validator != c.cfg.Validator || pinned.Runtime != c.cfg.Runtime {
 		operational = errors.New("configured validator/runtime does not match pinned unit")
 	} else {
-		verdict, operational = c.invoke(ctx, v, b, definition, claim)
+		verdict, operational = c.invoke(ctx, v, b, definition, assignment, claim)
 	}
 	tx, e = c.db.BeginTx(metadata, nil)
 	if e != nil {
@@ -192,8 +219,8 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	}
 	return b.buffer.Write(p)
 }
-func validationScratch(v contracts.Candidate, manifest, unit []byte) (contracts.ResourceVector, error) {
-	amount := contracts.ResourceVector{SpoolBytes: int64(len(manifest)) + int64(len(unit))}
+func validationScratch(v contracts.Candidate, manifest, unit, assignment []byte) (contracts.ResourceVector, error) {
+	amount := contracts.ResourceVector{SpoolBytes: int64(len(manifest)) + int64(len(unit)) + int64(len(assignment))}
 	for _, f := range v.Files {
 		var e error
 		amount, e = amount.Add(contracts.ResourceVector{SpoolBytes: f.Artifact.Size})
@@ -203,8 +230,8 @@ func validationScratch(v contracts.Candidate, manifest, unit []byte) (contracts.
 	}
 	return amount, nil
 }
-func (c *Controller) invoke(ctx context.Context, v contracts.Candidate, manifest, unit []byte, claim *ChildClaim) (result contracts.Verdict, resultErr error) {
-	minimum, e := validationScratch(v, manifest, unit)
+func (c *Controller) invoke(ctx context.Context, v contracts.Candidate, manifest, unit, assignment []byte, claim *ChildClaim) (result contracts.Verdict, resultErr error) {
+	minimum, e := validationScratch(v, manifest, unit, assignment)
 	if e != nil {
 		return result, e
 	}
@@ -259,6 +286,9 @@ func (c *Controller) invoke(ctx context.Context, v contracts.Candidate, manifest
 		return result, e
 	}
 	if e = os.WriteFile(filepath.Join(dir, "unit.json"), unit, 0600); e != nil {
+		return result, e
+	}
+	if e = os.WriteFile(filepath.Join(dir, "assignment.json"), assignment, 0600); e != nil {
 		return result, e
 	}
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)

@@ -276,7 +276,7 @@ func (c *Controller) completeFiniteBundle(tx *sql.Tx, bundle contracts.FiniteBun
 	if e = envelope.Validate(); e != nil {
 		return empty, fmt.Errorf("%w: %v", ErrFiniteInvalid, e)
 	}
-	if !stop.After(time.Now()) {
+	if (bundle.KaggleCPU == nil || bundle.KaggleCPU.Profile.MaxSessionSeconds > 0) && !stop.After(time.Now()) {
 		if bundle.KaggleCPU != nil {
 			return empty, &KaggleCPUPlanExpiredError{cause: ErrFiniteUnavailable}
 		}

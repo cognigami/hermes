@@ -57,7 +57,13 @@ func standingCPURequestKey(r contracts.StandingCPUPlanRequest) string {
 }
 func standingCPUFiniteRequest(r contracts.StandingCPUPlanRequest, now time.Time) KaggleCPUPlanRequest {
 	key := standingCPURequestKey(r)
-	return KaggleCPUPlanRequest{SchemaVersion: contracts.Version, RequestID: key, BundleID: "standing-bundle-" + key, MemberLimit: r.MemberLimit, StopNewUnitsAt: now.Add(time.Duration(r.StopAfterMillis) * time.Millisecond), TerminateAt: now.Add(time.Duration(r.TerminateAfterMillis) * time.Millisecond), HandoffDeadline: now.Add(time.Duration(r.HandoffAfterMillis) * time.Millisecond)}
+	request := KaggleCPUPlanRequest{SchemaVersion: contracts.Version, RequestID: key, BundleID: "standing-bundle-" + key, MemberLimit: r.MemberLimit}
+	if !r.ExecutionClocksOmitted() {
+		request.StopNewUnitsAt = now.Add(time.Duration(r.StopAfterMillis) * time.Millisecond)
+		request.TerminateAt = now.Add(time.Duration(r.TerminateAfterMillis) * time.Millisecond)
+		request.HandoffDeadline = now.Add(time.Duration(r.HandoffAfterMillis) * time.Millisecond)
+	}
+	return request
 }
 func standingCPUApprovalDigest(cfg ManagedConfig, r contracts.StandingCPUPlanRequest) (string, error) {
 	r.Ordinal = 0 // Ordinal is not permission to change the standing approval.

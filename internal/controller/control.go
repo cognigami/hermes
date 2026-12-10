@@ -105,7 +105,7 @@ func (c *Controller) control(tx *sql.Tx, r contracts.ControlRequest) (any, error
 }
 func (c *Controller) enqueueDrain(tx *sql.Tx, a contracts.Assignment, requested time.Time) error {
 	deadline := a.TerminateAt
-	if requested.Before(deadline) {
+	if deadline.IsZero() || requested.Before(deadline) {
 		deadline = requested
 	}
 	var old string
