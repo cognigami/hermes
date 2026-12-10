@@ -1496,6 +1496,7 @@ Read the two status views together:
 | Owner `execution_terminal=true`, `slot_held=false` with collection still pending | Logical execution accounting is released. Existing members remain protected; independent eligible work may use approved slots. No physical VM or next-admission guarantee follows. |
 | Owner `phase=closed`, `closure_reason=provider_logical_terminal_all_accepted`, `collection_complete=false` | Every original member already has a canonical accepted result and the exact logical execution was qualified terminal. Distinct controller evidence settled only redundant accounting; no SDK final, complete retrieval, physical VM teardown or attempt refund was invented. |
 | Owner `phase=closed`, `closure_reason=cpu_unsubmitted_start_expired`, `execution_terminal=false` | Positive original pre-submit-intent expiry proof released only never-admitted reservations. Input effects/checkpoints/source/history remain retained; a new approved seal has fresh rights and still counts against any explicit cap. |
+| Owner `phase=closed`, `closure_reason=cpu_operator_abandoned_pre_submit`, `execution_terminal=false` | Explicit offline operator abandonment passed the original no-submit/refund proof. Accepted results and private input history remain unchanged; this is neither expiry nor proof of upload cancellation or provider termination. |
 | `candidate_execution` without `execution` | Retained exact hint, not verified source/input/private execution. Preserve the pin/hint and original IDs; do not push again. |
 | Positive `input` while `phase=stage_intent` | Metadata identity observed, not readiness; source must still be absent. Do not fabricate source or skip staging. |
 | `last_error`, HTTP429, unknown upload/create/submit, or an unapproved origin | Preserve root/config/rights and inspect safe diagnostics. Uncertainty is not non-dispatch. Generic pending readiness may resolve through read-only observation; a prior incomplete effect is not replayable. |
@@ -1539,7 +1540,133 @@ Already verified output/ACK prefixes survive ordinary collection errors. Scienti
 failures, conflicts, data loss and uncertain ownership require their actual recovery policy, not
 a different cloud identity.
 Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
-use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal or positively proven pre-submit-intent expiry policies release execution accounting; manual logical deletion is not such evidence.
+use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal, positively proven pre-submit-intent expiry, or separately approved [stopped pre-submit abandonment](#stopped-pre-submit-preparation-recovery) policies release execution accounting; manual logical deletion is not such evidence.
+
+#### Stopped pre-submit preparation recovery
+
+These are **offline local administrative commands**, dispatched before service/TLS configuration;
+none starts a controller or requires Kaggle API credentials. They require protected local filesystem
+access to the **original stopped root**, its existing exclusive authority lock, supported committed
+SQLite schema and proven local-child quiescence. No root/store initialization, migration, scratch
+cleanup, controller restoration or application execution occurs. Mutation also rejects any retained
+active managed operation; a stopped process does not erase that uncertainty. This is not permission
+to stop/restart a study or issue a provider request.
+
+Inventory opens only bounded metadata, including the original input-manifest CAS artifact (regular
+file, exact catalog size/SHA256, at most1MiB) needed to validate the protected checkpoint. It never
+opens runtime/source/scientific payloads. Output is at most64 current nonclosed CPU owners and1MiB
+per page, traversed in the existing current-owner index order using an opaque tuple cursor. Copy
+`next_after` exactly; it is not an owner ID. An exact owner lookup can also inspect retained closed
+history. The following commands use **operator-supplied placeholders**, not the production root:
+
+```sh
+dist/local/hermes-controller preparation-inspect --root "$STATE_ROOT"
+# Only if the preceding response has a nonempty next_after:
+dist/local/hermes-controller preparation-inspect --root "$STATE_ROOT" --after "$NEXT_AFTER"
+# Recheck one exact owner selected from the bounded inventory:
+dist/local/hermes-controller preparation-inspect --root "$STATE_ROOT" --owner "$ORIGINAL_OWNER_ID"
+```
+
+The record is `{schema_version:1, owners:[...], next_after?:string}`. Each owner has `owner_id`,
+`bundle_id`, `bundle_digest`, `phase`, `inspection_token`, `can_retire`, optional static `blocker`,
+and `uploads`. Each upload has `index`, `path`, `digest`, `size`, `started`, `complete`,
+`handle_present`, and optional **origin only** `origin`. Tokens, full upload URLs, URL paths/query
+values, response bodies and private checkpoint contents are never emitted. The inspection token
+binds the original owner/bundle/checkpoint snapshot, not a scientific verdict or remote-state proof.
+An unsafe owner remains visible with `can_retire=false`; an invalid/missing private checkpoint is
+not permission to reconstruct one. A sealed original may legitimately have no checkpoint/uploads.
+
+**Exact original upload cancellation is separately approved.** Select a conclusively identified
+started, incomplete upload with its retained original handle. Local source-byte counts and guessed
+owner identities do not identify an upload; if inventory does not resolve the identity, stop and
+report the ambiguity. Save an administrative request such as:
+
+```json
+{
+  "schema_version": 1,
+  "request_id": "approved-original-upload-cancel",
+  "owner_id": "EXACT_OWNER_FROM_INSPECTION",
+  "expected_inspection_token": "EXACT_64_HEX_INSPECTION_TOKEN",
+  "upload_index": 0,
+  "expected_origin": "https://www.googleapis.com",
+  "reason": "Explicitly approved cancellation of this original interrupted upload"
+}
+```
+
+Index0 and the origin above are **examples, not defaults**: copy the actual index and origin. Index
+is mandatory even when0; no capability is supplied in the request. Only original Google upload
+origins `https://www.googleapis.com` and `https://storage.googleapis.com` are supported; this does
+not widen normal staging's origin approvals. The root remains stopped:
+
+```sh
+dist/local/hermes-controller preparation-cancel-upload --root "$STATE_ROOT" "$CANCEL_REQUEST_JSON"
+```
+
+The command revalidates the original no-submit proof and snapshot, persists a once-only intent in
+the existing request journal, then consumes the exact retained URL internally for **one DELETE**.
+No redirect, proxy, cookie, API authorization, status probe, PUT/resume, replacement or retry occurs.
+The network operation is bounded to30s; response headers/body are each bounded64KiB; metadata
+completion has an independent2s context so late caller cancellation cannot erase an observed
+outcome. Only HTTP499 with clean response read/Close and uncanceled observation is acknowledged.
+A404,429, other response, timeout, cancellation or read/Close error remains uncertain, not proof
+that the upload is absent or canceled. Raw URL-bearing causes must not be unwrapped for logging.
+
+The versioned cancellation receipt has `request_id`, `owner_id`, `upload_index`, `upload_digest`,
+`method:"DELETE"`, `state` (`intent`, `acknowledged`, `uncertain`), numeric `http_status` (0 means
+no response observed), `cancellation_acknowledged`, `remote_effect_uncertain`, and optional static
+`reason_code`. Uncertainty emits its safe receipt **and exits nonzero**; precondition failures emit
+only a static error, without an apparent effect receipt. A lost commit reply may leave an intent
+receipt. Once an intent is recorded, the identical request ID/body only returns the retained outcome,
+including unresolved intent, without another DELETE; changed bodies **or new request IDs for that
+same original owner/upload slot** are refused. Retain/replay the exact administrative request;
+never use a new ID to repeat an uncertain cancellation. A cancellation receipt changes no managed
+phase, checkpoint/progress flag, accepted result, ownership, reservation or input-readiness claim.
+
+Administrative request files must be strict single JSON objects in regular, non-symlink files of
+at most1MiB. Unknown override fields are rejected; `reason` is required human text (at most4096
+bytes), not a caller-selected closure enum.
+
+**Separate explicit pre-submit retirement** is available for either bounded or clockless originals.
+It does not require a successful upload cancellation and does not infer no-submit proof from one.
+Its request is independently approved:
+
+```json
+{
+  "schema_version": 1,
+  "request_id": "approved-original-preparation-retire",
+  "owner_id": "EXACT_OWNER_FROM_INSPECTION",
+  "expected_inspection_token": "EXACT_64_HEX_INSPECTION_TOKEN",
+  "reason": "Explicitly abandon this original never-submitted preparation"
+}
+```
+
+```sh
+dist/local/hermes-controller preparation-retire --root "$STATE_ROOT" "$RETIRE_REQUEST_JSON"
+```
+
+Only original `sealed`, `stage_intent` or `staged` owners with positive original-bundle/member,
+no-submit, exact reservation and unrefunded charge proof qualify. Submitting, legacy unresolved,
+active operations, execution hints and contradictory receipt/grant/report/candidate/final/ACK
+records stay held; nil execution references alone prove nothing. Missing original exact charge
+records are a blocker, not permission to synthesize legacy proof. The atomic fenced mutation
+closes with **`cpu_operator_abandoned_pre_submit`**, refunds/releases only that never-admitted
+attempt once, preserves accepted results/private checkpoints/manifests/source/history, and leaves
+`execution_terminal=false`, `collection_complete=false`. It does not fabricate expiry, SDK finals,
+data loss or provider terminal state; bounded originals keep their actual clocks and clockless
+ones gain none. The safe receipt contains `schema_version`, `request_id`, `owner_id`, `bundle_id`,
+`bundle_digest`, `closure_reason`, `retired_members`, `refunded_units`. Same request ID/body replays
+the receipt before fresh phase/token checks; changed-body reuse is refused. A second ID cannot
+retire/refund the closed owner again. Neither operation seals replacement work or resets a standing
+service's consumed seal count.
+
+**Bounded procedure:** keep the original controller stopped; obtain only the bounded inventory
+pages needed to identify the exact original owner/upload; separately approve and issue its one
+cancellation request; retain acknowledged/uncertain evidence without retrying effects; re-inspect
+the exact owner, separately approve retirement using its current token, then retain the retirement
+receipt and inspect durable closed state. Ambiguity or a blocker means report and stop, not SQL
+repair, invented clocks/IDs, payload inspection or service startup. Any later restart, provider
+operation or new work needs its own operational authority. Local synthetic checks establish these
+interfaces, **not actual-account cancellation, R1 retirement or available cloud capacity**.
 
 #### Bounded exact-owned Kaggle logs
 

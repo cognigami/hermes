@@ -27,11 +27,38 @@ type LocalQuiescence struct {
 
 // CheckLocalQuiescence never opens Controller authority, initializes SQLite or
 // infers child exit from absent PIDs, expired deadlines or the parent lock.
-func CheckLocalQuiescence(root string) (result LocalQuiescence, resultErr error) {
-	result = LocalQuiescence{SchemaVersion: 1, State: "uncertain"}
-	fail := func(reason string) (LocalQuiescence, error) {
-		result.Reason = reason
-		return result, errors.New(reason)
+func CheckLocalQuiescence(root string) (LocalQuiescence, error) {
+	fs, lock, err := acquireInspectionRoot(root)
+	if err != nil {
+		state := "uncertain"
+		if errors.Is(err, errInspectionBusy) {
+			state = "busy"
+		}
+		return LocalQuiescence{SchemaVersion: 1, State: state, Reason: err.Error()}, err
+	}
+	defer fs.Close()
+	defer lock.Close()
+	db, err := openInspectionDB(root, fs)
+	if err != nil {
+		return LocalQuiescence{SchemaVersion: 1, State: "uncertain", Reason: err.Error()}, err
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return LocalQuiescence{SchemaVersion: 1, State: "uncertain", Reason: "controller committed snapshot unavailable"}, errors.New("controller committed snapshot unavailable")
+	}
+	defer tx.Rollback()
+	return checkInspectionQuiescence(ctx, tx)
+}
+
+var errInspectionBusy = errors.New("controller authority is active")
+
+// Retain these handles for the entire offline operation, including mutation.
+func acquireInspectionRoot(root string) (*os.Root, *os.File, error) {
+	fail := func(reason string) (*os.Root, *os.File, error) {
+		return nil, nil, errors.New(reason)
 	}
 	if !filepath.IsAbs(root) {
 		return fail("absolute controller root required")
@@ -44,7 +71,12 @@ func CheckLocalQuiescence(root string) (result LocalQuiescence, resultErr error)
 	if e != nil {
 		return fail("controller root unavailable")
 	}
-	defer fs.Close()
+	ok := false
+	defer func() {
+		if !ok {
+			fs.Close()
+		}
+	}()
 	for _, name := range []string{"authority.lock", "metadata.sqlite", "metadata.sqlite-wal", "metadata.sqlite-shm", "metadata.sqlite-journal"} {
 		info, e := fs.Lstat(name)
 		optional := strings.HasSuffix(name, "-wal") || strings.HasSuffix(name, "-shm") || strings.HasSuffix(name, "-journal")
@@ -59,17 +91,26 @@ func CheckLocalQuiescence(root string) (result LocalQuiescence, resultErr error)
 	if e != nil {
 		return fail("controller authority lock unavailable")
 	}
-	defer lock.Close()
+	defer func() {
+		if !ok {
+			lock.Close()
+		}
+	}()
 	if info, e = lock.Stat(); e != nil || !info.Mode().IsRegular() {
 		return fail("controller authority lock is not regular")
 	}
 	if e = unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); e != nil {
 		if errors.Is(e, unix.EWOULDBLOCK) || errors.Is(e, unix.EAGAIN) {
-			result.State = "busy"
-			return fail("controller authority is active")
+			return nil, nil, errInspectionBusy
 		}
 		return fail("controller inspection authority unavailable")
 	}
+	ok = true
+	return fs, lock, nil
+}
+
+func openInspectionDB(root string, fs *os.Root) (*sql.DB, error) {
+	fail := func(reason string) (*sql.DB, error) { return nil, errors.New(reason) }
 	// With authority held, absent/empty WAL proves the main DB is the committed
 	// snapshot. Only that checkpointed case may use immutable (no sidecar IO).
 	// Nonempty WAL MUST be read with mode=ro/readonly_shm, never ignored; inability
@@ -96,15 +137,17 @@ func CheckLocalQuiescence(root string) (result LocalQuiescence, resultErr error)
 	if e != nil {
 		return fail("controller metadata unavailable read-only")
 	}
-	defer db.Close()
 	db.SetMaxOpenConns(1)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	tx, e := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if e != nil {
-		return fail("controller committed snapshot unavailable: " + e.Error())
+	return db, nil
+}
+
+func checkInspectionQuiescence(ctx context.Context, tx *sql.Tx) (result LocalQuiescence, resultErr error) {
+	result = LocalQuiescence{SchemaVersion: 1, State: "uncertain"}
+	fail := func(reason string) (LocalQuiescence, error) {
+		result.Reason = reason
+		return result, errors.New(reason)
 	}
-	defer tx.Rollback()
+	var e error
 	var version int
 	if e = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); e != nil {
 		return fail("committed controller metadata unreadable: " + e.Error())

@@ -51,6 +51,45 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Stopped pre-submit preparation recovery — implemented; full gate not clean
+
+The operator authorized two narrow upstream interfaces: protected discovery/one exact original
+resumable-upload cancellation, and independent explicit retirement of proven never-submitted
+bounded or clockless preparation. Authority is source, documentation, synthetic checks and review
+only. The production R1 root/controller/providers/credentials/data remain untouched and stopped;
+no deployment, service start, provider request, resource toggle or replacement work is included.
+Current contracts and operator records/procedure live in design/development, not this ledger.
+
+| Lane | Owner | State |
+| --- | --- | --- |
+| Existing offline root guard, original proof/refund reuse, bounded inventory and explicit retirement | `01a260c0-5041` | Complete: synthetic expiry/retirement/history/rollback/reopen/root/metadata-only checks pass; indexed tuple-cursor review correction independently cleared |
+| Exact original upload cancellation and existing-journal once-only intent/outcome | `01a260c0-5e5c` | Implemented; synthetic TLS transport, uncertainty, no-secret, no-repeat, lost-reply and retention checks pass |
+| Wire DTOs, normal controller-command dispatch, docs and integration | Coordinator `01a25648` | Complete: build, scoped lint/vet, contracts and earlier whole controller-command tests pass; final full suite has the retained shutdown-test failures below |
+| Independent correctness/engineering review | `01a260c0-6b86` | Final source/test/document clearance after correcting the P2 inventory seek/sort and preserving Close causes; no remaining confirmed scoped finding |
+
+No schema/store/scheduler/controller-start mechanism is added. The necessary bounded original
+input-manifest CAS metadata read is explicit; runtime/scientific payloads are not opened. Synthetic
+commit-boundary faults include actual SQLite close/reopen but are not a process-kill or cloud
+qualification. Successful-cancel/uncertain CLI behavior is covered compositionally by controller
+transport tests and command dispatch/output code, not an actual-account full-command cancellation.
+
+- Final build `1796920900229` and touched-Go scoped lint/repository-wide vet `1796920906906`
+  pass. Earlier whole contracts/controller-command tests `1796920310821` pass21s; final corrected
+  preparation focus passes7.041s and indexed-inventory focus passes0.993s.
+- Full suite `1796920910082` passes every other package, including fresh controller344.567s,
+  agent50.893s and provider8.183s, but fails unchanged
+  `TestDemandStandingNormalEntryOverlappingSameUnitAndRestart`: shutdown HTTP429 joined with
+  `sql.ErrTxDone` (`cpu_plan_service_test.go:101`).
+- One unchanged full rerun `1796921312591` passes that test but fails unchanged
+  `TestControllerApplicationStartupIdentitiesAndValidatorArguments/custom-true`: child shutdown
+  exit3/context deadline (`application_test.go:451`). Other packages are cached successes.
+  Both failures are retained; their causes are unproved. No unrelated source fix, watchdog
+  extension or repeated rerun campaign was made. **Do not report a clean assembled full gate.**
+- Independent reviewer performed source/test/document inspection only, not independent execution.
+  The sole P2 was an index-order mismatch: bounded output still scanned/sorted all current owners.
+  The correction seeks the existing full index tuple and preserves its original opaque cursor
+  across retirement; full EXPLAIN rejects scans/temporary sorting. No new schema/index was added.
+
 ## Future fixed-Kaggle execution clock omission — completed local change
 
 The operator directed implementation now, separately from completed observability. Coordinator

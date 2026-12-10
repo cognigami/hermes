@@ -33,6 +33,9 @@ func appendValidatorArgument(arguments *[]string, value string) error {
 	return nil
 }
 func run() (resultErr error) {
+	if handled, err := runPreparationCommand(context.Background(), os.Args[1:], os.Stdout); handled {
+		return err
+	}
 	if len(os.Args) > 1 && os.Args[1] == "check-quiescence" {
 		return runQuiescenceInspection(os.Args[2:], os.Stdout)
 	}

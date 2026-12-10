@@ -72,14 +72,30 @@ type cpuUnsubmittedExpiryEvidence struct {
 // entire transaction back. Input-upload/dataset effects may already exist or
 // be unknown. They and their protected checkpoints are deliberately untouched.
 func (c *Controller) retireCPUUnsubmittedExpiry(tx *sql.Tx, current *ManagedSession, plan kaggle.StagePlan) error {
-	if current == nil || !cpuBeforeSubmitIntent(*current) || current.Execution != nil || current.CandidateExecution != nil || current.ExecutionTerminal || current.CollectionComplete || !current.SlotHeld || current.ActiveInstance != c.instance || current.OperationRevision < 1 {
+	if current == nil {
+		return cpuUnsubmittedInvalid()
+	}
+	original, expired, err := cpuUnsubmittedExpiryPlan(tx, *current)
+	if err != nil {
+		return err
+	}
+	if !expired || !bytes.Equal(encoded(original), encoded(plan)) {
+		return cpuUnsubmittedInvalid()
+	}
+	return c.retireCPUPreSubmit(tx, current, plan, cpuUnsubmittedStartExpired)
+}
+
+// Pure metadata proof shared by expiry, offline inventory and abandonment.
+// Local operation authority is checked separately by the caller.
+func proveCPUUnsubmitted(tx *sql.Tx, current *ManagedSession, plan kaggle.StagePlan) error {
+	if current == nil || !cpuBeforeSubmitIntent(*current) || current.Execution != nil || current.CandidateExecution != nil || current.ExecutionTerminal || current.CollectionComplete || !current.SlotHeld {
 		return cpuUnsubmittedInvalid()
 	}
 	stored, err := managedLoad(tx, current.ID)
 	if err != nil {
 		return err
 	}
-	if !cpuBeforeSubmitIntent(stored) || stored.Execution != nil || stored.CandidateExecution != nil || stored.ExecutionTerminal || stored.CollectionComplete || !stored.SlotHeld || stored.ActiveInstance != c.instance || stored.OperationRevision != current.OperationRevision || stored.BundleID != current.BundleID || stored.BundleDigest != current.BundleDigest || stored.StageKey != current.StageKey || stored.SubmissionKey != current.SubmissionKey || stored.WorkersPerSession != current.WorkersPerSession || !bytes.Equal(encoded(stored.PreparedSource), encoded(current.PreparedSource)) {
+	if !cpuBeforeSubmitIntent(stored) || stored.Execution != nil || stored.CandidateExecution != nil || stored.ExecutionTerminal || stored.CollectionComplete || !stored.SlotHeld || stored.ActiveInstance != current.ActiveInstance || stored.OperationRevision != current.OperationRevision || stored.BundleID != current.BundleID || stored.BundleDigest != current.BundleDigest || stored.StageKey != current.StageKey || stored.SubmissionKey != current.SubmissionKey || stored.WorkersPerSession != current.WorkersPerSession || !bytes.Equal(encoded(stored.PreparedSource), encoded(current.PreparedSource)) {
 		return cpuUnsubmittedInvalid()
 	}
 	if stored.Input != nil && (current.Input == nil || *stored.Input != *current.Input) {
@@ -96,14 +112,13 @@ func (c *Controller) retireCPUUnsubmittedExpiry(tx *sql.Tx, current *ManagedSess
 			return err
 		}
 	}
-	original, expired, err := cpuUnsubmittedExpiryPlan(tx, stored)
+	original, _, err := cpuUnsubmittedExpiryPlan(tx, stored)
 	if err != nil {
 		return err
 	}
-	if !expired || !bytes.Equal(encoded(original), encoded(plan)) {
+	if !bytes.Equal(encoded(original), encoded(plan)) {
 		return cpuUnsubmittedInvalid()
 	}
-	proofs := make([][]byte, 0, len(plan.Bundle.Bundle.Members))
 	for _, member := range plan.Bundle.Bundle.Members {
 		a := member.Work.Assignment
 		var manifest, final []byte
@@ -171,24 +186,34 @@ func (c *Controller) retireCPUUnsubmittedExpiry(tx *sql.Tx, current *ManagedSess
 		if host != member.Work.Budget.Approval.HostID || worker != a.WorkerID || resources != a.Allocation.Resources || exclusive != a.Allocation.Exclusive || unknown {
 			return cpuUnsubmittedInvalid()
 		}
-		proofs = append(proofs, encoded(cpuUnsubmittedExpiryEvidence{SchemaVersion: 1, Kind: cpuUnsubmittedStartExpired, OwnerID: current.ID, BundleID: current.BundleID, BundleDigest: current.BundleDigest, AssignmentDigest: member.AssignmentDigest, SubmissionKey: current.SubmissionKey, OperationRevision: current.OperationRevision, StopNewUnitsAt: a.StopNewUnitsAt, Source: current.PreparedSource, Input: current.Input}))
 	}
-	for i, member := range plan.Bundle.Bundle.Members {
+	return nil
+}
+
+func (c *Controller) retireCPUPreSubmit(tx *sql.Tx, current *ManagedSession, plan kaggle.StagePlan, reason string) error {
+	if current == nil || current.ActiveInstance != c.instance || current.OperationRevision < 1 || (reason != cpuUnsubmittedStartExpired && reason != cpuOperatorAbandonedPreSubmit) {
+		return cpuUnsubmittedInvalid()
+	}
+	if err := proveCPUUnsubmitted(tx, current, plan); err != nil {
+		return err
+	}
+	for _, member := range plan.Bundle.Bundle.Members {
 		a := member.Work.Assignment
-		if _, err = tx.Exec("INSERT INTO terminal_evidence(assignment_id,manifest,reconciled) VALUES(?,?,1)", a.AssignmentID, proofs[i]); err != nil {
+		proof := encoded(cpuUnsubmittedExpiryEvidence{SchemaVersion: 1, Kind: reason, OwnerID: current.ID, BundleID: current.BundleID, BundleDigest: current.BundleDigest, AssignmentDigest: member.AssignmentDigest, SubmissionKey: current.SubmissionKey, OperationRevision: current.OperationRevision, StopNewUnitsAt: a.StopNewUnitsAt, Source: current.PreparedSource, Input: current.Input})
+		if _, err := tx.Exec("INSERT INTO terminal_evidence(assignment_id,manifest,reconciled) VALUES(?,?,1)", a.AssignmentID, proof); err != nil {
 			return err
 		}
 		for _, unit := range a.Units {
-			if err = refundAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, unit.UnitID); err != nil {
+			if err := refundAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, unit.UnitID); err != nil {
 				return err
 			}
 		}
-		if _, err = tx.Exec("DELETE FROM owners WHERE assignment_id=?", a.AssignmentID); err != nil {
+		if _, err := tx.Exec("DELETE FROM owners WHERE assignment_id=?", a.AssignmentID); err != nil {
 			return err
 		}
 	}
 	current.Phase = ManagedClosed
-	current.ClosureReason = cpuUnsubmittedStartExpired
+	current.ClosureReason = reason
 	current.SlotHeld = false
 	current.ExecutionTerminal = false
 	current.CollectionComplete = false
