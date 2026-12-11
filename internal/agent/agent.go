@@ -33,25 +33,26 @@ type Config struct {
 	MaxConcurrent                               int
 }
 type journal struct {
-	Finite                   *finiteJournal              `json:"finite,omitempty"`
-	Work                     contracts.Work              `json:"work"`
-	ProcessStarted           bool                        `json:"process_started"`
-	Started                  []string                    `json:"started"`
-	Candidates               []contracts.Candidate       `json:"candidates"`
-	Delivered                int                         `json:"delivered"`
-	ReceiptAcknowledged      bool                        `json:"receipt_acknowledged"`
-	Quiescent                bool                        `json:"quiescent"`
-	FinalSent                bool                        `json:"final_sent"`
-	Control                  contracts.AssignmentControl `json:"control"`
-	ReceiptWall              time.Time                   `json:"receipt_wall"`
-	Uncertain                bool                        `json:"uncertain"`
-	GateClosed               bool                        `json:"gate_closed"`
-	ReconcileRevision        int64                       `json:"reconcile_revision"`
-	OperationalReason        string                      `json:"operational_reason,omitempty"`
-	AllocationAdmitted       bool                        `json:"allocation_admitted"`
-	ResourceStop             *contracts.ResourceStop     `json:"resource_stop,omitempty"`
-	LaunchFailed             bool                        `json:"launch_failed,omitempty"`
-	ResourceStopAcknowledged bool                        `json:"resource_stop_acknowledged"`
+	Termination              *contracts.NativeTerminationConfirmation `json:"termination,omitempty"`
+	Finite                   *finiteJournal                           `json:"finite,omitempty"`
+	Work                     contracts.Work                           `json:"work"`
+	ProcessStarted           bool                                     `json:"process_started"`
+	Started                  []string                                 `json:"started"`
+	Candidates               []contracts.Candidate                    `json:"candidates"`
+	Delivered                int                                      `json:"delivered"`
+	ReceiptAcknowledged      bool                                     `json:"receipt_acknowledged"`
+	Quiescent                bool                                     `json:"quiescent"`
+	FinalSent                bool                                     `json:"final_sent"`
+	Control                  contracts.AssignmentControl              `json:"control"`
+	ReceiptWall              time.Time                                `json:"receipt_wall"`
+	Uncertain                bool                                     `json:"uncertain"`
+	GateClosed               bool                                     `json:"gate_closed"`
+	ReconcileRevision        int64                                    `json:"reconcile_revision"`
+	OperationalReason        string                                   `json:"operational_reason,omitempty"`
+	AllocationAdmitted       bool                                     `json:"allocation_admitted"`
+	ResourceStop             *contracts.ResourceStop                  `json:"resource_stop,omitempty"`
+	LaunchFailed             bool                                     `json:"launch_failed,omitempty"`
+	ResourceStopAcknowledged bool                                     `json:"resource_stop_acknowledged"`
 }
 type runner struct {
 	cfg               Config

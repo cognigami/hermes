@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,18 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 	digest, _ := contracts.Digest(a)
 	if len(r.OperationalReason) > 4096 || r.Revision < 1 || digest != r.AssignmentDigest || len(r.Started) > len(a.Units) || len(r.CandidateDigests) > len(a.Units) || (!r.ProcessStarted && len(r.Started) > 0) {
 		return nil, errors.New("invalid reconciliation identity/inventory")
+	}
+	if proof := r.Termination; proof != nil {
+		if proof.Validate() != nil || proof.WorkerID != a.WorkerID || proof.SessionID != a.SessionID || proof.AssignmentID != a.AssignmentID || proof.AssignmentDigest != digest || !r.ProcessStarted || !r.Quiescent || a.Validate() != nil || a.ExecutionClocksOmitted() {
+			return nil, errors.New("invalid original native termination confirmation")
+		}
+		var finite int
+		if e = tx.QueryRow("SELECT count(*) FROM finite_members WHERE assignment_id=?", a.AssignmentID).Scan(&finite); e != nil {
+			return nil, e
+		}
+		if finite != 0 {
+			return nil, errors.New("native termination confirmation cannot resolve finite execution")
+		}
 	}
 	for i, id := range r.Started {
 		if a.Units[i].UnitID != id {
@@ -46,6 +59,9 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 		var previous contracts.ReconcileRequest
 		if e = json.Unmarshal(oldBody, &previous); e != nil {
 			return nil, e
+		}
+		if previous.Termination != nil && !bytes.Equal(encoded(previous.Termination), encoded(r.Termination)) {
+			return nil, errors.New("original termination confirmation cannot be replaced or removed")
 		}
 		if r.Revision < previous.Revision {
 			return contracts.ReconcileResult{SchemaVersion: 1, State: oldState}, nil
@@ -79,7 +95,7 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 	if r.Quiescent {
 		state = "quiescent_pending_delivery"
 	}
-	if (r.ProcessStarted && !r.Quiescent) || oldState == "uncertain" {
+	if (r.ProcessStarted && !r.Quiescent) || (oldState == "uncertain" && r.Termination == nil) {
 		state = "uncertain"
 	}
 	if _, e = tx.Exec("INSERT INTO execution_reports VALUES(?,?,?) ON CONFLICT(assignment_id) DO UPDATE SET state=excluded.state,manifest=excluded.manifest", a.AssignmentID, state, encoded(r)); e != nil {

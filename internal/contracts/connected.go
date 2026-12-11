@@ -111,13 +111,14 @@ type ControlStatus struct {
 }
 type ReconcileRequest struct {
 	Receipt
-	Revision          int64    `json:"revision"`
-	OperationalReason string   `json:"operational_reason,omitempty"`
-	AssignmentDigest  string   `json:"assignment_digest"`
-	ProcessStarted    bool     `json:"process_started"`
-	Quiescent         bool     `json:"quiescent"`
-	Started           []string `json:"started"`
-	CandidateDigests  []string `json:"candidate_digests"`
+	Revision          int64                          `json:"revision"`
+	OperationalReason string                         `json:"operational_reason,omitempty"`
+	AssignmentDigest  string                         `json:"assignment_digest"`
+	ProcessStarted    bool                           `json:"process_started"`
+	Quiescent         bool                           `json:"quiescent"`
+	Started           []string                       `json:"started"`
+	CandidateDigests  []string                       `json:"candidate_digests"`
+	Termination       *NativeTerminationConfirmation `json:"termination,omitempty"`
 }
 type ReconcileResult struct {
 	SchemaVersion int    `json:"schema_version"`

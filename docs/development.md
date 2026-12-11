@@ -518,8 +518,34 @@ this scope. The plan owns subsequent slice gates and implementation status.
   test directories; production credential provisioning/rotation and service permissions are not yet
   qualified. Keep this slice on the local synthetic endpoint.
 - The entrypoints configure runtime/validator revision `synthetic-v1`, profile `synthetic-local`,
-  an explicit worker allowlist, a default 1-MiB artifact limit (controller-configurable) and finite assignment start/termination/handoff bounds of 5/6/7
-  minutes from issue. These are synthetic development settings, not approved workload budgets.
+  an explicit worker allowlist, a default 1-MiB artifact limit (controller-configurable) and default native assignment start/termination/handoff bounds of5/6/7
+  minutes from issue. These are synthetic development defaults, not approved workload budgets.
+
+### Future native assignment lifetimes
+
+The normal controller exposes its existing bounded native lifetime configuration:
+`--native-stop-after`, `--native-terminate-after`, `--native-handoff-after`. Values are Go durations
+(such as `8h` or `30m`), chosen by the operator for the actual workload. Supply **all three** positive,
+ordered `stop <= terminate < handoff`, or omit all three to retain the legacy5/6/7-minute defaults.
+Partial forms, explicit zero/negative, overflow and invalid ordering fail before configuration/TLS
+reads or root creation. Native execution does **not** inherit Kaggle's omitted-clock form.
+
+Append these flags to the **otherwise unchanged approved controller startup command**:
+
+```sh
+--native-stop-after "$APPROVED_NATIVE_STOP_DURATION" \
+  --native-terminate-after "$APPROVED_NATIVE_TERMINATE_DURATION" \
+  --native-handoff-after "$APPROVED_NATIVE_HANDOFF_DURATION"
+```
+
+This requires an explicitly authorized same-root controller restart at a safe owned-operation seam;
+it is not hot reload. It changes only **future ordinary native issuance**, never an original
+assignment manifest, replayed poll response, retry counter, Kaggle profile/window or scientific
+payload. Previously issued native assignments keep their exact clocks even if already expired.
+Resource policy is unchanged; longer durations grant neither extra memory/concurrency nor permission
+to run beyond a separately approved operator drain. Choose real budgets—test fixture hour values
+are not operational recommendations. A controller restart alone proves nothing about an agent's
+retained application processes.
 
 ### Ownership, bytes and acceptance
 
@@ -638,6 +664,111 @@ Never demand an impossible final inventory from a confirmed lost disk. Newly app
 for such terminal-resolved assignments are rejected: delayed old inventory must not refund attempts,
 overwrite reasons or alter a newer owner's accounting. Previously committed request outcomes remain
 idempotent, and late candidates still use ordinary publication/validation.
+
+### Retained-spool native termination recovery
+
+Use this path only for original **bounded connected native** work with a retained spool, after an
+authorized operator has **independently established genuine exact execution termination**, or a
+completed machine shutdown covering that execution. A planned reboot, signal request, expired
+cutoff, missing PID/name, released lock, zero candidates or zero pending delivery is not that proof.
+The command does not discover, signal or stop a process. If proof is unavailable, report the actual
+need for an intervention; do not invent it to enable admission. Never use `lost-spool` while the
+spool is retained or delete/rebind a journal/root/session to bypass uncertainty.
+
+This interface requires compatible updated controller **and agent** binaries from the normal
+`dist/local/` build. The controller extension accepts the optional original-bound confirmation on
+ordinary `/v1/reconcile`; older proofless reports retain their existing sticky-uncertainty behavior.
+An older controller rejects this new request; upgrade/restart it only under its separate lifecycle
+authority. No Kaggle job/notebook/agent-payload update is needed for this native recovery. The
+application producer/stdin/stdout and bounded native assignment contracts remain unchanged.
+
+1. Keep agent starts disabled/stopped and preserve its **original root and identity**. Obtain real
+   termination evidence first. Following a separately authorized completed host reboot, inspect
+   **postboot**, not using an old raw-journal hash:
+
+```sh
+dist/local/hermes-agent check-quiescence --root "$ORIGINAL_AGENT_ROOT"
+```
+
+The command is read-only under the existing host lock and returns nonzero while uncertain; retain
+its stdout even then. It now enumerates **all** indexed owners (maximum64), not only the first
+uncertain owner. Top-level fields are `schema_version`, `worker_id`, `session_id`, `state`, optional
+`reason`, `pending_delivery`, and `assignments`. Each assignment has `assignment_id`,
+`assignment_digest`, raw-byte `journal_digest`, `process_started`, `quiescent`, `uncertain`,
+`started`, `candidates`, `delivered`, `final_sent`, `state`, optional `reason`. No work/spec/candidate
+payload is opened or emitted. `pending_delivery` counts undelivered recorded candidates **plus one
+outstanding FINAL ACK per unfinished journal**, including uncertain journals; it is neither an exit
+proof nor a count of lost results. Invalid metadata remains a blocker, not a partial proof.
+
+2. Prepare one strict confirmation JSON file per original owner. All uppercase values below are
+   placeholders copied from the postboot/current inspection; they are not guessed bindings:
+
+```json
+{
+  "schema_version": 1,
+  "request_id": "stable-approved-original-owner-recovery",
+  "worker_id": "ORIGINAL_INSPECTED_WORKER",
+  "session_id": "ORIGINAL_INSPECTED_SESSION",
+  "assignment_id": "ORIGINAL_INSPECTED_ASSIGNMENT",
+  "assignment_digest": "EXACT_INSPECTED_64_HEX_ASSIGNMENT_DIGEST",
+  "expected_journal_digest": "EXACT_INSPECTED_64_HEX_RAW_JOURNAL_DIGEST",
+  "execution_terminated": true,
+  "evidence_kind": "operator_confirmed_machine_shutdown",
+  "reason": "Truthful completed shutdown/reboot evidence covering this original execution"
+}
+```
+
+Allowed evidence kinds are `operator_exact_execution_terminated` and
+`operator_confirmed_machine_shutdown`; both require actual positive external evidence and the
+explicit true assertion. `reason` is required human text of at most4096 bytes. A regular non-symlink
+request file must contain one strict JSON object, at most1MiB; unknown force, renewal or spool-loss
+fields are rejected. Preserve the request file and ID unchanged for that owner.
+
+3. Against the compatible existing controller, use the **original worker mTLS credentials** and
+   original approved artifact-size bound. Flags belong after this agent subcommand:
+
+```sh
+dist/local/hermes-agent recover-terminated --root "$ORIGINAL_AGENT_ROOT" \
+  --url "$CONTROLLER_URL" --ca "$CONTROLLER_CA_PEM" \
+  --cert "$ORIGINAL_WORKER_CERT_PEM" --key "$ORIGINAL_WORKER_KEY_PEM" \
+  --max-artifact-bytes "$ORIGINAL_ARTIFACT_LIMIT_BYTES" "$CONFIRMATION_JSON"
+```
+
+The existing root, lock, modern inventory, initialized supported spool index, all indexed journal
+bindings and selected retained candidate metadata are checked. Missing/corrupt/legacy/finite or
+clock-omitted state, stale hash, conflicting proof, wrong identity or active host fails closed. There
+is no root/store initialization, ledger migration/bootstrap, abandoned-ingress cleanup, runtime
+launch, poll, registration, resource admission or resume. Only that owner's journal gets the durable
+confirmation, closed gate and externally confirmed quiescence. Original Work/clocks/grants/candidate
+and delivery prefixes remain intact. Candidate payloads are opened solely for ordinary selected
+retained-result delivery.
+
+The command first resolves that owner's controller uncertainty with its exact confirmation, then
+uses ordinary receipt/candidate publication, independent validation, FINAL partition/ACK and whole
+journal/work-directory archive. Confirmation itself releases nothing and creates no terminal or
+data-loss evidence. Only ordinary never-started reservations refund; started units remain charged.
+Accepted results are not reset/replayed. The command never computes old work or extends old bounds.
+
+The JSON receipt has `schema_version`, `request_id`, `worker_id`, `session_id`, `assignment_id`,
+`assignment_digest`, `evidence_kind`, `final_acknowledged`, `archived`, `candidates`, `delivered`,
+`completed`, `interrupted`, `never_started`. Counts describe worker/FINAL inventory, **not scientific
+acceptance**. On an error after durable confirmation it emits its truthful partial receipt and exits
+nonzero. Default administrative timeout is1m; optional positive `--timeout DURATION` bounds this
+recovery/delivery command, not the historical execution. Interrupt/timeout preserves progress.
+
+Exact same-file replay resumes the consumed proof/delivery/FINAL/archive even after progress changes
+the raw journal hash; a changed ID/body cannot replace that proof. Lost FINAL ACK or interrupted
+archive is recoverable without another execution or duplicate refund. An already acknowledged
+archived owner replays without network effects. Do not regenerate a different confirmation to
+circumvent an error.
+
+4. Repeat independently for every original uncertain owner. One success is not proof for a sibling.
+   Re-inspect the root after all intended recoveries; remaining uncertainty still prevents normal
+   admission. The controller's normal `control-status`/unit-status remain the operational views;
+   recovery does not resume paused issuance. Only the operational owner may then start the normal
+   agent with the same root/session/runtime and approved future-native controller lifetimes,
+   explicitly resume control, and enforce the separately approved drain/cutoff. No deployment,
+   restart, registration bypass, new resources or new scientific work is authorized by this example.
 
 ### Current evidence boundary
 

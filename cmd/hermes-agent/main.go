@@ -28,6 +28,9 @@ func appendRuntimeArgument(arguments *[]string, value string) error {
 	return nil
 }
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "recover-terminated" {
+		return runNativeRecoveryCommand(os.Args[2:], os.Stdout)
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "finite-run" || os.Args[1] == "finite-ack" || os.Args[1] == "register") {
 		return runFiniteCommand(os.Args[1], os.Args[2:])
 	}

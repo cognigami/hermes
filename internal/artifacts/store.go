@@ -65,6 +65,24 @@ func New(root string, maxSize int64) (*Store, error) {
 	return &Store{root: root, maxSize: maxSize, syncFile: (*os.File).Sync, syncDirectory: syncDir, removeIngress: os.Remove}, nil
 }
 
+// OpenExisting opens an already provisioned store without initialization or
+// abandoned-ingress cleanup. Retained-result recovery uses it under the host's
+// existing exclusive lock so unrelated retained scratch remains untouched.
+func OpenExisting(root string, maxSize int64) (*Store, error) {
+	root = filepath.Clean(root)
+	if maxSize <= 0 {
+		return nil, errors.New("artifact limit must be positive")
+	}
+	info, err := os.Lstat(root)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("artifact root must be a real directory")
+	}
+	return &Store{root: root, maxSize: maxSize, syncFile: (*os.File).Sync, syncDirectory: syncDir, removeIngress: os.Remove}, nil
+}
+
 func cleanAbandonedIngress(path string) error {
 	root, err := os.OpenRoot(path)
 	if err != nil {

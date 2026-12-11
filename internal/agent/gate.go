@@ -22,6 +22,10 @@ func (r *runner) reportReconciliation(ctx context.Context) error {
 	a := r.j.Work.Assignment
 	digest, _ := contracts.Digest(*a)
 	report := contracts.ReconcileRequest{Receipt: r.receipt(""), Revision: r.j.ReconcileRevision, OperationalReason: r.j.OperationalReason, AssignmentDigest: digest, ProcessStarted: r.j.ProcessStarted, Quiescent: r.j.Quiescent, Started: append([]string{}, r.j.Started...)}
+	if r.j.Termination != nil {
+		proof := *r.j.Termination
+		report.Termination = &proof
+	}
 	for _, c := range r.j.Candidates {
 		d, _ := contracts.Digest(c)
 		report.CandidateDigests = append(report.CandidateDigests, d)
@@ -36,6 +40,9 @@ func (r *runner) reportReconciliation(ctx context.Context) error {
 		if e == nil {
 			if response.SchemaVersion != 1 || (response.State != "owned" && response.State != "terminal" && response.State != "uncertain" && response.State != "quiescent_pending_delivery") {
 				return fmt.Errorf("%w: invalid reconcile response", ErrProtocol)
+			}
+			if report.Termination != nil && response.State != "terminal" && response.State != "quiescent_pending_delivery" {
+				return errors.New("controller did not accept confirmed termination; recovery remains closed")
 			}
 			if response.State == "uncertain" && !r.j.Uncertain {
 				r.mu.Lock()

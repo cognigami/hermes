@@ -51,13 +51,92 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Retained native-spool recovery — complete; control-only native clocks pending
+
+The operator authorized minimum upstream recovery engineering for three retained uncertain native
+owners and explicit future-native lifetime configuration. The R1 operational coordinator owns the
+running controller's safe same-root restart, the separately approved operator-executed host reboot,
+actual postboot termination evidence, recovery requests, agent launch/control resume and the firm
+December11 06:30 America/New_York drain (11:30UTC). Hermes engineering performs source, synthetic
+checks, review and normal `dist/local/` builds only—no live root/journal/payload inspection, provider,
+process, deployment, reboot, lifecycle or scheduling operation. The broad63-unit metadata audit
+remains with R1. No scientific payload/model/fit change, resource-policy change or historical clock
+renewal is included. Design/development own current behavior and exact operating records.
+
+| Lane | Owner | State |
+| --- | --- | --- |
+| Existing Config exposure for future native bounded durations | `01a262c8-ec5d` | Tested generic capability, now superseded by the operator correction below; no R1 durations selected or activated |
+| Exact retained native confirmation, ordinary delivery/FINAL/archive, all-owner inspector | `01a262c8-ec78` | Complete: final whole-agent53s passes, including existing-ledger table/column/view corruption refusal before proof/network or schema recreation |
+| Shared optional proof wire/controller transition, normal agent command, docs/build/integration | Coordinator `01a25648` | Recovery complete: final normal build/lint, scoped checks and one whole-repository gate pass; future native omission remains a distinct unfinished qualification |
+| Independent correctness/engineering review | `01a262c8-ec72` | Final assembled recovery/source/test/docs clearance; read-only inspection, not independent execution. Native control-only omission requires its own later review |
+
+The actual missing capability is a truthful external-termination transition for a retained spool:
+normal sticky uncertainty cannot clear through a proofless report, and lost-spool is inapplicable.
+A compatible controller update/restart is required; no agent-only bypass was substituted. The
+operator-approved completed host shutdown is genuine external evidence only **after it occurs**;
+source tests and approval do not prove production termination. No reboot/launch completion claim
+is made by this implementation slice. Existing bounded native producers and proofless finite
+traffic remain compatible; Kaggle jobs/payloads are not updated.
+
+Retain fixture/check failures: the first new agent test failed a missing fixture Artifact.MediaType
+(`1796954312987`), corrected without a production workaround; fresh whole-agent checks
+`1796954395889`/`1796954602236` pass52s. New native issuance fixtures initially lacked explicit
+synthetic-backend approval/decoding, corrected only in supplied fixtures. Whole controller-command
+checks retain the known demand-standing HTTP429/`sql.ErrTxDone` and application startup shutdown
+exit3/context-deadline failures (`1796954109216`, `1796954200603`); all new lifetime tests pass.
+No unrelated timeout widening was made; historical failures remain retained.
+
+Final recovery gates: normal build `1796955196212` PASS3.1s; touched-source lint/repository-wide
+vet `1796955315445` PASS; contracts/artifacts/whole agent-command `1796955077198` PASS4.6s;
+controller retained-termination focus PASS8.278s; final whole-agent `1796955041614` PASS53s.
+One whole-repository gate `1796955222061` **PASS**5m53s: fresh controller343.869s,
+controller-command21.905s, operator-command10.464s, provider7.623s, examples4.873s and packaging8.948s;
+agent/agent-command/contracts/artifacts/platform are cached successes. Neither historical shutdown
+failure recurred; this does not disprove their causes. No rerun campaign was performed.
+
+### Operator correction and reboot interruption checkpoint
+
+**Recovery-ready is not future-Mac-launch-ready.** Change `zzsmnyny` and normal `dist/local/`
+controller/agent binaries currently implement the validated retained-spool recovery above. They still
+contain the old implicit native5/6/7-minute source defaults and the newly added generic duration
+knobs. These do **not** satisfy the operator's final instruction; no arbitrary8h30/9h/9h15 budgets
+were selected or activated by Hermes, and R1 withdrew that inactive proposal.
+
+The operator explicitly authorized optionB: remove the implicit native deadlines **at their source**,
+permit coherent clock omission for future connected native execution under its actual registered
+native authority, and use only normal operator control/drain plus unchanged scientific per-product/
+primary guards. No replacement watchdog, arbitrary horizon or new budget/flag workaround is allowed.
+Preserve every old bounded manifest/digest/replay and explicit bounded library caller. Kaggle's
+separate fixed-session authority is not native permission. This authority is settled; do not ask
+for another clock-policy approval. Implementation/native composition/review/build are still pending.
+
+Remaining source map after interruption: `controller.Open` currently manufactures5/6/7m;
+`finite_reservation.go`/`finite_export.go` use now+Config durations, so zero configuration must not
+become a three-way now/deadline. Explicit finite/native bounded callers still need their selected
+bounds. Connected SDK startup and `execution_clocks.go` currently reject omission; extend only
+with real connected-controller/native-registration provenance, not client-pointer or zero-shape
+inference. Recheck permission at start/grant/context/cleanup/reopen and preserve rejection of
+Kaggle/finite receive-crash prefixes. Qualify real normal connected native caller grant/drain/cancel/
+resource/Wait/restart behavior and legacy bounded compatibility before future Mac launch. Remove
+the now-unrequested CLI lifetime knobs rather than leave a workaround as the solution. Current
+recovery remains independently usable after genuine completed reboot without running old work.
+
+At the operator's imminent reboot, all engineering source writers are frozen and builds/checks
+are complete/durable. No live R1 action or termination-proof request has been made by Hermes.
+R1 owns safe controller stop/join/quiescence, actual reboot, postboot proof/recovery and later
+launch/control/timer. Resume this engineering coordinator `01a25648-960e-716b-85a3-35679006ba22`
+after reboot; existing source-lane sessions are clocks `01a262c8-ec5d`, agent `01a262c8-ec78`, reviewer
+`01a262c8-ec72` if they survive/resume, otherwise use the documented own-workspace tab/preset rules.
+No further source edits should race the physical reboot. Future native omission was **not** covered
+by the completed recovery review or full-suite result above.
+
 ## Stopped pre-submit preparation recovery — implemented; full gate not clean
 
 The operator authorized two narrow upstream interfaces: protected discovery/one exact original
 resumable-upload cancellation, and independent explicit retirement of proven never-submitted
 bounded or clockless preparation. Authority is source, documentation, synthetic checks and review
-only. The production R1 root/controller/providers/credentials/data remain untouched and stopped;
-no deployment, service start, provider request, resource toggle or replacement work is included.
+only. That delivery did not access or operate the production R1 root/controller/providers/credentials/data;
+no deployment, service start, provider request, resource toggle or replacement work was included.
 Current contracts and operator records/procedure live in design/development, not this ledger.
 
 | Lane | Owner | State |
