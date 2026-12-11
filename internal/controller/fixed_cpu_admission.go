@@ -12,8 +12,9 @@ import (
 // explicit sealed provisioned profile (hard enforcement remains unknown).
 type admissionTarget struct{ GOOS, GOARCH, HardTreeMemory string }
 type fixedCPUAdmission struct {
-	Session contracts.KaggleCPUSession
-	Budget  contracts.HostBudget
+	Session               contracts.KaggleCPUSession
+	Budget                contracts.HostBudget
+	MaxUnitsPerAssignment int
 }
 
 func (a *fixedCPUAdmission) target() admissionTarget {

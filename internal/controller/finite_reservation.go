@@ -76,6 +76,10 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 	replacements := map[string][]byte{}
 	var profile contracts.ResourceProfile
 	var revision int64
+	unitLimit := 64
+	if request.Fixed != nil && request.Fixed.MaxUnitsPerAssignment > 0 {
+		unitLimit = request.Fixed.MaxUnitsPerAssignment
+	}
 	for _, ref := range x.Ready {
 		eligible, e := c.resourceReady(tx, x.RunID, ref.UnitID)
 		if e != nil {
@@ -115,7 +119,7 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		profile = chosen
 		revision = rev
 		selected = prospective
-		if len(selected) == 64 {
+		if len(selected) == unitLimit {
 			break
 		}
 	}
@@ -151,6 +155,11 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		return empty, e
 	}
 	for _, ref := range selected {
+		if len(replacements[ref.UnitID]) > 0 {
+			if e = consumeTerminalFiniteOverlap(tx, a.RunID, ref.UnitID, a.AssignmentID); e != nil {
+				return empty, e
+			}
+		}
 		if e = freezeOutstandingUnitCharges(tx, a.RunID, ref.UnitID); e != nil {
 			return empty, e
 		}

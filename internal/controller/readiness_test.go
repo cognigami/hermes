@@ -17,7 +17,7 @@ func readinessDB(t *testing.T) *sql.DB {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { db.Close() })
-	for _, stmt := range []string{`PRAGMA foreign_keys=ON`, schema, controlSchema} {
+	for _, stmt := range []string{`PRAGMA foreign_keys=ON`, schema, controlSchema, unitOpsSchema} {
 		if _, err = db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}

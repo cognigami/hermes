@@ -160,9 +160,10 @@ happens automatically when policy already supplies a valid path—this command i
 The S12 ownership extension reports every outstanding assignment in `owners`; legacy `owner` is only a deterministic representative, not the complete ownership set. Inspection tokens include all owner evidence, and repair must reject any outstanding owner. Never use a selected representative or an advisory cancellation marker to conclude another attempt disappeared.
 
 A repair preserves counters, candidates, acceptances and data-loss history, clears only recognized
-operational scheduling reasons and re-enqueues the original eligible work. It rejects accepted
+operational scheduling reasons and re-enqueues the original eligible work. Ordinary repair rejects accepted
 work, any unresolved owner, retained candidates or domain rejection: do not recompute to bypass
-validation. Stale inspection fails atomically; inspect again, understand the change and use a new
+validation. The separately approved terminal-finite overlap form below preserves original owners
+rather than declaring them resolved. Stale inspection fails atomically; inspect again, understand the change and use a new
 request ID. If a reply is lost, replay the **same request body and ID**; it cannot grant twice.
 No SQL, root deletion, new scientific unit IDs or cleared journals are needed or permitted.
 
@@ -186,6 +187,50 @@ existing host limits while every uncertain claim remains charged. This permits a
 validation, not release of the old claim. The normal validation loop remains serial, and continuation
 adapters share the helper slots. Restarting with an unchanged exact historical bootstrap policy
 honors a newer persisted policy head; historical revision contents must not be edited.
+
+### Explicit terminal-finite missing-only overlap
+
+After explicit operator approval of possible duplicate computation, use the existing
+`unit-repair` command with the usual fresh unit/spec/inspection-token bindings, a stable new
+request ID, `grant_attempts: 0`, no `minimum`, `require_exclusive: false`, and:
+
+```json
+"terminal_finite_overlap": {
+  "accept_duplicate_execution": true,
+  "owners": [
+    {"assignment_id": "<original-owner-from-unit-status>", "assignment_digest": "<exact-original-digest>"}
+  ]
+}
+```
+
+This fragment supplements the normal complete repair request; it is not an executable approval.
+List **every** currently inspected owner. The controller derives and pins the exact original
+fixed-CPU managed owner/bundle/execution/input/source binding. Every original must already have
+known exact execution/source/input pins and no genuine SDK final. This conditional permission may
+be recorded for those exact already-running originals: it is **not** an assertion of termination.
+Only later already-qualified persisted logical terminal evidence with released execution-slot
+accounting permits a replacement seal. No active owner is duplicated by this terminal-only
+approval, even if another automatic HTTP429 fact exists; ordinary automatic behavior for units
+without such an approval is unchanged. Both authentic uncertain SDK inventory and no received
+lifecycle inventory are supported; neither becomes positive process-exit/no-start proof. Every
+retained candidate, rejected science, acceptance, unknown/nonfinite owner or exhausted original
+allowance refuses the request. Validate/import existing authentic results/finals first.
+
+The explicit request is current-unit demand for an active ready nonpaused independent run; no
+invented workflow/dependency graph is needed. A workflow run must still be its active current
+stage. Approval does not issue immediately: the ordinary scheduler rechecks the complete binding,
+owner set, qualified logical terminal state, candidate absence, readiness and current approved resources before consuming it for
+one additional assignment within the **existing** attempt allowance. Old owners/allocations/charges
+remain recorded. `unit-status` exposes `terminal_finite_overlap_request` and, after consumption,
+`terminal_finite_overlap_assignment`. Replaying the same request is idempotent; a new request ID
+cannot re-arm an already recorded approval. Even a genuine replacement no-start refund does not
+re-arm it. No blanket bypass of automatic HTTP429/demand gates is added.
+
+Configure the prospective CPU assignment unit cap **before** enabling recovery seals. First-valid
+validation remains the acceptance boundary. Only after every original notebook unit is accepted
+can the existing `provider_logical_terminal_all_accepted` closure reconcile redundant old members;
+that does not create SDK finals, claim complete collection, refund attempts or prove VM erasure.
+No controller restart or original clock extension is part of the approval.
 
 ### Explicit Darwin packages
 
@@ -1076,7 +1121,21 @@ Controller `--kaggle-cpu-planning-config FILE` reads bounded strict version-1 lo
 - `profile`: the explicit `contracts.KaggleCPUProfile` object;
 - `policy_host_template_id`: the existing approved, worker-free policy budget template;
 - `approved_runtimes`: verified-catalog `FiniteRuntimeRef` records for the approved Linux target;
-- `managed`: explicit `max_sessions` and `workers_per_session`, both server-owned upfront limits.
+- `managed`: explicit `max_sessions` and `workers_per_session`, both server-owned upfront limits;
+- optional top-level `max_units_per_assignment`: integer **1–64**, bounding units in each **new
+  fixed-CPU assignment**; absence preserves the historical 64-unit selector bound. Zero, null,
+  fractions and out-of-range values are rejected.
+
+For example, add `"max_units_per_assignment": 1` to this planning envelope before issuing
+new finite batches, without changing the frozen service configuration. `member_limit` counts
+assignment/process members, **not units**; four members can therefore each receive one unit.
+The original package/unit graph remains unchanged and unselected tails stay eligible for other
+new assignments. The cap does not affect connected-native packets or registered-native finite
+exports, add a deadline/watchdog, or guarantee that an atomic unit fits the provider lifetime.
+It is server-local prospective planning approval, not a request/SDK/profile field or a standing
+configuration digest component. Tightening it preserves exact old request/ordinal replay and
+allows the unchanged standing service's next fresh seal to use the new cap. Existing members
+are never split/reissued by changing this field.
 
 Only CPU capacity (4000 milliCPU) is known from the fixed-profile contract. This configuration
 has **no inferred memory, storage, process-count or session-lifetime defaults**. The local loader

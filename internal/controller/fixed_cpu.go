@@ -287,7 +287,7 @@ func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, req
 		return ManagedSession{}, e
 	}
 	budget := contracts.HostBudget{SchemaVersion: contracts.Version, PolicyRevision: policy.Revision, Approval: h, Profiles: policy.Profiles}
-	admission := &fixedCPUAdmission{Session: session, Budget: budget}
+	admission := &fixedCPUAdmission{Session: session, Budget: budget, MaxUnitsPerAssignment: cfg.MaxUnitsPerAssignment}
 	inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,admission_key,admission_kind,manifest) VALUES(?,?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, id, fixedCPUKind, []byte("{}"))
 	if e != nil {
 		return ManagedSession{}, e

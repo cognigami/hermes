@@ -123,10 +123,19 @@ func TestFiniteApprovedRuntimeFileIsFreshlyVerified(t *testing.T) {
 }
 
 func TestFiniteRealMultiMemberExecutionRawAckAndNoReplay(t *testing.T) {
+	testFiniteRealNaturalFinalAndAcknowledgment(t, 2)
+}
+
+func TestFiniteRealSingleUnitNaturalFinalAndAcknowledgment(t *testing.T) {
+	testFiniteRealNaturalFinalAndAcknowledgment(t, 1)
+}
+
+func testFiniteRealNaturalFinalAndAcknowledgment(t *testing.T, members int) {
+	t.Helper()
 	if runtime.GOOS != "darwin" {
 		t.Skip("native Darwin finite execution only")
 	}
-	cfg, envelope := finiteAgentFixture(t, 2)
+	cfg, envelope := finiteAgentFixture(t, members)
 	binary := cfg.Runtimes[0].Argv[0]
 	file, e := os.Open(binary)
 	if e != nil {
@@ -182,6 +191,9 @@ func TestFiniteRealMultiMemberExecutionRawAckAndNoReplay(t *testing.T) {
 		for index, m := range envelope.Bundle.Members {
 			if m.AssignmentDigest == ack.Members[i].AssignmentDigest {
 				inventory := loadFiniteFinal(t, cfg, envelope, index)
+				if inventory.Uncertain || !inventory.Reconciliation.Quiescent || inventory.Final == nil || len(inventory.Final.Completed) != 1 {
+					t.Fatal("one-unit natural execution lacks genuine positive final", inventory)
+				}
 				ack.Members[i].FinalDigest, _ = contracts.Digest(*inventory.Final)
 				ack.Members[i].ReconciliationRevision = inventory.Reconciliation.Revision
 			}

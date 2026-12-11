@@ -26,6 +26,9 @@ func kpcConfig(ref contracts.FiniteRuntimeRef) kaggleCPUPlanningConfig {
 func kpcBytes(t *testing.T, cfg kaggleCPUPlanningConfig, change func(map[string]any)) []byte {
 	t.Helper()
 	value := map[string]any{"schema_version": 1, "profile": cfg.profile, "policy_host_template_id": cfg.templateHost, "approved_runtimes": cfg.runtimes, "managed": map[string]any{"max_sessions": cfg.managed.MaxSessions, "workers_per_session": cfg.managed.WorkersPerSession}}
+	if cfg.managed.MaxUnitsPerAssignment > 0 {
+		value["max_units_per_assignment"] = cfg.managed.MaxUnitsPerAssignment
+	}
 	if change != nil {
 		change(value)
 	}
@@ -35,6 +38,25 @@ func kpcBytes(t *testing.T, cfg kaggleCPUPlanningConfig, change func(map[string]
 	}
 	return b
 }
+func TestKaggleCPUPlanningConfigProspectiveUnitCap(t *testing.T) {
+	cfg := kpcConfig(contracts.FiniteRuntimeRef{})
+	for _, value := range []any{nil, 1, 64, 0, -1, 65, 1.5, "1"} {
+		body := kpcBytes(t, cfg, func(v map[string]any) { v["max_units_per_assignment"] = value })
+		parsed, err := loadKaggleCPUPlanningConfig(bytes.NewReader(body))
+		want := value == 1 || value == 64
+		if (err == nil) != want {
+			t.Fatalf("cap %v accepted=%v, want %v: %v", value, err == nil, want, err)
+		}
+		if want && parsed.managed.MaxUnitsPerAssignment != value.(int) {
+			t.Fatal("explicit server unit cap lost")
+		}
+	}
+	parsed, err := loadKaggleCPUPlanningConfig(bytes.NewReader(kpcBytes(t, cfg, nil)))
+	if err != nil || parsed.managed.MaxUnitsPerAssignment != 0 {
+		t.Fatal("absent cap changed historical default", err)
+	}
+}
+
 func TestKaggleCPUPlanningConfigStrictEnvelopeAndManagedLimits(t *testing.T) {
 	cfg := kpcConfig(contracts.FiniteRuntimeRef{})
 	for _, tc := range []struct {

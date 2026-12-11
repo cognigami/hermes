@@ -131,6 +131,12 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 	if err != nil {
 		return s, err
 	}
+	var consumed sql.NullString
+	err = tx.QueryRow("SELECT request_id,consumed_assignment FROM terminal_finite_overlap WHERE run_id=? AND unit_id=?", run, unit).Scan(&s.TerminalFiniteOverlapRequest, &consumed)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return s, err
+	}
+	s.TerminalFiniteOverlapAssignment = consumed.String
 	var ownerEvidence [][]byte
 	ownerRows, err := tx.Query(`SELECT a.id,a.manifest,a.final,coalesce(e.state,''),coalesce(e.manifest,x''),coalesce(t.manifest,x''),coalesce(c.last_grant,0),coalesce(c.revision,0)
  FROM owners o JOIN assignments a ON a.id=o.assignment_id LEFT JOIN execution_reports e ON e.assignment_id=a.id LEFT JOIN terminal_evidence t ON t.assignment_id=a.id LEFT JOIN assignment_controls c ON c.assignment_id=a.id WHERE o.run_id=? AND o.unit_id=? ORDER BY a.id`, run, unit)

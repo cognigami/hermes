@@ -51,6 +51,32 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Explicit terminal-finite missing-only recovery and prospective CPU packet cap
+
+The operator explicitly approved possible duplicate computation for missing-only recovery within
+original attempt/resource allowances, preserving every accepted result and unresolved old owner.
+Hermes source scope is implementation, supplied-synthetic qualification, authoritative docs and
+fresh review. The operational coordinator alone owns actual approval requests, cap configuration,
+same-root reload and provider/study operations. The earlier positive-Wait persistence repair
+`xxlnwkrr` and native-clock changes remain preserved. No scientific/runtime change, new timer,
+resource ceiling, attempt grant, fabricated SDK final, spool-loss assertion or owner clearing is
+part of this slice.
+
+| Slice | State |
+| --- | --- |
+| Optional explicit terminal-finite overlap through existing unit-repair/demand path | Source implemented; exact-owner approval is direct current-unit demand for independent ready runs/current active workflow stages. Conditional enrollment of already-known executing originals is supported, but actual one-shot admission still requires qualified logical terminal/slot-release, exact pins, no-final/no-candidate and original remaining allowance |
+| Prospective fixed-CPU assignment unit cap | Source implemented; optional normal planning-envelope `max_units_per_assignment` (1–64, absent64), separate from process/member limits and frozen standing identity; old request replay and non-CPU selection preserved |
+| Synthetic qualification | Final normal build2.8s (`1797017930517`) and scoped gofmt/repo vet2.2s (`1797017936832`) pass. Whole contracts1.139s, operator command6.299s, agent60.026s and controller command18.066s passed before the final conditional-enrollment refinement (`1797017133949`); actual one-unit native finite execution produces a genuine natural final and raw/final ACKs with no replay. Final expanded controller focus passes9.319s, including active/clean429 prospective approval refusing all admission until exact terminal transition, one-shot consumption/newnonce refusal, accepted-prefix preservation/reopen, capacity refusal/transaction rollback, original automatic-demand negatives and metadata-only all-accepted closure |
+| Fresh independent review | CLEAR after one concrete one-shot-consumption blocker was corrected: decode persisted approval before the consumed check so a genuine D no-start refund cannot resurrect old automatic429 demand. The exact clean429/real-dependent/refund regression failed before and passes after; author overlap/demand focus passes6.428s, independent overlap/cap/demand focus passes7.682s. Read-only source/synthetic clearance, not live or full-suite qualification |
+
+Current behavior and normal request/config surfaces belong to design/development. A small packet
+improves natural completion opportunities within a finite platform session, not a runtime guarantee.
+Existing all-original-members-accepted logical settlement closes redundant old owners only after
+canonical acceptance; incomplete collection and missing SDK-final facts remain truthful. No full
+suite campaign is requested here. The fresh controller-command package passes in this bounded
+check; this does not establish a cause or repair for the prior intermittent shutdown failures, or
+turn the earlier full-repository qualification into a clean gate.
+
 ## Connected native control-only execution — implemented; full gate not clean
 
 The operator explicitly required removal of implicit native execution expiry at its source,

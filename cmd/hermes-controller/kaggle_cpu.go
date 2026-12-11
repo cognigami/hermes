@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -24,11 +26,12 @@ type kaggleCPUPlanningConfig struct {
 func loadKaggleCPUPlanningConfig(source io.Reader) (kaggleCPUPlanningConfig, error) {
 	var result kaggleCPUPlanningConfig
 	var envelope struct {
-		SchemaVersion        int                           `json:"schema_version"`
-		Profile              *contracts.KaggleCPUProfile   `json:"profile"`
-		PolicyHostTemplateID string                        `json:"policy_host_template_id"`
-		ApprovedRuntimes     *[]contracts.FiniteRuntimeRef `json:"approved_runtimes"`
-		Managed              *struct {
+		SchemaVersion         int                           `json:"schema_version"`
+		Profile               *contracts.KaggleCPUProfile   `json:"profile"`
+		PolicyHostTemplateID  string                        `json:"policy_host_template_id"`
+		ApprovedRuntimes      *[]contracts.FiniteRuntimeRef `json:"approved_runtimes"`
+		MaxUnitsPerAssignment json.RawMessage               `json:"max_units_per_assignment,omitempty"`
+		Managed               *struct {
 			MaxSessions       int `json:"max_sessions"`
 			WorkersPerSession int `json:"workers_per_session"`
 		} `json:"managed"`
@@ -40,6 +43,14 @@ func loadKaggleCPUPlanningConfig(source io.Reader) (kaggleCPUPlanningConfig, err
 		return result, errors.New("invalid local Kaggle CPU planning configuration envelope")
 	}
 	result.managed = controller.ManagedConfig{MaxSessions: envelope.Managed.MaxSessions, WorkersPerSession: envelope.Managed.WorkersPerSession}
+	if len(envelope.MaxUnitsPerAssignment) != 0 {
+		if err := contracts.Decode(bytes.NewReader(envelope.MaxUnitsPerAssignment), &result.managed.MaxUnitsPerAssignment); err != nil {
+			return result, err
+		}
+		if result.managed.MaxUnitsPerAssignment < 1 || result.managed.MaxUnitsPerAssignment > 64 {
+			return result, errors.New("max_units_per_assignment must be between 1 and 64")
+		}
+	}
 	if err := result.managed.Validate(); err != nil {
 		return kaggleCPUPlanningConfig{}, err
 	}

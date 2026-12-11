@@ -177,6 +177,9 @@ func (c *Controller) recordCollection429(ctx context.Context, owner ManagedSessi
 // covered permits an already admitted replacement to satisfy OTHER members of
 // a demand frontier. The target itself always requires ALL current owners blocked.
 func unitOwnersInaccessible(tx *sql.Tx, run, unit string, covered bool) (bool, error) {
+	if _, approved, err := terminalFiniteOverlapUsable(tx, run, unit); err != nil || approved {
+		return approved, err
+	}
 	var retained int
 	if err := tx.QueryRow("SELECT count(*) FROM candidates WHERE run_id=? AND unit_id=? AND state!='rejected'", run, unit).Scan(&retained); err != nil {
 		return false, err
@@ -246,6 +249,18 @@ func stringRows(tx *sql.Tx, query string, args ...any) ([]string, error) {
 }
 
 func (c *Controller) demandReplacementWitness(tx *sql.Tx, run, unit string) ([]byte, bool, error) {
+	approval, usable, err := terminalFiniteOverlapUsable(tx, run, unit)
+	if err != nil {
+		return nil, false, err
+	}
+	if approval.RequestID != "" {
+		// This exact operator approval is terminal-only, including when
+		// recorded prospectively against a known executing original.
+		if !usable {
+			return nil, false, nil
+		}
+		return encoded([]any{"operator-terminal-finite-overlap", approval.RequestID, approval.Bindings}), true, nil
+	}
 	// Recovery does not grant scientific domain retries. A late negative A must
 	// not be hidden by a newer D's infrastructure backoff/profile eligibility.
 	// Already-admitted replacements remain owned and may still win validation.

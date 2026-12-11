@@ -24,10 +24,13 @@ CREATE INDEX IF NOT EXISTS managed_active ON managed_sessions(active_instance,id
 type ManagedConfig struct {
 	MaxSessions       int
 	WorkersPerSession int
+	// Zero retains the historical 64-unit selector bound. This server-local
+	// planning limit affects new CPU seals only, never request replay or SDK bytes.
+	MaxUnitsPerAssignment int
 }
 
 func (cfg ManagedConfig) Validate() error {
-	if cfg.MaxSessions < 1 || cfg.MaxSessions > 64 || cfg.WorkersPerSession < 1 || cfg.WorkersPerSession > contracts.MaxFiniteMembers {
+	if cfg.MaxSessions < 1 || cfg.MaxSessions > 64 || cfg.WorkersPerSession < 1 || cfg.WorkersPerSession > contracts.MaxFiniteMembers || cfg.MaxUnitsPerAssignment < 0 || cfg.MaxUnitsPerAssignment > 64 {
 		return fmt.Errorf("%w: configured session/process limits", ErrManagedInvalid)
 	}
 	return nil

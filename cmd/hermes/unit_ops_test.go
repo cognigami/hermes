@@ -34,10 +34,18 @@ func TestPerryUnitCLIStatusEscapesIdentityAndUsesNormalRoutes(t *testing.T) {
 	}
 }
 func TestPerryUnitCLIMutationsPreserveExactRequests(t *testing.T) {
-	for _, command := range []string{"unit-repair", "validation-retry"} {
-		t.Run(command, func(t *testing.T) {
+	for _, mode := range []string{"unit-repair", "validation-retry", "terminal-finite-overlap"} {
+		t.Run(mode, func(t *testing.T) {
+			command := mode
+			if mode == "terminal-finite-overlap" {
+				command = "unit-repair"
+			}
 			status := contracts.UnitStatus{SchemaVersion: 1, RunID: "run", UnitID: "unit", SpecDigest: contracts.Hash([]byte("unit")), InspectionToken: contracts.Hash([]byte("inspection"))}
 			repair := contracts.UnitRepairRequest{SchemaVersion: 1, RequestID: "same-request", RunID: status.RunID, UnitID: status.UnitID, SpecDigest: status.SpecDigest, ExpectedInspectionToken: status.InspectionToken, GrantAttempts: 1, Reason: "operator bounded retry"}
+			if mode == "terminal-finite-overlap" {
+				repair.GrantAttempts = 0
+				repair.TerminalFiniteOverlap = &contracts.TerminalFiniteOverlapApproval{AcceptDuplicateExecution: true, Owners: []contracts.TerminalFiniteOverlapOwner{{AssignmentID: "original-finite", AssignmentDigest: contracts.Hash([]byte("original-assignment"))}}}
+			}
 			var request any = repair
 			if command == "validation-retry" {
 				request = contracts.ValidationRetryRequest{SchemaVersion: 1, RequestID: repair.RequestID, RunID: repair.RunID, UnitID: repair.UnitID, SpecDigest: repair.SpecDigest, ExpectedInspectionToken: repair.ExpectedInspectionToken, CandidateDigest: contracts.Hash([]byte("candidate")), GrantAttempts: 1, Reason: repair.Reason}

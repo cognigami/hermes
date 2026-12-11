@@ -65,6 +65,9 @@ func (c *Controller) RepairUnit(ctx context.Context, r contracts.UnitRepairReque
 		if current.SpecDigest != r.SpecDigest || current.InspectionToken != r.ExpectedInspectionToken {
 			return nil, ErrUnitInspectionConflict
 		}
+		if r.TerminalFiniteOverlap != nil {
+			return c.approveTerminalFiniteOverlap(tx, r, current)
+		}
 		if current.AcceptedCandidate != "" || len(current.Owners) != 0 {
 			return nil, ErrUnitRepairUnsafe
 		}
@@ -143,4 +146,8 @@ CREATE TABLE IF NOT EXISTS unit_operational_overrides(
  minimum_cpu INTEGER NOT NULL DEFAULT 0 CHECK(minimum_cpu>=0),minimum_memory INTEGER NOT NULL DEFAULT 0 CHECK(minimum_memory>=0),minimum_spool INTEGER NOT NULL DEFAULT 0 CHECK(minimum_spool>=0),
  exclusive INTEGER NOT NULL DEFAULT 0 CHECK(exclusive IN(0,1)),PRIMARY KEY(run_id,unit_id),FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
 CREATE TABLE IF NOT EXISTS candidate_retry_grants(candidate TEXT PRIMARY KEY REFERENCES candidates(digest),extra_attempts INTEGER NOT NULL DEFAULT 0 CHECK(extra_attempts>=0));
+CREATE TABLE IF NOT EXISTS terminal_finite_overlap(
+ run_id TEXT NOT NULL,unit_id TEXT NOT NULL,request_id TEXT NOT NULL,manifest BLOB NOT NULL,
+ consumed_assignment TEXT REFERENCES assignments(id),PRIMARY KEY(run_id,unit_id),
+ FOREIGN KEY(run_id,unit_id) REFERENCES run_units(run_id,unit_id));
 `
