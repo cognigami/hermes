@@ -372,8 +372,15 @@ source bindings, original used/allowed attempts and every old owner/resource cha
 seal transaction rechecks these bindings, the complete current owner set, qualified logical terminal state, current-unit demand,
 candidate absence and ordinary resource/capability constraints, then consumes the approval for
 one additional assignment and records its demand witness atomically. Original rights/seals remain
-immutable; request replay does not issue twice, and even a later genuine no-start refund cannot
-re-arm a consumed approval. A progressing replacement does not authorize a third copy. Normal
+immutable; request replay does not issue twice, and a generic SDK no-start refund cannot
+re-arm a consumed approval or restore automatic429 fallback. The sole exception is the existing
+qualified **clean CPU capacity refusal**: its fenced atomic never-admitted retirement/refund
+releases only the exact refused reservation's consumption, preserving the same approval nonce,
+original pins and all refused/replacement witness history. This does not authorize another
+computation: that provider-qualified reservation never executed. A fresh seal still waits for
+the original refusal cooldown and rechecks every ordinary approval/admission condition. Replaying
+an old refusal cannot release a newer reservation's consumption. No generic refund/final/expiry
+path can perform this re-arm. A progressing replacement does not authorize a third copy. Normal
 first-valid acceptance and the existing all-original-notebook-members-accepted logical settlement
 below apply. This explicit-risk branch does not broaden the automatic HTTP429 classifier or
 its dependent/workflow demand requirements.

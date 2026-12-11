@@ -223,8 +223,14 @@ owner set, qualified logical terminal state, candidate absence, readiness and cu
 one additional assignment within the **existing** attempt allowance. Old owners/allocations/charges
 remain recorded. `unit-status` exposes `terminal_finite_overlap_request` and, after consumption,
 `terminal_finite_overlap_assignment`. Replaying the same request is idempotent; a new request ID
-cannot re-arm an already recorded approval. Even a genuine replacement no-start refund does not
-re-arm it. No blanket bypass of automatic HTTP429/demand gates is added.
+cannot re-arm an already recorded approval. A generic SDK replacement no-start refund does not
+re-arm it or restore automatic429 fallback. Only an existing qualified clean CPU capacity refusal
+may release consumption by that **exact never-admitted reservation**, inside the same atomic
+refusal/refund transaction. The same nonce/pins and original/refused/replacement history remain;
+no new permission or numerical attempt is granted. Ordinary absolute refusal cooldown and all
+fresh-seal checks still apply. An old refusal replay cannot release a newer reservation's
+consumption. Other finals/refunds/expiry/termination cannot re-arm it. No blanket bypass of
+automatic HTTP429/demand gates is added.
 
 Configure the prospective CPU assignment unit cap **before** enabling recovery seals. First-valid
 validation remains the acceptance boundary. Only after every original notebook unit is accepted

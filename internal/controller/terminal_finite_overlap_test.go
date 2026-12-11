@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
@@ -134,6 +135,83 @@ func TestTerminalFiniteOverlapExplicitMissingOnlyAndSingleConsumption(t *testing
 		})
 	}
 }
+func TestTerminalFiniteOverlapCleanCapacityRefusalRetainsSamePermission(t *testing.T) {
+	f, owner, env := drGraph(t)
+	owner = drCollect(t, f, owner, &kaggle.CPUHTTPError{Status: 429})
+	owner.ExecutionTerminal = true
+	owner.SlotHeld = false
+	tx, err := f.c.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = managedSave(tx, owner); err != nil {
+		tx.Rollback()
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	a := *env.Bundle.Members[0].Work.Assignment
+	r := terminalOverlapRequest(t, f.c, a)
+	if _, err = f.c.RepairUnit(context.Background(), r); err != nil {
+		t.Fatal(err)
+	}
+	var originalApproval []byte
+	if err = f.c.db.QueryRow("SELECT manifest FROM terminal_finite_overlap").Scan(&originalApproval); err != nil {
+		t.Fatal(err)
+	}
+	d, err := drNext(t, f, "capacity-refused-D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	denv, err := f.c.FiniteBundle(context.Background(), d.BundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared := cfrPrepare(t, f, d, denv)
+	retired, err := cfrCommit(t, f.c, prepared.owner, prepared.plan, prepared.result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := f.c.UnitStatus(context.Background(), a.RunID, a.Units[0].UnitID)
+	if err != nil || s.TerminalFiniteOverlapRequest != r.RequestID || s.TerminalFiniteOverlapAssignment != "" || s.AttemptsUsed != 1 || len(s.Owners) != 1 || s.Owners[0].AssignmentID != a.AssignmentID {
+		t.Fatal("qualified never-admission burned permission or changed original owner", s, err)
+	}
+	var retainedApproval []byte
+	if err = f.c.db.QueryRow("SELECT manifest FROM terminal_finite_overlap").Scan(&retainedApproval); err != nil || !bytes.Equal(originalApproval, retainedApproval) {
+		t.Fatal("refusal replaced original approval/pins", err)
+	}
+	standingCPUWaitUntil(t, retired.NextDue.Add(time.Millisecond))
+	retry, err := drNext(t, f, "after-qualified-refusal")
+	if err != nil {
+		t.Fatal("same explicit permission did not admit after normal refusal cooldown", err)
+	}
+	retryEnv, err := f.c.FiniteBundle(context.Background(), retry.BundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newAssignment := retryEnv.Bundle.Members[0].Work.Assignment.AssignmentID
+	if _, err = cfrCommit(t, f.c, retired, prepared.plan, prepared.result); err != nil {
+		t.Fatal("old refusal proof replay failed", err)
+	}
+	s, err = f.c.UnitStatus(context.Background(), a.RunID, a.Units[0].UnitID)
+	if err != nil || s.TerminalFiniteOverlapAssignment != newAssignment || s.AttemptsUsed != 2 || len(s.Owners) != 2 {
+		t.Fatal("old refusal replay rearmed or refunded new reservation", s, err)
+	}
+	var history int
+	if err = f.c.db.QueryRow("SELECT count(*) FROM demand_replacements WHERE run_id=? AND unit_id=?", a.RunID, a.Units[0].UnitID).Scan(&history); err != nil || history != 2 {
+		t.Fatal("refused/retry witnesses not retained", history, err)
+	}
+	// A generic finite never-started final is deliberately NOT this qualified
+	// provider nonadmission proof; it cannot re-arm, even with real old429 demand.
+	if _, err = f.c.ImportFiniteFinal(context.Background(), finiteNoStart(retryEnv, retryEnv.Bundle.Members[0])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = drNext(t, f, "forbidden-generic-refund-rearm"); !errors.Is(err, ErrFiniteUnavailable) {
+		t.Fatal("generic final refund rearmed explicit permission", err)
+	}
+}
+
 func TestTerminalFiniteOverlapConsumedApprovalCannotFallBackToAutomaticDemandAfterRefund(t *testing.T) {
 	f, owner, env := drGraph(t) // B is otherwise ready except for A's missing result.
 	owner = drCollect(t, f, owner, &kaggle.CPUHTTPError{Status: 429})

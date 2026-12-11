@@ -208,6 +208,12 @@ func (c *Controller) retireCPUCapacityRefusal(tx *sql.Tx, current *ManagedSessio
 			if err = refundAssignmentUnitCharge(tx, a.AssignmentID, a.RunID, unit.UnitID); err != nil {
 				return err
 			}
+			// This exact qualified provider refusal never admitted execution.
+			// Preserve the same one-computation permission, original pins and
+			// witness history. No other refund/final path can re-arm it.
+			if _, err = tx.Exec("UPDATE terminal_finite_overlap SET consumed_assignment=NULL WHERE run_id=? AND unit_id=? AND consumed_assignment=?", a.RunID, unit.UnitID, a.AssignmentID); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.Exec("DELETE FROM owners WHERE assignment_id=?", a.AssignmentID); err != nil {
 			return err
