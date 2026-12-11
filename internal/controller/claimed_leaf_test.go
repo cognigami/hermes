@@ -5,11 +5,119 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+// Hold the stdout copier until the sole metadata connection is occupied. The
+// child is real, and its owner must carry the resulting Wait proof across the
+// contention rather than time it out and permanently strand its reservation.
+type claimedLeafGateWriter struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (w claimedLeafGateWriter) Write(p []byte) (int, error) {
+	close(w.entered)
+	<-w.release
+	return len(p), nil
+}
+
+func TestClaimedLeafObservedExitSurvivesMetadataContention(t *testing.T) {
+	for _, canceled := range []bool{false, true} {
+		name := "normal-exit"
+		if canceled {
+			name = "caller-canceled"
+		}
+		t.Run(name, func(t *testing.T) {
+			c, cfg := ingressFixture(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			claim, err := c.ReserveControllerChild(ctx, "validator", "contended-wait", contracts.ResourceVector{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			relative := "validation-" + claim.id
+			if err = claim.ReserveScratch(ctx, relative, 128); err != nil {
+				t.Fatal(err)
+			}
+			if err = os.Mkdir(filepath.Join(cfg.Root, relative), 0700); err != nil {
+				t.Fatal(err)
+			}
+			gate := claimedLeafGateWriter{make(chan struct{}), make(chan struct{})}
+			cmd := exec.Command("/bin/echo", "owned exit")
+			cmd.Stdout = gate
+			done := make(chan error, 1)
+			go func() { done <- runClaimedLeaf(ctx, claim, cmd) }()
+			select {
+			case <-gate.entered:
+			case err := <-done:
+				t.Fatal("child ended before output gate", err)
+			case <-time.After(3 * time.Second):
+				t.Fatal("child did not reach output gate")
+			}
+			connection, err := c.db.Conn(context.Background())
+			if err != nil {
+				close(gate.release)
+				t.Fatal(err)
+			}
+			defer connection.Close()
+			close(gate.release)
+			if canceled {
+				cancel()
+				select {
+				case err = <-done:
+					if !errors.Is(err, context.Canceled) {
+						t.Fatal("caller cancellation hidden", err)
+					}
+				case <-time.After(500 * time.Millisecond):
+					t.Fatal("metadata contention blocked caller cancellation")
+				}
+			}
+			// Cross the old one-second proof-persistence deadline, not an
+			// application runtime allowance. Only this fixture holds the DB.
+			<-time.After(1200 * time.Millisecond)
+			if err = connection.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if !canceled {
+				select {
+				case err = <-done:
+					if err != nil {
+						t.Fatal("positive Wait lost to metadata contention", err)
+					}
+				case <-time.After(3 * time.Second):
+					t.Fatal("child invocation did not return")
+				}
+			}
+			deadline := time.NewTimer(3 * time.Second)
+			defer deadline.Stop()
+			tick := time.NewTicker(time.Millisecond)
+			defer tick.Stop()
+			for {
+				var exited, scratch int
+				if err = c.db.QueryRow("SELECT exited,(SELECT count(*) FROM controller_storage WHERE claim_id=?) FROM validator_claims WHERE id=?", claim.id, claim.id).Scan(&exited, &scratch); err != nil {
+					t.Fatal(err)
+				}
+				if exited == 1 && scratch == 0 {
+					break
+				}
+				select {
+				case <-deadline.C:
+					t.Fatal("owned Wait proof permanently lost", exited, scratch)
+				case <-tick.C:
+				}
+			}
+			if _, err = os.Stat(filepath.Join(cfg.Root, relative)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("exited scratch not removed", err)
+			}
+		})
+	}
+}
 
 func TestClaimedLeafCopyErrorPreservesOperationalFailureButReleasesKnownExit(t *testing.T) {
 	f := setup(t)

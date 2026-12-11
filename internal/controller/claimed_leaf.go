@@ -52,11 +52,13 @@ func runClaimedLeaf(ctx context.Context, claim *ChildClaim, cmd *exec.Cmd) (resu
 		waitErr := cmd.Wait()
 		var bookkeeping error
 		if cmd.ProcessState != nil {
-			metadata, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			bookkeeping = claim.ObserveWait(metadata, cmd, waitErr)
+			// The actual Wait is already positive exit evidence. Do not lose
+			// it to a helper timeout while the sole metadata connection is
+			// busy. Caller cancellation still bounds the invocation below;
+			// this owner carries its proof until the write completes or fails.
+			bookkeeping = claim.ObserveWait(context.Background(), cmd, waitErr)
 			if bookkeeping == nil {
-				bookkeeping = claim.CleanupScratch(metadata)
+				bookkeeping = claim.CleanupScratch(context.Background())
 			}
 		}
 		done <- exit{waitErr, bookkeeping}

@@ -174,6 +174,19 @@ Attempts and result history remain intact. A candidate with automatic attempts r
 manual nudge; let ordinary validation recover. Successful publication/validation is still distinct
 from numerical acceptance and external execution bookkeeping.
 
+For a `started_exit_not_observed` controller-child claim, only the live owner can record its actual
+`Wait`; its positive exit write now survives ordinary metadata-connection contention without an
+artificial helper deadline. A capacity blocker does not identify whether the child is still alive
+or an earlier owner lost its proof. No normal operator operation reconstructs a discarded `Wait`
+result or clears an uncertain started controller-child claim. Neither controller restart, a missing
+PID nor an expired validator runtime bound establishes exit. Preserve the claim and original
+candidate/attempt history when positive proof is unavailable; `validation-retry` is not a bypass.
+If separately approved, an ordinary revision-checked policy update can add helper slots within
+existing host limits while every uncertain claim remains charged. This permits additional admitted
+validation, not release of the old claim. The normal validation loop remains serial, and continuation
+adapters share the helper slots. Restarting with an unchanged exact historical bootstrap policy
+honors a newer persisted policy head; historical revision contents must not be edited.
+
 ### Explicit Darwin packages
 
 The supported target recipes are now `just build-agent <goos> <goarch>` and
