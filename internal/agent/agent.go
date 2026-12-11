@@ -33,26 +33,27 @@ type Config struct {
 	MaxConcurrent                               int
 }
 type journal struct {
-	Termination              *contracts.NativeTerminationConfirmation `json:"termination,omitempty"`
-	Finite                   *finiteJournal                           `json:"finite,omitempty"`
-	Work                     contracts.Work                           `json:"work"`
-	ProcessStarted           bool                                     `json:"process_started"`
-	Started                  []string                                 `json:"started"`
-	Candidates               []contracts.Candidate                    `json:"candidates"`
-	Delivered                int                                      `json:"delivered"`
-	ReceiptAcknowledged      bool                                     `json:"receipt_acknowledged"`
-	Quiescent                bool                                     `json:"quiescent"`
-	FinalSent                bool                                     `json:"final_sent"`
-	Control                  contracts.AssignmentControl              `json:"control"`
-	ReceiptWall              time.Time                                `json:"receipt_wall"`
-	Uncertain                bool                                     `json:"uncertain"`
-	GateClosed               bool                                     `json:"gate_closed"`
-	ReconcileRevision        int64                                    `json:"reconcile_revision"`
-	OperationalReason        string                                   `json:"operational_reason,omitempty"`
-	AllocationAdmitted       bool                                     `json:"allocation_admitted"`
-	ResourceStop             *contracts.ResourceStop                  `json:"resource_stop,omitempty"`
-	LaunchFailed             bool                                     `json:"launch_failed,omitempty"`
-	ResourceStopAcknowledged bool                                     `json:"resource_stop_acknowledged"`
+	Termination                 *contracts.NativeTerminationConfirmation `json:"termination,omitempty"`
+	NativeClockAssignmentDigest string                                   `json:"native_clock_assignment_digest,omitempty"`
+	Finite                      *finiteJournal                           `json:"finite,omitempty"`
+	Work                        contracts.Work                           `json:"work"`
+	ProcessStarted              bool                                     `json:"process_started"`
+	Started                     []string                                 `json:"started"`
+	Candidates                  []contracts.Candidate                    `json:"candidates"`
+	Delivered                   int                                      `json:"delivered"`
+	ReceiptAcknowledged         bool                                     `json:"receipt_acknowledged"`
+	Quiescent                   bool                                     `json:"quiescent"`
+	FinalSent                   bool                                     `json:"final_sent"`
+	Control                     contracts.AssignmentControl              `json:"control"`
+	ReceiptWall                 time.Time                                `json:"receipt_wall"`
+	Uncertain                   bool                                     `json:"uncertain"`
+	GateClosed                  bool                                     `json:"gate_closed"`
+	ReconcileRevision           int64                                    `json:"reconcile_revision"`
+	OperationalReason           string                                   `json:"operational_reason,omitempty"`
+	AllocationAdmitted          bool                                     `json:"allocation_admitted"`
+	ResourceStop                *contracts.ResourceStop                  `json:"resource_stop,omitempty"`
+	LaunchFailed                bool                                     `json:"launch_failed,omitempty"`
+	ResourceStopAcknowledged    bool                                     `json:"resource_stop_acknowledged"`
 }
 type runner struct {
 	cfg               Config
@@ -202,32 +203,39 @@ func (r *runner) assignment(ctx context.Context) (resultErr error) {
 			}
 		}
 	}()
+	r.mu.Lock()
+	quiescent := r.j.Quiescent
+	r.mu.Unlock()
 	go func() { deliveryResult <- r.deliver(deliveryCtx) }()
-	controlCtx, stopControl := context.WithCancel(ctx)
-	controlDone := make(chan error, 1)
-	go func() {
-		err := r.controlLoop(controlCtx)
-		if err != nil && controlCtx.Err() == nil {
-			r.mu.Lock()
-			r.j.GateClosed = true
-			if saveErr := r.save(); saveErr != nil {
-				err = errors.Join(err, saveErr)
+	// A positively quiescent retained owner needs delivery and FINAL only, not
+	// execution controls or renewed registration/admission authority.
+	if !quiescent {
+		controlCtx, stopControl := context.WithCancel(ctx)
+		controlDone := make(chan error, 1)
+		go func() {
+			err := r.controlLoop(controlCtx)
+			if err != nil && controlCtx.Err() == nil {
+				r.mu.Lock()
+				r.j.GateClosed = true
+				if saveErr := r.save(); saveErr != nil {
+					err = errors.Join(err, saveErr)
+				}
+				r.mu.Unlock()
 			}
-			r.mu.Unlock()
-		}
-		controlDone <- err
-	}()
-	defer func() {
-		stopControl()
-		e := <-controlDone
-		if e != nil && !platform.IsPureCancellation(e) {
-			if resultErr == nil {
-				resultErr = e
-			} else {
-				resultErr = errors.Join(resultErr, e)
+			controlDone <- err
+		}()
+		defer func() {
+			stopControl()
+			e := <-controlDone
+			if e != nil && !platform.IsPureCancellation(e) {
+				if resultErr == nil {
+					resultErr = e
+				} else {
+					resultErr = errors.Join(resultErr, e)
+				}
 			}
-		}
-	}()
+		}()
+	}
 	var executionErr error
 	if !r.j.Quiescent {
 		var admitted bool

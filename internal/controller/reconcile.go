@@ -17,8 +17,15 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 	if len(r.OperationalReason) > 4096 || r.Revision < 1 || digest != r.AssignmentDigest || len(r.Started) > len(a.Units) || len(r.CandidateDigests) > len(a.Units) || (!r.ProcessStarted && len(r.Started) > 0) {
 		return nil, errors.New("invalid reconciliation identity/inventory")
 	}
+	nativeClockOmission, e := c.nativeClockAuthority(tx, a)
+	if e != nil {
+		return nil, e
+	}
+	result := func(state string) contracts.ReconcileResult {
+		return contracts.ReconcileResult{SchemaVersion: 1, State: state, NativeClockOmission: nativeClockOmission}
+	}
 	if proof := r.Termination; proof != nil {
-		if proof.Validate() != nil || proof.WorkerID != a.WorkerID || proof.SessionID != a.SessionID || proof.AssignmentID != a.AssignmentID || proof.AssignmentDigest != digest || !r.ProcessStarted || !r.Quiescent || a.Validate() != nil || a.ExecutionClocksOmitted() {
+		if proof.Validate() != nil || proof.WorkerID != a.WorkerID || proof.SessionID != a.SessionID || proof.AssignmentID != a.AssignmentID || proof.AssignmentDigest != digest || !r.ProcessStarted || !r.Quiescent || a.Validate() != nil || a.ExecutionClocksOmitted() && !nativeClockOmission {
 			return nil, errors.New("invalid original native termination confirmation")
 		}
 		var finite int
@@ -50,7 +57,7 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 		return nil, e
 	}
 	if final != nil || terminal > 0 {
-		return contracts.ReconcileResult{SchemaVersion: 1, State: "terminal"}, nil
+		return result("terminal"), nil
 	}
 	var oldBody []byte
 	var oldState string
@@ -64,7 +71,7 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 			return nil, errors.New("original termination confirmation cannot be replaced or removed")
 		}
 		if r.Revision < previous.Revision {
-			return contracts.ReconcileResult{SchemaVersion: 1, State: oldState}, nil
+			return result(oldState), nil
 		}
 		if r.Revision == previous.Revision {
 			return nil, errors.New("conflicting reconciliation revision")
@@ -101,7 +108,7 @@ func (c *Controller) reconcile(tx *sql.Tx, r contracts.ReconcileRequest) (any, e
 	if _, e = tx.Exec("INSERT INTO execution_reports VALUES(?,?,?) ON CONFLICT(assignment_id) DO UPDATE SET state=excluded.state,manifest=excluded.manifest", a.AssignmentID, state, encoded(r)); e != nil {
 		return nil, e
 	}
-	return contracts.ReconcileResult{SchemaVersion: 1, State: state}, nil
+	return result(state), nil
 }
 func (c *Controller) resolveLostSpool(tx *sql.Tx, r contracts.LostSpoolResolution) (any, error) {
 	a, e := c.bound(tx, r.Receipt)

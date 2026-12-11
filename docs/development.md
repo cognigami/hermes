@@ -518,34 +518,50 @@ this scope. The plan owns subsequent slice gates and implementation status.
   test directories; production credential provisioning/rotation and service permissions are not yet
   qualified. Keep this slice on the local synthetic endpoint.
 - The entrypoints configure runtime/validator revision `synthetic-v1`, profile `synthetic-local`,
-  an explicit worker allowlist, a default 1-MiB artifact limit (controller-configurable) and default native assignment start/termination/handoff bounds of5/6/7
-  minutes from issue. These are synthetic development defaults, not approved workload budgets.
+  an explicit worker allowlist and a default1-MiB artifact limit (controller-configurable).
+  Future ordinary connected native work has no implicit framework execution expiry; original
+  explicitly bounded work retains its original clocks. Synthetic resource defaults are not
+  approved production workload budgets.
 
 ### Future native assignment lifetimes
 
-The normal controller exposes its existing bounded native lifetime configuration:
-`--native-stop-after`, `--native-terminate-after`, `--native-handoff-after`. Values are Go durations
-(such as `8h` or `30m`), chosen by the operator for the actual workload. Supply **all three** positive,
-ordered `stop <= terminate < handoff`, or omit all three to retain the legacy5/6/7-minute defaults.
-Partial forms, explicit zero/negative, overflow and invalid ordering fail before configuration/TLS
-reads or root creation. Native execution does **not** inherit Kaggle's omitted-clock form.
+**The normal connected native path supplies no implicit assignment/execution expiry.** Future native
+assignments omit all three keys `stop_new_units_at`, `terminate_at`, `handoff_deadline`; there is no
+synthetic5/6/7-minute fallback, `now+0`, arbitrary long horizon, replacement watchdog or customer mode
+flag. The temporary `--native-stop-after`, `--native-terminate-after`, `--native-handoff-after` knobs
+were removed rather than used as a workaround. Do not pass them or invent budgets to replace the
+operator's actual control policy.
 
-Append these flags to the **otherwise unchanged approved controller startup command**:
+Structural omission is not permission. Before starting omitted native work, the SDK synchronously
+uses existing authenticated `/v1/reconcile` with the original assignment/session/digest. Only the
+controller's original omitted-clock **non-finite** assignment plus its matching approved native
+host/worker/session registration yields `native_clock_omission:true`. The exact digest is persisted
+as `native_clock_assignment_digest` in the existing journal. Actual registered native admission,
+original issued budget/profile/allocation, worker/session/runtime/host and spool must also match
+at execution/grant. A missing/false reply from an older controller, a stale digest, budgetless work
+or a finite/Kaggle receive-crash prefix fails closed. Client presence or zero timestamps alone
+supply no authority; the fixed-Kaggle approval is not native permission.
 
-```sh
---native-stop-after "$APPROVED_NATIVE_STOP_DURATION" \
-  --native-terminate-after "$APPROVED_NATIVE_TERMINATE_DURATION" \
-  --native-handoff-after "$APPROVED_NATIVE_HANDOFF_DURATION"
-```
+Native execution then uses the caller's lifetime, ordinary explicit worker/run drain, owned
+signals/Wait, real resource/storage failure and unchanged scientific per-product/primary guards.
+Input/preparation/grants/supervision/exit observation acquire no assignment-relative timer. Independent
+HTTP/metadata bounds, the validator's5s limit and the existing short failed-enforcement observation
+remain operation-specific, not workload-expiry substitutes. In particular, an operator's scheduled
+drain must actually be delivered: there is no invented fallback expiry if the controller/control
+path is unavailable. Missing exit proof still retains uncertainty and blocks new starts.
 
-This requires an explicitly authorized same-root controller restart at a safe owned-operation seam;
-it is not hot reload. It changes only **future ordinary native issuance**, never an original
-assignment manifest, replayed poll response, retry counter, Kaggle profile/window or scientific
-payload. Previously issued native assignments keep their exact clocks even if already expired.
-Resource policy is unchanged; longer durations grant neither extra memory/concurrency nor permission
-to run beyond a separately approved operator drain. Choose real budgets—test fixture hour values
-are not operational recommendations. A controller restart alone proves nothing about an agent's
-retained application processes.
+Use the **otherwise unchanged normal controller and agent commands**, with no new clock flag. An
+explicitly authorized same-root controller/agent upgrade is needed for the native attestation;
+old controller replies cannot authorize the new SDK. Old bounded native manifests, digests,
+receipts/replay and controls keep their exact nonzero clocks, even when expired. An explicit bounded
+library caller can still supply a complete positive ordered Config triplet; partial/invalid triples
+are rejected. Registered native `FiniteExportRequest` remains explicitly bounded and keeps its
+selected request clocks when library Config is omitted. Fixed-Kaggle forms/approvals remain separate.
+No historical execution is renewed, no retry/resource budget changes, and no scientific payload or
+producer/validator argv changes are implied. The application envelope remains
+`{schema_version,assignment,units}` with absent keys, not null/year1/sentinel clocks. Trusted original
+`assignment.json` accompanies validation as before; application guards must handle coherent omission
+without weakening their independent scientific rules.
 
 ### Ownership, bytes and acceptance
 
@@ -667,7 +683,8 @@ idempotent, and late candidates still use ordinary publication/validation.
 
 ### Retained-spool native termination recovery
 
-Use this path only for original **bounded connected native** work with a retained spool, after an
+Use this path only for original **connected native** work with a retained spool (bounded, or already
+attested omitted-clock native work), after an
 authorized operator has **independently established genuine exact execution termination**, or a
 completed machine shutdown covering that execution. A planned reboot, signal request, expired
 cutoff, missing PID/name, released lock, zero candidates or zero pending delivery is not that proof.
@@ -736,7 +753,7 @@ dist/local/hermes-agent recover-terminated --root "$ORIGINAL_AGENT_ROOT" \
 
 The existing root, lock, modern inventory, initialized supported spool index, all indexed journal
 bindings and selected retained candidate metadata are checked. Missing/corrupt/legacy/finite or
-clock-omitted state, stale hash, conflicting proof, wrong identity or active host fails closed. There
+unattested omitted state, stale hash, conflicting proof, wrong identity or active host fails closed. There
 is no root/store initialization, ledger migration/bootstrap, abandoned-ingress cleanup, runtime
 launch, poll, registration, resource admission or resume. Only that owner's journal gets the durable
 confirmation, closed gate and externally confirmed quiescence. Original Work/clocks/grants/candidate
@@ -766,7 +783,7 @@ circumvent an error.
    Re-inspect the root after all intended recoveries; remaining uncertainty still prevents normal
    admission. The controller's normal `control-status`/unit-status remain the operational views;
    recovery does not resume paused issuance. Only the operational owner may then start the normal
-   agent with the same root/session/runtime and approved future-native controller lifetimes,
+   agent with the same root/session/runtime and qualified future-native control-only execution,
    explicitly resume control, and enforce the separately approved drain/cutoff. No deployment,
    restart, registration bypass, new resources or new scientific work is authorized by this example.
 
@@ -992,7 +1009,9 @@ launch; qualified omission creates no replacement launch-time deadline.
 ### Fixed-Kaggle execution clock forms
 
 Choose a coherent form for **new work**; do not edit a previously issued plan/profile/bundle to
-change its rights. Native connected work and registered-host `FiniteExportRequest` remain bounded.
+change its rights. Registered-host `FiniteExportRequest` remains bounded. Ordinary connected native
+omission has its own [registered native authority](#future-native-assignment-lifetimes), not the
+fixed-Kaggle authority described here.
 
 | Field group | Legacy bounded form | Qualified fixed-Kaggle omission form |
 |---|---|---|
@@ -1019,8 +1038,9 @@ Omission removes framework clocks, not scientific guards: no derived fetch/stage
 supervisor/handoff expiry or replacement inactivity watchdog is installed. The application
 manifest is still `{schema_version,assignment,units}`; its assignment omits the three keys after
 Hermes proves exact finite Kaggle bundle/profile/local approval and original journal binding.
-No new customer mode flag is supplied. Connected/native receive and recovered/pending polls reject
-omission even at a clean `Finite=nil` crash prefix. Applications must remove their own hidden
+No new customer mode flag is supplied. A connected native receiver requires its own original
+native attestation and registered admission; it still rejects an unqualified fixed-Kaggle/finite
+prefix even when that prefix has `Finite=nil`. Applications must remove their own hidden
 assignment-derived deadline/remaining-budget checks for the new form while preserving legacy
 behavior and independent scientific limits; the new wire shape alone does not qualify them.
 

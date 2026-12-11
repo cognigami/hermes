@@ -178,16 +178,18 @@ func (c *Controller) sealFinite(tx *sql.Tx, r contracts.FiniteExportRequest) (co
 	if e != nil {
 		return empty, e
 	}
-	now := time.Now().UTC()
-	bounds := reservationBounds{now.Add(c.cfg.StopAfter), now.Add(c.cfg.TerminateAfter), now.Add(c.cfg.HandoffAfter)}
-	if r.StopNewUnitsAt.Before(bounds.Stop) {
-		bounds.Stop = r.StopNewUnitsAt
-	}
-	if r.TerminateAt.Before(bounds.Terminate) {
-		bounds.Terminate = r.TerminateAt
-	}
-	if r.HandoffDeadline.Before(bounds.Handoff) {
-		bounds.Handoff = r.HandoffDeadline
+	bounds := reservationBounds{r.StopNewUnitsAt, r.TerminateAt, r.HandoffDeadline}
+	if c.cfg.StopAfter > 0 {
+		now := time.Now().UTC()
+		if stop := now.Add(c.cfg.StopAfter); stop.Before(bounds.Stop) {
+			bounds.Stop = stop
+		}
+		if terminate := now.Add(c.cfg.TerminateAfter); terminate.Before(bounds.Terminate) {
+			bounds.Terminate = terminate
+		}
+		if handoff := now.Add(c.cfg.HandoffAfter); handoff.Before(bounds.Handoff) {
+			bounds.Handoff = handoff
+		}
 	}
 	bundle := contracts.FiniteBundle{SchemaVersion: contracts.Version, BundleID: r.BundleID, WorkerID: r.WorkerID, SessionID: r.SessionID, HostID: r.HostID, ExportRevision: revision, RuntimeRefs: []contracts.FiniteRuntimeRef{ref}}
 	seenCursor := map[int64]bool{}

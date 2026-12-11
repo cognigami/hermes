@@ -10,8 +10,9 @@ import (
 )
 
 // ExecutionClocksOmitted describes the wire shape, not execution permission.
-// Only a validated fixed-Kaggle finite bundle and matching local approval can
-// authorize this shape; connected and registered native execution remain bounded.
+// Execution requires either exact fixed-Kaggle finite authority or original
+// controller-attested connected native authority and matching native admission.
+// Registered native finite exports still require their explicit bounds.
 func (a Assignment) ExecutionClocksOmitted() bool {
 	return executionClocksOmitted(a.StopNewUnitsAt, a.TerminateAt, a.HandoffDeadline)
 }

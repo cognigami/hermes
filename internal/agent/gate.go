@@ -14,6 +14,12 @@ import (
 
 func (r *runner) reportReconciliation(ctx context.Context) error {
 	r.mu.Lock()
+	if r.j.Work.Assignment.ExecutionClocksOmitted() {
+		if err := r.validateNativeClockWork(); err != nil {
+			r.mu.Unlock()
+			return fmt.Errorf("omitted native clocks: %w", err)
+		}
+	}
 	r.j.ReconcileRevision++
 	if e := r.save(); e != nil {
 		r.mu.Unlock()
@@ -40,6 +46,30 @@ func (r *runner) reportReconciliation(ctx context.Context) error {
 		if e == nil {
 			if response.SchemaVersion != 1 || (response.State != "owned" && response.State != "terminal" && response.State != "uncertain" && response.State != "quiescent_pending_delivery") {
 				return fmt.Errorf("%w: invalid reconcile response", ErrProtocol)
+			}
+			if response.NativeClockOmission && !a.ExecutionClocksOmitted() {
+				return fmt.Errorf("%w: native clock attestation on bounded assignment", ErrProtocol)
+			}
+			if a.ExecutionClocksOmitted() {
+				if !response.NativeClockOmission {
+					return errors.New("controller did not attest original native clock omission; no starts permitted")
+				}
+				r.mu.Lock()
+				current, err := contracts.Digest(*r.j.Work.Assignment)
+				if err == nil {
+					err = r.validateNativeClockWork()
+				}
+				if err == nil && (current != report.AssignmentDigest || r.j.NativeClockAssignmentDigest != "" && r.j.NativeClockAssignmentDigest != current) {
+					err = errors.New("native clock attestation assignment binding changed")
+				}
+				if err == nil {
+					r.j.NativeClockAssignmentDigest = current
+					err = r.save()
+				}
+				r.mu.Unlock()
+				if err != nil {
+					return err
+				}
 			}
 			if report.Termination != nil && response.State != "terminal" && response.State != "quiescent_pending_delivery" {
 				return errors.New("controller did not accept confirmed termination; recovery remains closed")

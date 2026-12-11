@@ -123,6 +123,9 @@ type ReconcileRequest struct {
 type ReconcileResult struct {
 	SchemaVersion int    `json:"schema_version"`
 	State         string `json:"state"`
+	// True only for the controller's original omitted-clock connected native
+	// assignment, never inferred from a caller's zero-shaped work envelope.
+	NativeClockOmission bool `json:"native_clock_omission,omitempty"`
 }
 type LostSpoolResolution struct {
 	Receipt

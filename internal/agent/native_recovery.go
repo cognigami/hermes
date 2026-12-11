@@ -334,8 +334,17 @@ func RecoverTerminated(ctx context.Context, cfg NativeRecoveryConfig, request co
 	}
 	a := r.j.Work.Assignment
 	digest, _ := contracts.Digest(*a)
-	if digest != request.AssignmentDigest || r.j.Finite != nil || a.StopNewUnitsAt.IsZero() || a.TerminateAt.IsZero() || a.HandoffDeadline.IsZero() {
-		return result, errors.New("exact original bounded connected assignment required")
+	if digest != request.AssignmentDigest || r.j.Finite != nil {
+		return result, errors.New("exact original connected assignment required")
+	}
+	if a.ExecutionClocksOmitted() {
+		if r.j.NativeClockAssignmentDigest != digest || validateWorkAllocation(r.j.Work) != nil {
+			return result, errors.New("omitted native recovery requires previously attested original connected assignment")
+		}
+		// Recovery has delivery authority only: restore original request identity
+		// for reconciliation without installing admission or registering a host.
+		r.cfg.Runtime, r.cfg.Profile = a.Runtime, a.Profile
+		r.cfg.HostID = r.j.Work.Budget.Approval.HostID
 	}
 	proofDurable := r.j.Termination != nil
 	if r.j.Termination != nil {

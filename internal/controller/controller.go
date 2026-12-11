@@ -80,13 +80,10 @@ func Open(cfg Config) (*Controller, error) {
 	if cfg.MaxAttempts < 1 {
 		return nil, errors.New("invalid max attempts")
 	}
-	if cfg.StopAfter == 0 && cfg.TerminateAfter == 0 && cfg.HandoffAfter == 0 {
-		cfg.StopAfter = 5 * time.Minute
-		cfg.TerminateAfter = 6 * time.Minute
-		cfg.HandoffAfter = 7 * time.Minute
-	}
-	if cfg.StopAfter <= 0 || cfg.StopAfter > cfg.TerminateAfter || cfg.TerminateAfter >= cfg.HandoffAfter {
-		return nil, errors.New("invalid finite profile bounds")
+	if cfg.StopAfter != 0 || cfg.TerminateAfter != 0 || cfg.HandoffAfter != 0 {
+		if cfg.StopAfter <= 0 || cfg.StopAfter > cfg.TerminateAfter || cfg.TerminateAfter >= cfg.HandoffAfter {
+			return nil, errors.New("invalid finite profile bounds")
+		}
 	}
 	seenWorkers := map[string]bool{}
 	for _, id := range cfg.Workers {

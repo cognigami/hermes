@@ -59,16 +59,12 @@ func run() (resultErr error) {
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
 	kaggleCPUFile := flag.String("kaggle-cpu-planning-config", "", "optional local fixed Kaggle CPU planning approval JSON (no launch)")
 	jobLogInterval := flag.Duration("kaggle-log-interval", time.Hour, "automatic Kaggle job log observation interval (0 disables; default 1h)")
-	nativeBounds := registerNativeLifetimes(flag.CommandLine)
 	var cpuServiceFiles []string
 	flag.Func("kaggle-cpu-service-config", "optional CPU service configuration JSON (repeatable; at most 64 files)", func(value string) error {
 		return appendCPUServiceFile(&cpuServiceFiles, value)
 	})
 	maxArtifactBytes := flag.Int64("max-artifact-bytes", 1<<20, "maximum bytes per artifact (positive int64 below MaxInt64; resource policy still applies)")
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
-		return err
-	}
-	if err := nativeBounds.validate(flag.CommandLine); err != nil {
 		return err
 	}
 	if *version {
@@ -115,7 +111,7 @@ func run() (resultErr error) {
 	if e != nil {
 		return e
 	}
-	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes, StopAfter: nativeBounds.stopAfter, TerminateAfter: nativeBounds.terminateAfter, HandoffAfter: nativeBounds.handoffAfter})
+	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes})
 	if e != nil {
 		return e
 	}

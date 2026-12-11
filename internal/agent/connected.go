@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -61,9 +62,12 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 	if h.inventory.Receiving != nil && h.inventory.Pending == nil {
 		return errors.New("incomplete receive requires same original sealed work, not connected polling")
 	}
+	if _, err := os.Lstat(filepath.Join(h.cfg.Root, "kaggle-cpu-session.json")); !errors.Is(err, os.ErrNotExist) {
+		return errors.New("retained fixed Kaggle context cannot enter native connected execution")
+	}
 	for _, r := range h.active {
-		if r.j.Finite != nil || r.j.Work.Assignment.ExecutionClocksOmitted() {
-			return errors.New("retained finite or clock-omitted work requires exact finite authority, not connected polling")
+		if r.j.Finite != nil {
+			return errors.New("retained finite work requires exact finite authority, not connected polling")
 		}
 	}
 	runningCtx, cancel := context.WithCancel(ctx)
@@ -148,14 +152,28 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 	}
 	cfg.MaxConcurrent = h.cfg.MaxConcurrent
 	started := map[string]bool{}
-	start := func(r *runner) {
+	start := func(r *runner) error {
 		id := r.j.Work.Assignment.AssignmentID
 		if started[id] {
-			return
+			return nil
+		}
+		if r.j.Work.Assignment.ExecutionClocksOmitted() {
+			// Attest before starting either delivery or execution. An old or
+			// non-native controller response cannot manufacture a no-start FINAL.
+			if err := r.reportReconciliation(ctx); err != nil {
+				return err
+			}
+			r.mu.Lock()
+			_, err := r.executionClocksOmitted()
+			r.mu.Unlock()
+			if err != nil {
+				return err
+			}
 		}
 		started[id] = true
 		wg.Add(1)
 		go func() { defer wg.Done(); done <- assignmentCompletion{id, r.assignment(runningCtx)} }()
+		return nil
 	}
 	for {
 		if e = h.admission.err(); e != nil {
@@ -176,7 +194,9 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 			}
 			if !started[id] && len(started) < cfg.MaxConcurrent {
 				r.received = time.Now()
-				start(r)
+				if e = start(r); e != nil {
+					return e
+				}
 			}
 		}
 		select {
@@ -242,7 +262,9 @@ func Run(ctx context.Context, cfg Config) (resultErr error) {
 		}
 		if len(started) < cfg.MaxConcurrent {
 			r.received = time.Now()
-			start(r)
+			if e = start(r); e != nil {
+				return e
+			}
 		}
 	}
 }

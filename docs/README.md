@@ -28,9 +28,12 @@ and [historical automatic-input evidence](distributed-execution-discovery.md#23-
 Customer-job observability joins bounded native application stderr and scheduled exact-owned Kaggle
 output to the protected controller log; this is best-effort progress, separate from validated results.
 See [application logs](development.md#customer-job-logs-and-progress) for configuration and limits.
-Future fixed-Kaggle batches also support explicitly approved execution-clock omission, with strict
-legacy/native bounds preserved and trusted per-candidate validator assignment context. This has
-local synthetic qualification only; see [clock forms](development.md#fixed-kaggle-execution-clock-forms).
+Future fixed-Kaggle batches support explicitly approved execution-clock omission while preserving
+all originally bounded work and trusted per-candidate validator assignment context. Ordinary connected
+native work now omits implicit framework execution expiry under its separate authenticated native
+attestation and registered admission; normal operator drain and independent scientific guards remain.
+These have local synthetic qualification only; see [native execution](development.md#future-native-assignment-lifetimes)
+and [fixed-Kaggle clock forms](development.md#fixed-kaggle-execution-clock-forms).
 
 ## Start here
 

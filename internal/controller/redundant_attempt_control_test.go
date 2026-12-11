@@ -6,16 +6,33 @@ import (
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"testing"
+	"time"
 )
 
 // These normal-API metadata/real-validator controls use the pre-existing exact
 // terminal-proof retry path. Actual asynchronous mixed-winner native execution
 // is covered separately; no live ownership or acceptance is fabricated here.
 func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
-	for _, winner := range []string{"late-old", "current-retry", "all-self"} {
-		t.Run(winner, func(t *testing.T) {
+	for _, scenario := range []struct {
+		winner  string
+		bounded bool
+	}{
+		{"late-old", false}, {"current-retry", false}, {"all-self", false},
+		{"late-old", true}, {"current-retry", true}, {"all-self", true},
+	} {
+		winner := scenario.winner
+		name := winner + "/control-only"
+		if scenario.bounded {
+			name = winner + "/bounded"
+		}
+		t.Run(name, func(t *testing.T) {
 			f := setup(t)
 			f.stopValidation()
+			if scenario.bounded {
+				// Keep historical bounded-drain coverage explicit; production native
+				// defaults must not manufacture these fixture clocks.
+				f.c.cfg.StopAfter, f.c.cfg.TerminateAfter, f.c.cfg.HandoffAfter = 5*time.Minute, 6*time.Minute, 7*time.Minute
+			}
 			ctx := context.Background()
 			submission := oneSubmission("redundant-" + winner)
 			needed := submission.Units[0]
@@ -141,8 +158,8 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 			} else {
 				cutoff = control(f.other, retry)
 				revision = cutoff.Revision
-				if revision != 1 || cutoff.Action != "drain" || cutoff.TerminateAt.After(retry.TerminateAt) {
-					t.Fatal("all-accepted losing assignment did not receive bounded drain", cutoff)
+				if revision != 1 || cutoff.Action != "drain" || cutoff.TerminateAt.IsZero() || (!retry.TerminateAt.IsZero() && cutoff.TerminateAt.After(retry.TerminateAt)) {
+					t.Fatal("all-accepted losing assignment did not receive explicit drain within its selected bounds", cutoff)
 				}
 				held(1)
 				// Later valid duplicate outputs cannot change the canonical winner or

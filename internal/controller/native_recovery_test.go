@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"hermes/internal/contracts"
 )
@@ -13,6 +14,9 @@ func nativeRecoveryWork(t *testing.T) (*fixture, contracts.Work, contracts.Recon
 	t.Helper()
 	f := setup(t)
 	f.stopValidation()
+	// This regression protects historical explicitly bounded receipts, not the
+	// future connected-native omission default.
+	f.c.cfg.StopAfter, f.c.cfg.TerminateAfter, f.c.cfg.HandoffAfter = 5*time.Minute, 6*time.Minute, 7*time.Minute
 	ctx := context.Background()
 	s := oneSubmission("native-retained")
 	for _, id := range []string{"second", "third"} {

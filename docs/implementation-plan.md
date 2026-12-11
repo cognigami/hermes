@@ -51,7 +51,81 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
-## Retained native-spool recovery — complete; control-only native clocks pending
+## Connected native control-only execution — implemented; full gate not clean
+
+The operator explicitly required removal of implicit native execution expiry at its source,
+not longer arbitrary timers, an absolute-budget substitute or another approval/mode knob. This is
+the settled optionB authority; no further clock-policy approval is needed. Current change `osvoknyn`
+is a described child of the validated recovery change `zzsmnyny`. Source/synthetic/review/build are
+Hermes scope. R1 owns every actual controller restart, agent launch/control and the existing
+06:30 America/New_York drain. The operator reported completed reboot and all three original
+retained native owners truthfully finalized/archived; Hermes did not perform or inspect those live
+operations. Existing scientific per-product/primary guards, old issued bounds and resource policy
+remain unchanged. No study data, new payload/model/refit, provider operation or root mutation is
+part of qualification. R1 requested notification before normal `dist/local/` binary refresh.
+
+| Lane | Owner | State |
+| --- | --- | --- |
+| Remove production native defaults/temporary knobs, preserve explicit bounded/finite issuance | `01a262c8-ec5d` | Source frozen; selected issuance/CPU clock tests pass1.241s; omitted normal CLI fields/no knobs tested |
+| Actual connected-native attestation/admission, start/grant/drain/cancel/Wait/reopen/recovery | `01a262c8-ec78` | Source frozen; fresh whole-agent `1796957119096` PASS60s, including preserved fixed-Kaggle/finite-prefix negatives |
+| Original controller/native-registration attestation, actual native composition, sidecar/contracts/docs/build | Coordinator `01a25648` | Source complete: authority/legacy recovery focus PASS25.561s, real native drain/reopen/accepted-prefix composition PASS6.35s, native original sidecar PASS3.768s; normal build `1796958281782` and scoped lint/vet `1796958326902` pass; final full gate below |
+| Independent correctness/engineering review | `01a262c8-ec72` | Final assembled source/test/docs CLEAR, plus bounded rereview of the corrected redundancy-drain fixture; read-only review, no independent execution |
+
+Current architecture/operating contracts are in design/development. One optional positive native
+fact on existing reconciliation is bound to the original omitted non-finite assignment and matching
+native registration, then cached by exact assignment digest in its existing journal. Native resource
+admission remains independently required. Zero shape/client presence/Kaggle approval alone grants
+nothing. No new endpoint/store/scheduler/watchdog/clock flag was added. The temporary duration knobs
+were removed. Original bounded and registered-native finite requests preserve selected bounds;
+clockless connected execution uses the caller and actual controls/failures, not another horizon.
+The scheduled drain must really be delivered; no hidden fallback expiry is promised.
+
+Retain check limitations/failures:
+- The first agent gate `1796956942459` failed only an existing shutdown join fixture that was
+  already quiescent but expected the now-omitted irrelevant control loop. The authorized fixture
+  now enters the nonquiescent prelaunch-failure path; all original three-cause/barrier assertions
+  remain. No production workaround/timeout widening was made. Final whole-agent above passes.
+- Earlier controller-command `1796956531940` failed normal application cases before the new
+  controller attestation was integrated. Latest command gate `1796957572966` fails only the
+  retained `custom-true` shutdown exit3/context-deadline test, not acceptance/native authority.
+  This first failing package prevented that invocation from running its later requested packages.
+- Separate whole agent-command/contracts gate `1796957910279` **PASS**4.1s. Native authority test
+  fixtures initially decoded registration as an acknowledgment rather than HostBudget; the sidecar
+  fixture initially queried a nonexistent definitions.run_id column. Both were corrected only in
+  fixture decoding/queries; no production relaxation was made. Corrected focuses pass above.
+- First whole-repository gate `1796958405546` failed6m18s: controller-command20.883s failed
+  `TestCPUPlanServiceTwoPreparedEntriesProgressIndependently` shutdown `sql.ErrTxDone` (new test
+  name, similar old symptom, cause unproved); controller370.654s failed only two redundancy-control
+  assertions comparing a valid positive explicit drain with omitted zero TerminateAt. The other
+  packages passed, including fresh operator-command10.091s, examples4.950s and provider7.147s;
+  agent/agent-command/contracts/artifacts/platform/packaging/operatoractions were cached successes.
+- The redundant-attempt test now covers all three winner scenarios in both control-only and
+  explicitly bounded legacy fixtures. It requires a real positive drain in either form and retains
+  the original bounded cap where selected; all canonical/owner/ACK/idempotency/final assertions
+  remain. No production change or timeout widening. Scoped lint `1796958982872` and all six focused
+  cases PASS23.460s; independent source rereview CLEAR. One full rerun after this actual fixture
+  correction completed as recorded below; it was not an unchanged green-chasing retry.
+- Linux SDK/platform cross-compilation (`just check-linux-agent`) passes; foreign binaries were
+  not executed. Touched-document fences/anchors/recovery JSON shape checks pass. R1 separately
+  reported actual C++ app-owned synthetic connected/control-only/finite composition success;
+  a bounded read-only review of its three named source/recipe/doc files found no issue. That is
+  source-level composition, not installed-command or study-run qualification; no fixture payload
+  or live root was inspected by Hermes.
+- Corrected-fixture whole gate `1796959040866` **NOT CLEAN**,6m16s: fresh controller **PASS370.187s**
+  including every corrected/new native case; controller-command **FAIL18.867s** solely on previously
+  retained `TestDemandStandingNormalEntryOverlappingSameUnitAndRestart` shutdown HTTP429 joined
+  with `sql.ErrTxDone` (`cpu_plan_service_test.go:101`). All other packages are cached successes.
+  The first-run TwoPreparedEntries failure did not recur; no cause/fix inference is made. No further
+  unchanged reruns, watchdog widening or unrelated production repair were attempted.
+- Normal native artifacts remain build `1796958281782` (3.5s), final production/touched-source
+  lint/vet `1796958326902`; the later change was test-only. Native source/scoped synthetic
+  qualification and final independent source/test/document review are complete. The full suite is
+  explicitly not clean, and no actual R1-native execution, deployment or morning-drain success is
+  claimed by Hermes. Native deployment/launch remains with R1 under its existing authority and
+  these explicit evidence limits; there is no further pending clock-policy decision or invented
+  expiry/budget. Source change `osvoknyn` preserves the validated recovery parent `zzsmnyny`.
+
+## Retained native-spool recovery — complete; interruption history below
 
 The operator authorized minimum upstream recovery engineering for three retained uncertain native
 owners and explicit future-native lifetime configuration. The R1 operational coordinator owns the
@@ -94,9 +168,11 @@ controller-command21.905s, operator-command10.464s, provider7.623s, examples4.87
 agent/agent-command/contracts/artifacts/platform are cached successes. Neither historical shutdown
 failure recurred; this does not disprove their causes. No rerun campaign was performed.
 
-### Operator correction and reboot interruption checkpoint
+### Operator correction and reboot interruption checkpoint (historical)
 
-**Recovery-ready is not future-Mac-launch-ready.** Change `zzsmnyny` and normal `dist/local/`
+This is the completed pre-reboot checkpoint, superseded by the current connected-native section above.
+
+**At that checkpoint, recovery-ready was not future-Mac-launch-ready.** Change `zzsmnyny` and normal `dist/local/`
 controller/agent binaries currently implement the validated retained-spool recovery above. They still
 contain the old implicit native5/6/7-minute source defaults and the newly added generic duration
 knobs. These do **not** satisfy the operator's final instruction; no arbitrary8h30/9h/9h15 budgets

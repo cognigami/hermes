@@ -4,17 +4,21 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"path/filepath"
 )
 
-// Structural omission never authorizes execution. Recheck the fixed finite
-// binding at start/grant, including a recovered receipt that once had Finite=nil.
+// Structural omission never authorizes execution. Recheck either the attested,
+// registered native binding or the existing fixed finite binding at every gate.
 func (r *runner) executionClocksOmitted() (bool, error) {
 	a := r.j.Work.Assignment
 	if a == nil || !a.ExecutionClocksOmitted() {
 		return false, nil
 	}
+	if r.cfg.Client != nil {
+		return r.nativeExecutionClocksOmitted()
+	}
 	deny := errors.New("omitted execution clocks require exact fixed Kaggle authority")
-	if r.cfg.Client != nil || r.j.Finite == nil || r.finiteRuntime == nil || r.finiteOutput == nil || r.admission == nil || r.admission.kaggleCPU == nil || r.spool == nil {
+	if r.j.Finite == nil || r.finiteRuntime == nil || r.finiteOutput == nil || r.admission == nil || r.admission.kaggleCPU == nil || r.spool == nil {
 		return false, deny
 	}
 	envelope := r.finiteOutput.envelope
@@ -105,12 +109,62 @@ func (r *runner) executionContext(ctx context.Context) (context.Context, context
 	return bounded, cancel, nil
 }
 
-func validateConnectedWork(w contracts.Work) error {
-	if err := validateWork(w); err != nil {
+// validateNativeClockWork checks original local identities before requesting or
+// consuming controller attestation. It is not itself execution permission and
+// does not need resource initialization (startup reconciles before registration).
+func (r *runner) validateNativeClockWork() error {
+	a := r.j.Work.Assignment
+	if a == nil || !a.ExecutionClocksOmitted() || r.cfg.Client == nil || r.cfg.Client.HTTP == nil || r.j.Finite != nil || r.finiteRuntime != nil || r.finiteOutput != nil || a.WorkerID != r.cfg.WorkerID || a.SessionID != r.cfg.SessionID || a.Runtime != r.cfg.Runtime || r.cfg.HostID == "" || r.cfg.Profile == "" {
+		return errors.New("omitted native clocks require original connected identity")
+	}
+	if err := validateWork(r.j.Work); err != nil {
 		return err
 	}
-	if w.Assignment != nil && w.Assignment.ExecutionClocksOmitted() {
-		return errors.New("connected execution requires original execution clocks")
+	if err := validateWorkAllocation(r.j.Work); err != nil {
+		return err
+	}
+	if r.j.Work.Budget.Approval.HostID != r.cfg.HostID || r.j.Work.Budget.Approval.WorkerID != r.cfg.WorkerID {
+		return errors.New("omitted native clocks require original issued host budget")
 	}
 	return nil
+}
+
+func (r *runner) nativeExecutionClocksOmitted() (bool, error) {
+	if err := r.validateNativeClockWork(); err != nil {
+		return false, err
+	}
+	a := r.j.Work.Assignment
+	digest, err := contracts.Digest(*a)
+	if err != nil {
+		return false, err
+	}
+	deny := errors.New("omitted native clocks require controller attestation and registered native allocation")
+	if r.j.NativeClockAssignmentDigest != digest || r.spool == nil || r.admission == nil || r.admission.kaggleCPU != nil || r.admission.spool != r.spool || filepath.Join(r.admission.root, "active", contracts.Hash([]byte(a.AssignmentID))) != r.cfg.Root {
+		return false, deny
+	}
+	r.admission.mu.Lock()
+	defer r.admission.mu.Unlock()
+	entry, ok := r.admission.entries[a.AssignmentID]
+	budget := r.admission.budget
+	if !ok || budget.Approval.HostID != r.cfg.HostID || budget.Approval.WorkerID != r.cfg.WorkerID || entry.allocation != a.Allocation {
+		return false, deny
+	}
+	issued, err := contracts.Digest(entry.issued)
+	if err != nil {
+		return false, err
+	}
+	expected, err := contracts.Digest(*r.j.Work.Budget)
+	if err != nil {
+		return false, err
+	}
+	if issued != expected {
+		return false, deny
+	}
+	return true, nil
+}
+
+func validateConnectedWork(w contracts.Work) error {
+	// Accept structural omission for retained receive/reconciliation. Execution
+	// additionally requires positive controller attestation and native admission.
+	return validateWork(w)
 }

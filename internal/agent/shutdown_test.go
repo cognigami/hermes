@@ -192,7 +192,9 @@ func TestAssignmentJoinsPrimaryAndOwnedControlDeliveryErrors(t *testing.T) {
 			return nil, fmt.Errorf("unexpected assignment operation %s", request.URL.Path)
 		}
 	})}}
-	r := &runner{cfg: Config{Root: root, Client: client}, store: store, j: journal{Work: testWork(), Quiescent: true}}
+	// A nonquiescent owner owns execution controls; delivery-only quiescent
+	// recovery deliberately omits that irrelevant loop.
+	r := &runner{cfg: Config{Root: root, Client: client, RuntimeArgv: []string{filepath.Join(root, "missing-application")}}, store: store, j: journal{Work: testWork()}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	done := make(chan error, 1)
 	go func() { done <- r.assignment(ctx) }()

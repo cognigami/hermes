@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"hermes/internal/contracts"
 	"io"
 	"strings"
 )
@@ -97,6 +98,12 @@ func (j *journal) UnmarshalJSON(b []byte) error {
 	}
 	if e := validateFiniteJournal(value); e != nil {
 		return e
+	}
+	if value.NativeClockAssignmentDigest != "" {
+		digest, err := contracts.Digest(*a)
+		if err != nil || value.NativeClockAssignmentDigest != digest || !a.ExecutionClocksOmitted() || value.Finite != nil || validateWorkAllocation(value.Work) != nil {
+			return errors.New("persisted native clock attestation does not match original connected assignment")
+		}
 	}
 	*j = value
 	return nil

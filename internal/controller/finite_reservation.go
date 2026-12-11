@@ -122,9 +122,12 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 	if len(selected) == 0 {
 		return empty, nil
 	}
-	now := time.Now().UTC()
-	bounds := reservationBounds{now.Add(c.cfg.StopAfter), now.Add(c.cfg.TerminateAfter), now.Add(c.cfg.HandoffAfter)}
-	if request.Fixed != nil && request.Bounds != nil {
+	var bounds reservationBounds
+	if c.cfg.StopAfter > 0 {
+		now := time.Now().UTC()
+		bounds = reservationBounds{now.Add(c.cfg.StopAfter), now.Add(c.cfg.TerminateAfter), now.Add(c.cfg.HandoffAfter)}
+	}
+	if request.Bounds != nil && (request.Fixed != nil || bounds.Stop.IsZero()) {
 		bounds = *request.Bounds
 	} else if request.Bounds != nil {
 		if request.Bounds.Stop.Before(bounds.Stop) {
