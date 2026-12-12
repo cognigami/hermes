@@ -534,6 +534,16 @@ The fixture accepts only its small synthetic files (at most 1 MiB). It writes cl
 
 The local store in `internal/artifacts` exposes `New(root,maxSize)`, `Publish(ctx,digest,size,reader)`, `Contains(digest,size)` and `Open(digest)`. The parent directory of the store root must already exist on a trusted local filesystem. Only successful publication (verified bytes, no-replace publication and sync) permits committing metadata references. Construct the store under its controller/agent root authority before any publisher starts: reopening then discards only reserved regular ingress scratch from the previous, stopped publisher process. Cleanup enumerates names in batches once at open, never reads/hashes canonical payloads or scans on each admission. Unexpected objects in that private temporary namespace fail closed. `Publish` returning `artifacts.ErrIngressCleanup` means private scratch could not be removed: keep its affected transfer/storage reservation until successful exclusive reopen, even if a canonical blob exists. Canonical blobs, including unreferenced ones, remain retained; this is not garbage collection or proof that application children stopped. `Contains` is a metadata-only lookup, not a full rehash or proof that a concurrent publication has completed its directory sync. The controller must persist successful `Publish` outcomes before allowing new metadata references; mere path visibility is insufficient. The store has concurrency, invalid-input and ordinary reader-failure tests and a focused correctness review. Additional tests inject file/directory-sync errors and terminate a child process after file sync, after no-replace linking, and after directory sync before return; retry must preserve complete bytes and succeed without replacement. These exercise process-loss boundaries, not power loss or filesystem failure certification. The controller transaction/acknowledgment boundary is exercised separately by the connected integration tests below. See tests beside that package.
 
+Transfer admission first checks cancellation and waits for its database connection with the
+original caller/IO context. Only after owning that connection does the short local metadata
+transaction use the existing controller lifetime/WG: caller cancellation cannot auto-rollback an
+entered admission into `sql.ErrTxDone`, while authority Close can still cancel/join it. A canceled
+caller waiting for the sole connection still returns without a claim; there is no uncancelable
+connection wait. Original IO and release contexts are unchanged. If cancellation wins during an
+admitted commit, release that local transfer hold before returning cancellation and never start
+provider IO or read publication source bytes. Permanent publication intents remain normal retained
+metadata, not proof of bytes received. No SQL/provider error is globally reclassified as cancellation.
+
 Returned transfer IO and successful temporary-scratch cleanup are required before releasing a
 transfer hold. Its metadata release now shares the existing joined controller lifetime rather
 than a one-shot five-second helper deadline: ordinary connection contention can delay release,
@@ -1790,6 +1800,97 @@ failures, conflicts, data loss and uncertain ownership require their actual reco
 a different cloud identity.
 Stopping/restarting the local service does not stop a remote job; preserve retrievable results and
 use only separately authorized provider/operator procedures. Only the qualified logical terminal/refusal, positively proven pre-submit-intent expiry, or separately approved [stopped pre-submit abandonment](#stopped-pre-submit-preparation-recovery) policies release execution accounting; manual logical deletion is not such evidence.
+
+#### Live managed preparation drain and exact-owner recovery
+
+For recovery startup, add controller `--managed-preparation-closed`. Absence preserves normal
+startup behavior. **Closed also pauses managed collection/observation**, not just preparation;
+native work/validation and lower artifact ingress remain available. It admits no fresh direct or
+standing CPU seals or new managed actions. Already admitted actions finish their entire original
+nested IO, checkpoints and normal finish uncanceled. Original request/ordinal replay remains a
+lookup, not a new seal. There is no new dispatch timer, resource/parallelism knob or scheduler.
+
+Using the normal operator mTLS flags before the subcommand:
+
+```sh
+dist/local/hermes [TLS flags] managed-preparation-status
+dist/local/hermes [TLS flags] managed-preparation-control CONTROL.json
+dist/local/hermes [TLS flags] preparation-inspect EXACT_ORIGINAL_OWNER_ID
+dist/local/hermes [TLS flags] preparation-retire RETIRE.json
+```
+
+These use `GET/POST /v1/managed-preparation`, exact-owner `GET /v1/preparations/{id}` and
+`POST /v1/preparation-retire`. No owner/account listing or provider probe is performed. Status has
+`generation`, monotone `revision`, `closed`, `active_operations`, `drained` and scope
+`all_managed_advancement_and_fresh_cpu_seals`. Drained means closed plus zero admitted managed
+actions, **not** root/native/validator/unknown-child quiescence or external execution termination.
+Root shutdown still joins other owned IO. A control timeout/lost reply does not cancel an owned
+action, resume admission or establish drain; inspect status. A long-running owned operation can
+legitimately keep drain false with no new watchdog.
+
+Control is strict JSON; copy the current status generation/revision:
+
+```json
+{"schema_version":1,"request_id":"new-local-control-id","generation":"CURRENT_GENERATION","expected_revision":0,"closed":true}
+```
+
+`closed` and `expected_revision` are required (null/omission are rejected). Resume uses an explicit
+`closed:false`, fresh request ID and current generation/revision. The latest exact control replay
+is idempotent; stale generation/revision cannot undo a newer control. This state is local to the
+current process; always request closed startup for a recovery handoff. Introducing this capability
+into an older running binary is **not** itself a safe seam: independently establish a safe stop or
+obtain separate explicit one-time local cancellation/stop permission that retains interrupted
+input effects as unknown. Do not use PID absence, a clock, a released lock or this flag to clear
+unproven children or claim upload non-delivery. Only the coordinator/operator may activate/reload.
+
+Live inspection returns `{schema_version, admission, owner}`. The owner reuses the safe preparation
+projection and adds `dataset_create_started`, `create_acknowledged`, `operation_revision` and
+`operation_state` (`idle`, `current_instance`, `prior_instance`, or conservative recorded state).
+It validates only the original small input-manifest metadata and catalog bindings; no science,
+runtime/source bytes, raw checkpoint, upload token, full capability URL/path/query or body is returned.
+`uploads[].origin` is origin-only. Active/current operations and invalid proof remain visible blockers.
+A validator positively resolved through its retained candidate to a nonmember assignment does not
+prevent this **target-scoped** proof; its accounting and uncertainty are unchanged. Missing candidate
+bindings and unexited continuation/unsupported roles conservatively block retirement; a valid-shaped
+reference alone is not evidence of unrelated work. Generic stopped-root commands below retain their global proof gates.
+
+Before an authorized retirement, close admission and wait for `drained:true`, inspect that exact
+owner again, and copy `owner.inspection_token`, `admission.generation` and `admission.revision`:
+
+```json
+{"schema_version":1,"request_id":"new-original-preparation-retire","owner_id":"EXACT_OWNER","expected_inspection_token":"EXACT_64_HEX_TOKEN","reason":"Explicitly approved original never-submitted retirement","managed_generation":"CURRENT_GENERATION","managed_revision":1}
+```
+
+The controller holds the drain fence through the existing atomic proof/refund/closure commit,
+serialized against resume, new claims and seals. Current-instance active operations, submission
+intent/legacy uncertainty, execution hints, any original member's receipts/grants/reports/finals/
+candidates, contradictory reservations/charges or target-bound unknown children refuse retirement.
+Only prior-instance **local Go ownership** can undergo the existing metadata-only reconciliation;
+no new provider claim or effect follows that recovery. Original bundle/source/checkpoints, unknown
+input effects, other candidates/acceptances and old child claims stay intact. No upload cancellation,
+PUT/Start/Create/Save replay, physical erasure or new numerical allowance is implied.
+
+A refunded pre-submit reservation does not automatically re-arm a consumed explicit overlap
+approval. If needed, submit a **new** ordinary `unit-repair` risk approval with grant0, fresh token,
+unchanged original owner list and the additional nested field:
+
+```json
+"terminal_finite_overlap": {
+  "accept_duplicate_execution": true,
+  "owners": [{"assignment_id":"ORIGINAL_OWNER","assignment_digest":"EXACT_ORIGINAL_DIGEST"}],
+  "renewal": {"predecessor_request_id":"PRIOR_CONSENT","consumed_assignment_id":"EXACT_RETIRED_ASSIGNMENT","retired_owner_id":"EXACT_RETIRED_MANAGED_OWNER"}
+}
+```
+
+This fragment supplements the complete existing unit-repair request. Renewal requires that exact
+persisted operator-pre-submit retirement/refunded charge, unchanged original pins and original
+used/allowed attempts; no grant, new budget or scientific identity is allowed. Previous approval
+snapshots and all request/assignment/charge/witness/retirement history remain. Wrong predecessors,
+generic SDK no-start/expiry refunds, changed pins/allowance and candidate/acceptance fail closed.
+The separate clean provider-capacity-refusal policy remains unchanged. Only an authorized resume
+opens ordinary fresh cap-bounded seals. A one-preparation canary needs no new knob: retire one
+qualified owner while other original slots remain held, use the existing session cap, and verify
+that exact fresh input READY/notebook entry before separately authorizing further retirements.
 
 #### Stopped pre-submit preparation recovery
 

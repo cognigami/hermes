@@ -31,6 +31,7 @@ type Config struct {
 	Validator                               string
 	ValidatorArgv                           []string
 	MaxArtifactBytes                        int64
+	ManagedPreparationClosed                bool
 	// Tests observe payload-open attempts before metadata recovery begins.
 	// There is no operator configuration or production monitoring surface.
 	testArtifactOpen func(digest string)
@@ -49,8 +50,14 @@ type Controller struct {
 	transferMu         sync.Mutex
 	transferWG         sync.WaitGroup
 	closing            bool
-	lifetime           context.Context
-	cancelLifetime     context.CancelFunc
+	// Admission mutex precedes SQL for fresh seals/claims/target retirement.
+	// Owned managed operations release SQL before decrementing their count.
+	managedMu       sync.Mutex
+	managedClosed   bool
+	managedActive   int
+	managedRevision int64
+	lifetime        context.Context
+	cancelLifetime  context.CancelFunc
 	// Only tests set this seam to terminate at actual metadata commit boundaries.
 	testCommitBoundary func(operation string, committed bool) error
 }
@@ -107,6 +114,7 @@ func Open(cfg Config) (*Controller, error) {
 		return nil, fmt.Errorf("controller authority already held: %w", e)
 	}
 	c := &Controller{cfg: cfg, lock: f, policyCache: map[int64]contracts.ResourcePolicy{}, instance: randomID(), transferSlots: make(chan struct{}, 16), readyCursor: map[string]int64{}}
+	c.managedClosed = cfg.ManagedPreparationClosed
 	c.lifetime, c.cancelLifetime = context.WithCancel(context.Background())
 	success := false
 	defer func() {

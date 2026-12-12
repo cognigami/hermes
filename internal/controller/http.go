@@ -100,6 +100,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	if c.finiteRoute(w, r, operator, cpuPlanning) {
 		return
 	}
+	if c.preparationRoute(w, r, operator) {
+		return
+	}
 	if c.managedRoute(w, r, operator) {
 		return
 	}

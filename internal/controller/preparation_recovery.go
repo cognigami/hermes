@@ -202,6 +202,12 @@ func readPreparationManifest(tx *sql.Tx, ref contracts.Artifact) (m kaggle.CPUIn
 }
 
 func readPreparationSnapshot(tx *sql.Tx, id string) (preparationSnapshot, error) {
+	return readPreparationSnapshotForController(tx, id, "")
+}
+
+// A live drained controller may recognize only PRIOR-instance Go ownership as
+// stale. Offline callers and current-instance active owners retain their guards.
+func readPreparationSnapshotForController(tx *sql.Tx, id, instance string) (preparationSnapshot, error) {
 	var s preparationSnapshot
 	var ownerBody, checkpointBody, bundleBody []byte
 	var phase, kind, active, digest string
@@ -227,6 +233,17 @@ func readPreparationSnapshot(tx *sql.Tx, id string) (preparationSnapshot, error)
 		return s, nil
 	}
 	s.view.BundleID = o.BundleID
+	s.view.OperationRevision = revision
+	s.view.OperationState = "idle"
+	if active != "" {
+		s.view.OperationState = "recorded_active"
+		if instance != "" {
+			s.view.OperationState = "prior_instance"
+			if active == instance {
+				s.view.OperationState = "current_instance"
+			}
+		}
+	}
 	if err = tx.QueryRow("SELECT CASE WHEN length(manifest)<=1048576 THEN manifest END FROM finite_exports WHERE bundle_id=? AND digest=? AND admission_kind=?", o.BundleID, o.BundleDigest, fixedCPUKind).Scan(&bundleBody); err != nil {
 		return s, nil
 	}
@@ -279,6 +296,8 @@ func readPreparationSnapshot(tx *sql.Tx, id string) (preparationSnapshot, error)
 			}
 		}
 		s.checkpoint = &state
+		s.view.DatasetCreateStarted = state.DatasetCreateStarted
+		s.view.CreateAcknowledged = state.CreateAcknowledged
 		for i, u := range state.Uploads {
 			f := s.manifest.Files[i]
 			origin := ""
@@ -293,7 +312,7 @@ func readPreparationSnapshot(tx *sql.Tx, id string) (preparationSnapshot, error)
 		return s, nil
 	}
 	s.view.InspectionToken = contracts.Hash(encoded(struct{ Owner, Bundle, Checkpoint []byte }{ownerBody, bundleBody, checkpointBody}))
-	if active != "" {
+	if active != "" && (instance == "" || active == instance) {
 		s.view.Blocker = "managed_operation_active"
 		return s, nil
 	}
@@ -317,6 +336,12 @@ func readPreparationSnapshot(tx *sql.Tx, id string) (preparationSnapshot, error)
 				s.view.Blocker = "original_unit_charge_missing_or_invalid"
 				return s, nil
 			}
+		}
+	}
+	if instance != "" {
+		if err := preparationTargetChildren(tx, s.owner, s.plan); err != nil {
+			s.view.Blocker = "target_child_binding_unproven"
+			return s, nil
 		}
 	}
 	s.view.Blocker = ""
@@ -447,6 +472,9 @@ func InspectPreparations(ctx context.Context, root, ownerID, afterID string) (re
 }
 
 func RetirePreparation(ctx context.Context, root string, r contracts.PreparationRetireRequest) (result contracts.PreparationRetireResult, resultErr error) {
+	if r.ManagedGeneration != "" || r.ManagedRevision != nil {
+		return result, ErrManagedInvalid
+	}
 	if err := r.Validate(); err != nil {
 		return result, err
 	}
@@ -460,12 +488,25 @@ func RetirePreparation(ctx context.Context, root string, r contracts.Preparation
 func (c *Controller) retirePreparation(ctx context.Context, r contracts.PreparationRetireRequest) (contracts.PreparationRetireResult, error) {
 	var result contracts.PreparationRetireResult
 	body, err := c.mutate(ctx, "preparation-retire", r.RequestID, r, func(tx *sql.Tx) (any, error) {
-		s, err := readPreparationSnapshot(tx, r.OwnerID)
+		instance := ""
+		if r.ManagedGeneration != "" {
+			instance = c.instance
+		}
+		s, err := readPreparationSnapshotForController(tx, r.OwnerID, instance)
 		if err != nil {
 			return nil, err
 		}
 		if !s.view.CanRetire || s.view.InspectionToken != r.ExpectedInspectionToken {
 			return nil, ErrManagedInvalid
+		}
+		if instance != "" && s.owner.ActiveInstance != "" {
+			if err = c.recoverOldManagedClaim(tx, fixedCPUPlannedKind, r.OwnerID); err != nil {
+				return nil, err
+			}
+			s.owner, err = managedLoad(tx, r.OwnerID)
+			if err != nil {
+				return nil, err
+			}
 		}
 		s.owner.ActiveInstance = c.instance
 		s.owner.OperationRevision++

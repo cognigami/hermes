@@ -16,6 +16,19 @@ func (c *Controller) managedClaimKind(ctx context.Context, kind string) (Managed
 	return c.managedClaimOwner(ctx, kind, "")
 }
 func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string) (ManagedSession, string, error) {
+	c.managedMu.Lock()
+	defer c.managedMu.Unlock()
+	if c.managedClosed {
+		if err := c.recoverManagedClaimOnly(ctx, kind, wanted); err != nil {
+			return ManagedSession{}, "", err
+		}
+		return ManagedSession{}, "", ErrManagedUnavailable
+	}
+	return c.claimManagedOwner(ctx, kind, wanted)
+}
+
+// Caller owns either a whole managed-action admission or the admission mutex.
+func (c *Controller) claimManagedOwner(ctx context.Context, kind, wanted string) (ManagedSession, string, error) {
 	var empty ManagedSession
 	claimContext := ctx
 	if kind == fixedCPUPlannedKind && wanted != "" {
@@ -29,28 +42,14 @@ func (c *Controller) managedClaimOwner(ctx context.Context, kind, wanted string)
 		return empty, "", e
 	}
 	defer tx.Rollback()
-	// Only local IO ownership is recovered. A persisted submission intent remains
-	// ambiguous even when the previous controller process is positively gone.
+	if err := c.recoverOldManagedClaim(tx, kind, wanted); err != nil {
+		return empty, "", err
+	}
 	filter := ""
 	args := []any{kind}
 	if wanted != "" {
 		filter = " AND id=?"
 		args = append(args, wanted)
-	}
-	var recovered string
-	e = tx.QueryRow("SELECT id FROM managed_sessions WHERE provider_kind=?"+filter+" AND active_instance!='' AND active_instance!=? LIMIT 1", append(args, c.instance)...).Scan(&recovered)
-	if e == nil {
-		owner, e := managedLoad(tx, recovered)
-		if e != nil {
-			return empty, "", e
-		}
-		owner.ActiveInstance = ""
-		owner.NextDue = time.Now().UTC()
-		if e = managedSave(tx, owner); e != nil {
-			return empty, "", e
-		}
-	} else if !errors.Is(e, sql.ErrNoRows) {
-		return empty, "", e
 	}
 	var id string
 	e = tx.QueryRow("SELECT id FROM managed_sessions INDEXED BY managed_kind_due WHERE provider_kind=?"+filter+" AND active_instance='' AND phase!='closed' AND (phase!='unresolved' OR ("+redundantCPURecoverySQL+")) AND next_due<=? ORDER BY next_due,id LIMIT 1", append(args, time.Now().UnixMilli())...).Scan(&id)
@@ -237,8 +236,18 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 	if e != nil {
 		return ManagedSession{}, e
 	}
-	defer finish()
-	owner, action, e := c.managedClaimOwner(lifetime, kind, wanted)
+	var admissionDone func()
+	defer func() {
+		finish()
+		if admissionDone != nil {
+			admissionDone()
+		}
+	}()
+	admissionDone, e = c.beginManagedAction(lifetime, kind, wanted)
+	if e != nil {
+		return ManagedSession{}, e
+	}
+	owner, action, e := c.claimManagedOwner(lifetime, kind, wanted)
 	if e != nil {
 		return owner, e
 	}

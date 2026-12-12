@@ -239,6 +239,10 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 		Request           KaggleCPUPlanRequest
 		WorkersPerSession int
 	}{request, cfg.WorkersPerSession}
+	// Hold admission through the cache transaction commit. Cache hits retain
+	// original rights even when closed; only a fresh seal callback is refused.
+	c.managedMu.Lock()
+	defer c.managedMu.Unlock()
 	body, e := c.mutate(ctx, "managed-kaggle-cpu4", request.RequestID, input, func(tx *sql.Tx) (any, error) {
 		return c.createKaggleCPUSessionTx(tx, cfg, request, time.Now().UTC())
 	})
@@ -252,6 +256,10 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 // Shared finite sealing transaction. Callers own request-cache identity and the
 // single transaction; this helper performs no provider or payload IO.
 func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time) (ManagedSession, error) {
+	// Both direct and standing callers hold managedMu through COMMIT.
+	if c.managedClosed {
+		return ManagedSession{}, ErrManagedUnavailable
+	}
 	r := request.FiniteRequest()
 	id := request.Identity().OwnerID
 	profile, h, runtimes, policy, e := c.kaggleCPUPlanAuthority(tx, cfg, request, now)

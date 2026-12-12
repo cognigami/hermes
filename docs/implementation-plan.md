@@ -51,6 +51,39 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Fenced live preparation recovery and explicit consent renewal
+
+The operator authorized source/synthetic implementation and separately approved one controlled
+bootstrap stop **after qualification**, acknowledging interrupted original input effects remain
+unknown. All live activation, inspection, retirement, consent requests and canary operations remain
+with the operational coordinator. No provider cancellation/replay, live DB access, scientific/SDK
+payload change, numerical grant, unknown-child clearing or new resource/parallelism knob is included.
+Normal binary refresh still requires the coordinator handshake. Design/development own the current
+interfaces; this section records temporary progress only.
+
+| Slice | State |
+| --- | --- |
+| WP1 managed admission/handoff | Implemented conservative single all-managed gate and whole-action count; boot flag `--managed-preparation-closed`; native validation/work unaffected, managed collection also pauses. Actual actions include nested IO/checkpoints/finish/releases; fresh direct/standing seals hold fence through commit and original replay remains lookup. Focused gate races/boot/generation tests PASS0.471s |
+| WP2 live safe exact-owner inspection and target retirement | Implemented normal operator-mTLS GET/CLI and existing proof/retirement reuse under closed/drained generation+revision fence through commit. Prior-instance marker-only recovery, never a new claim; current-active and target-child contradictions block, unrelated unknown child stays charged. Combined new live/old original-proof/retirement/race/rollback focus PASS5.231s |
+| WP3 explicit fresh consent after exact retired reservation | Implemented optional predecessor/consumed-D/retired-owner-bound renewal on existing unit-repair with new risk ACK, grant0 and unchanged original pins/attempt allowance; no generic refund rearm. Preserve prior consent snapshots and all witness/refund history. Positive/wrong-predecessor/generic-refund/pin/allowance negatives PASS1.695s |
+| WP4 assembled qualification/review | Final combined controller focus PASS23.859s including ingress/CPUService/closed/retirement/renewal regressions. All command-controller tests fresh PASS18.449s (`1797097420861`; operator/contracts cached, prior fresh9.8s). Reviewer renewed assembled/delta CLEAR, independent ingress focus0.827s. Final native build PASS2.6s (`1797097529679`), full changed-Go scope format/vet PASS1.4s (`1797097538377`). Final provided full gate PASS7m23s (`1797097568110`): controller fresh432.772s, command-controller cached from its fresh18.449s focus. Qualified source; activation remains coordinator-only and must boot closed |
+
+Prior full gates remain failed evidence (`1797095082718`,7m28s; `1797095930852`,7m30s), not
+qualification. The first caught a new gate's selected-CPU metadata-cancellation regression; its
+existing metadata-only exception is restored without provider/closed/wildcard bypass. Review
+corrected the child shape-vs-positive-binding gap. The second exposed a caller-shutdown TxDone;
+a controlled real ingress transaction then proved caller auto-rollback before commit (RED0.144s)
+and the connection-first/controller-lifetime transaction plus original IO/release guards passed
+GREEN0.450s, including occupied-connection caller/Close joins. A later focused command gate
+(`1797097100884`) caught the fixture's shutdown deadline; both fixture-owned client transports now
+close idle connections before signaling the joined server. This ownership correction does not
+establish the original intermittent shutdown's sole cause, and no production timeout changed.
+
+The first recovered preparation is an operating canary using the existing held-slot/session cap,
+not a new selector or concurrency control. Projection precedes any effectful intervention; complete
+original upload/create-intent recovery remains read-only and incomplete effects remain unprobed.
+No synthetic result is claimed as production health or a root cause for HTTP499 input uncertainty.
+
 ## Positive no-child and returned-transfer cleanup under metadata contention
 
 The operator authorized bounded upstream cleanup repair; the operational coordinator alone owns

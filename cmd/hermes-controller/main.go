@@ -54,6 +54,7 @@ func run() (resultErr error) {
 	flag.Func("validator-arg", "one literal validator argv element (repeatable, ordered; use --validator-arg=-B for a leading dash)", func(value string) error {
 		return appendValidatorArgument(&validatorArguments, value)
 	})
+	managedClosed := flag.Bool("managed-preparation-closed", false, "start with all managed advancement and fresh CPU planning closed; native work/validation remain enabled")
 	policyFile := flag.String("resource-policy", "", "approved versioned resource policy JSON file")
 	workflowFile := flag.String("workflow-adapter-config", "", "optional controller-local workflow adapter approval JSON")
 	finiteFile := flag.String("finite-runtime-config", "", "optional controller-local finite runtime approval JSON")
@@ -111,7 +112,7 @@ func run() (resultErr error) {
 	if e != nil {
 		return e
 	}
-	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes})
+	c, e := controller.Open(controller.Config{Root: *root, ResourcePolicy: &policy, Workers: strings.Split(*worker, ","), Runtime: *runtimeID, Validator: *validatorID, Profile: *profileID, ValidatorArgv: append([]string{*validator}, validatorArguments...), MaxArtifactBytes: *maxArtifactBytes, ManagedPreparationClosed: *managedClosed})
 	if e != nil {
 		return e
 	}

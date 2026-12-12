@@ -57,9 +57,15 @@ type TerminalFiniteOverlapOwner struct {
 	AssignmentID     string `json:"assignment_id"`
 	AssignmentDigest string `json:"assignment_digest"`
 }
+type TerminalFiniteOverlapRenewal struct {
+	PredecessorRequestID string `json:"predecessor_request_id"`
+	ConsumedAssignmentID string `json:"consumed_assignment_id"`
+	RetiredOwnerID       string `json:"retired_owner_id"`
+}
 type TerminalFiniteOverlapApproval struct {
-	AcceptDuplicateExecution bool                         `json:"accept_duplicate_execution"`
-	Owners                   []TerminalFiniteOverlapOwner `json:"owners"`
+	AcceptDuplicateExecution bool                          `json:"accept_duplicate_execution"`
+	Owners                   []TerminalFiniteOverlapOwner  `json:"owners"`
+	Renewal                  *TerminalFiniteOverlapRenewal `json:"renewal,omitempty"`
 }
 type UnitRepairRequest struct {
 	SchemaVersion           int                            `json:"schema_version"`
@@ -100,6 +106,11 @@ func (r UnitRepairRequest) Validate() error {
 		p := r.TerminalFiniteOverlap
 		if !p.AcceptDuplicateExecution || len(p.Owners) == 0 || len(p.Owners) > MaxUnits || r.GrantAttempts != 0 || r.Minimum != nil || r.RequireExclusive {
 			return errors.New("terminal finite overlap requires exact owners, explicit duplicate-risk consent and no attempt/resource grant")
+		}
+		if q := p.Renewal; q != nil {
+			if !id(q.PredecessorRequestID) || !id(q.ConsumedAssignmentID) || !id(q.RetiredOwnerID) || q.PredecessorRequestID == r.RequestID {
+				return errors.New("invalid explicit terminal finite overlap renewal")
+			}
 		}
 		seen := map[string]bool{}
 		for _, owner := range p.Owners {

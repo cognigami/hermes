@@ -357,6 +357,11 @@ func TestControllerApplicationStartupIdentitiesAndValidatorArguments(t *testing.
 			var exit error
 			stopMain := func() {
 				once.Do(func() {
+					// These fixture-owned clients outlive the joined worker. Close
+					// unused/background-dial connections before server shutdown,
+					// including the failure-cleanup path, not only in later cleanups.
+					operator.HTTP.CloseIdleConnections()
+					worker.HTTP.CloseIdleConnections()
 					_ = command.Process.Signal(syscall.SIGTERM)
 					select {
 					case exit = <-done:

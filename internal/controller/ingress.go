@@ -189,11 +189,26 @@ func ingressOutputIntent(tx *sql.Tx, a contracts.Assignment, digest string, size
 // claimIngress couples slot count, policy snapshot, output envelope and permanent
 // intent in one short transaction. There is never SQL/authority locking over IO.
 func (c *Controller) claimIngress(ctx context.Context, assignmentID, digest string, size int64, publish bool) (func() error, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	observed, e := platform.ObserveResources(c.cfg.Root)
 	if e != nil {
 		return nil, e
 	}
-	tx, e := c.db.BeginTx(ctx, nil)
+	// Waiting for the sole connection still honors the original caller/root
+	// cancellation. Once admitted, this short metadata transaction belongs to
+	// the already registered authority WG and controller lifetime, not IO's
+	// caller cancellation. Close can still cancel/join it; no uncancelable wait.
+	connection, e := c.db.Conn(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer connection.Close()
+	if e = ctx.Err(); e != nil {
+		return nil, e
+	}
+	tx, e := connection.BeginTx(c.lifetime, nil)
 	if e != nil {
 		return nil, e
 	}
@@ -325,6 +340,11 @@ func (c *Controller) BeginArtifactTransfer(ctx context.Context, assignmentID str
 		finish()
 		return nil, nil, e
 	}
+	if err := derived.Err(); err != nil {
+		releaseErr := release()
+		finish()
+		return nil, nil, errors.Join(err, releaseErr)
+	}
 	var once sync.Once
 	return derived, func() {
 		once.Do(func() {
@@ -364,6 +384,9 @@ func (c *Controller) PublishArtifact(ctx context.Context, digest string, size in
 			result = errors.Join(result, release())
 		}
 	}()
+	if e = derived.Err(); e != nil {
+		return e
+	}
 	if e = c.store.Publish(derived, digest, size, src); e != nil {
 		// Unremoved private scratch may be a distinct retained copy. Keep its
 		// exact approved temporary hold until exclusive-owner startup cleanup.

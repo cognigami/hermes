@@ -151,6 +151,8 @@ func (c *Controller) IssueStandingKaggleCPU(ctx context.Context, cfg ManagedConf
 		return empty, err
 	}
 	key := standingCPURequestKey(r)
+	c.managedMu.Lock()
+	defer c.managedMu.Unlock()
 	body, err := c.mutate(ctx, "managed-standing-kaggle-cpu4", key, input, func(tx *sql.Tx) (any, error) {
 		if err := validateStandingCPUSequence(tx, r, approvalDigest); err != nil {
 			return nil, err

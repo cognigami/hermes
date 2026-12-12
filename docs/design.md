@@ -118,6 +118,7 @@ Use SQLite on a supported local filesystem for small records and transactions; s
   is not a published artifact: an exclusive store owner may remove its reserved temporary files
   after establishing the previous publisher process is gone, before new publishers start. This does
   not establish application/validator child quiescence or authorize reassignment.
+- Controller transfer admission waits for its connection under original caller cancellation, then owns its short local metadata transaction on the existing controller lifetime/WG. Caller cancellation cannot auto-rollback an already entered admission; authority Close still cancels/joins it. Original IO/release contexts remain cancellation-bound, and a canceled admitted request releases its temporary hold without starting provider IO or reading publication bytes. No SQL error classification, external rights or budgets are relaxed.
 - Acceptance is one transaction inserting the unique `(run_id, unit_id)` record and advancing dependency/readiness metadata. Persist validator identity and its decision. Do not rerun validation after acceptance during ordinary recovery.
 
 The state root is the authoritative failure domain. If it is lost, Hermes does not claim that a worker spool reconstructs the entire controller. Manual restore/move must first establish the old controller cannot act and reconcile agents; restoring an old database snapshot while workers run is not a supported automatic recovery path. Backup/restore procedures are a separate prerequisite for a deployment promising machine-loss recovery.
@@ -640,6 +641,53 @@ If the original start cutoff expires while a CPU owner is still durably `sealed`
 Stopped-root preparation administration uses the existing exclusive controller authority lock and local child-quiescence proof, without starting a controller, restoring services, creating a root, migrating SQLite or initializing the artifact store. It accepts only an existing supported schema. Bounded keyset inventory exposes original owner/bundle identity, phase, an inspection token and upload index/path/digest/size/progress/handle-presence/HTTPS-origin metadata, never private tokens or complete upload URLs. The one permitted CAS read is the original digest/size-pinned input-manifest metadata (at most1MiB); application/runtime/scientific payloads are not opened. Mutations also reject any retained active managed operation rather than clearing it on the assumption that stopping the controller completed it.
 
 An explicitly approved upload cancellation consumes exactly one retained original started/incomplete resumable-upload handle internally. It requires the original validated checkpoint/manifest and the same positive pre-submit proof used for retirement, a matching inspection token and explicit origin/index selection. It sends one bounded unauthenticated DELETE to that original approved Google upload URL, without redirect, probe, PUT, replacement, retry or provider credentials. A durable intent in the existing request journal precedes the effect; per-original-owner/upload-slot accounting prevents another request ID from bypassing an unresolved intent. A same-body replay returns its recorded outcome without network I/O. Only observed HTTP499 with clean response consumption/Close acknowledges cancellation; other statuses, failures and lost replies stay uncertain. Neither acknowledgment nor uncertainty changes the checkpoint, proves non-submission, or releases ownership. This is upload cancellation, not notebook termination.
+
+### Managed preparation handoff and scoped administration
+
+The controller may start with managed admission closed (`--managed-preparation-closed`). This
+single conservative gate pauses **all managed advancement, including collection**, and fresh CPU
+seals; it does not stop native assignments/validation, revoke issued rights or close lower artifact
+ingress. An already admitted managed action owns its complete setup/provider/nested IO/checkpoint/
+finish/deferred-release lifetime and is counted until it returns. Closing admission never cancels
+that action or prevents its remaining original nested IO. Fresh direct/standing seals hold the same
+admission fence through commit; cached original-request replay remains a lookup. Idle service loops
+and nested transfers do not create extra action admissions. Closed plus zero admitted actions is
+**managed-action drain**, not whole-root/local-child/provider-execution quiescence. Existing root
+Close still cancels/joins other owned IO before releasing authority.
+
+Normal operator-mTLS admission status/control is current-process generation and monotone-revision
+bound. `closed` must be explicitly present, including for resume; a missing/null field cannot mean
+false. Idempotent replay of the latest exact control does not advance revision, while a delayed
+control cannot undo a later revision or act on a replacement controller generation. Admission is
+in-process, not another durable scheduler/queue; recovery startup must explicitly request closed
+mode. The old binary cannot bootstrap this capability into itself. First activation requires an
+independently established safe seam or separately approved one-time local cancellation/stop that
+retains interrupted input effects as unknown. No process/VM/upload termination is inferred.
+
+An exact-owner live preparation projection reuses the bounded original metadata proof and exposes
+only safe upload/create/progress flags, origin-only handle presence, inspection token and admission
+status. It reads the verified small original input manifest, not scientific/runtime/source bytes;
+no tokens, capability URLs, bodies or raw checkpoint are returned. Inspection can report blockers
+while an operation is active. Live retirement requires closed/drained admission held through the
+entire existing proof/mutation commit against resume, fresh seals and claims. It retains exact
+original bundle/member/no-submit/receipt/grant/report/final/candidate/charge/reservation checks and
+refuses current-instance active operations or target-bound uncertain children. A prior-instance Go
+operation marker may use only the existing metadata-only local recovery, never a combined new claim
+through the closed gate. An old validator is positively unrelated only when its retained candidate
+resolves to a nonmember assignment; missing/unresolved bindings and unsupported continuation roles
+conservatively block retirement. Positively unrelated unproven children remain charged and untouched.
+Generic offline root-quiescence and SDK proof gates are unchanged. Upload history/unknown effects remain
+retained; this is neither upload cancellation nor permission to replay Stage effects.
+
+After a positively proven operator pre-submit retirement refunds an exact consumed replacement,
+its explicit overlap permission remains consumed. Only a **new** exact `unit-repair` risk consent
+may renew it: bind the predecessor request/consumed assignment/retired owner and the persisted exact
+`cpu_operator_abandoned_pre_submit` plus refunded charge. Recheck current spec/token/original owner
+pins/readiness/candidate absence, with unchanged original used/allowed numerical attempts and grant0.
+Keep all predecessor approval snapshots and request/witness/retirement/charge history. Generic SDK
+no-start refunds/expiry do not renew consent or restore automatic429 fallback; the qualified clean
+capacity-refusal exception remains distinct. No new scientific identities, resource allowance or
+retry budget is created. Normal fresh seals still obey the configured assignment cap and capacity.
 
 Separately, explicit operator abandonment may close an original bounded **or clockless** preparation as `cpu_operator_abandoned_pre_submit`. It reuses the original sealed-bundle/member/no-submit/reservation/refund proof and additionally requires the original exact unrefunded unit-charge records. It rejects submitting/legacy-unresolved owners, execution hints and contradictory receipts/grants/reports/candidates/finals/ACKs. Cancellation evidence is neither required nor sufficient. One fenced idempotent metadata transaction records the honest distinct closure/evidence, refunds the exact never-admitted charges once and releases only that owner's member/resource/slot accounting. Accepted results, original manifests, private input checkpoints, source pins and history remain unchanged; no deadline, SDK final, data loss, provider terminal state or complete collection is fabricated. These commands neither plan replacement work nor reset standing seal counters or original rights. Operating records and the bounded discovery/cancellation/separate-retirement procedure are in [development](development.md#stopped-pre-submit-preparation-recovery).
 

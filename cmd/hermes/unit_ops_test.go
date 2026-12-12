@@ -34,17 +34,20 @@ func TestPerryUnitCLIStatusEscapesIdentityAndUsesNormalRoutes(t *testing.T) {
 	}
 }
 func TestPerryUnitCLIMutationsPreserveExactRequests(t *testing.T) {
-	for _, mode := range []string{"unit-repair", "validation-retry", "terminal-finite-overlap"} {
+	for _, mode := range []string{"unit-repair", "validation-retry", "terminal-finite-overlap", "terminal-finite-renewal"} {
 		t.Run(mode, func(t *testing.T) {
 			command := mode
-			if mode == "terminal-finite-overlap" {
+			if mode == "terminal-finite-overlap" || mode == "terminal-finite-renewal" {
 				command = "unit-repair"
 			}
 			status := contracts.UnitStatus{SchemaVersion: 1, RunID: "run", UnitID: "unit", SpecDigest: contracts.Hash([]byte("unit")), InspectionToken: contracts.Hash([]byte("inspection"))}
 			repair := contracts.UnitRepairRequest{SchemaVersion: 1, RequestID: "same-request", RunID: status.RunID, UnitID: status.UnitID, SpecDigest: status.SpecDigest, ExpectedInspectionToken: status.InspectionToken, GrantAttempts: 1, Reason: "operator bounded retry"}
-			if mode == "terminal-finite-overlap" {
+			if mode == "terminal-finite-overlap" || mode == "terminal-finite-renewal" {
 				repair.GrantAttempts = 0
 				repair.TerminalFiniteOverlap = &contracts.TerminalFiniteOverlapApproval{AcceptDuplicateExecution: true, Owners: []contracts.TerminalFiniteOverlapOwner{{AssignmentID: "original-finite", AssignmentDigest: contracts.Hash([]byte("original-assignment"))}}}
+			}
+			if mode == "terminal-finite-renewal" {
+				repair.TerminalFiniteOverlap.Renewal = &contracts.TerminalFiniteOverlapRenewal{PredecessorRequestID: "prior-consent", ConsumedAssignmentID: "retired-assignment", RetiredOwnerID: "retired-owner"}
 			}
 			var request any = repair
 			if command == "validation-retry" {

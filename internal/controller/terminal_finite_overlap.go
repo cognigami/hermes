@@ -18,9 +18,13 @@ type terminalFiniteBinding struct {
 	Source                                                contracts.Artifact
 }
 type terminalFiniteApproval struct {
-	RequestID, SpecDigest      string
-	AttemptsUsed, AttemptLimit int
-	Bindings                   []terminalFiniteBinding
+	RequestID, SpecDigest         string
+	AttemptsUsed, AttemptLimit    int
+	Bindings                      []terminalFiniteBinding
+	PredecessorRequestID          string                  `json:",omitempty"`
+	PredecessorConsumedAssignment string                  `json:",omitempty"`
+	RetiredOwnerID                string                  `json:",omitempty"`
+	Previous                      *terminalFiniteApproval `json:",omitempty"`
 }
 
 // A direct operator demand may finish an independent active run. If the run is
@@ -121,7 +125,7 @@ func terminalFiniteOverlapUsable(tx *sql.Tx, run, unit string) (terminalFiniteAp
 }
 
 func (c *Controller) approveTerminalFiniteOverlap(tx *sql.Tx, r contracts.UnitRepairRequest, current contracts.UnitStatus) (any, error) {
-	if current.TerminalFiniteOverlapRequest != "" || current.AcceptedCandidate != "" || current.CandidateCount != 0 || len(current.Owners) == 0 || current.AttemptsUsed < 1 || current.AttemptsUsed >= current.AttemptLimit {
+	if (current.TerminalFiniteOverlapRequest != "" && r.TerminalFiniteOverlap.Renewal == nil) || (current.TerminalFiniteOverlapRequest == "" && r.TerminalFiniteOverlap.Renewal != nil) || current.AcceptedCandidate != "" || current.CandidateCount != 0 || len(current.Owners) == 0 || current.AttemptsUsed < 1 || current.AttemptsUsed >= current.AttemptLimit {
 		return nil, ErrUnitRepairUnsafe
 	}
 	if demand, err := terminalFiniteDemand(tx, r.RunID, r.UnitID); err != nil || !demand {
@@ -146,8 +150,22 @@ func (c *Controller) approveTerminalFiniteOverlap(tx *sql.Tx, r contracts.UnitRe
 			return nil, ErrUnitRepairUnsafe
 		}
 	}
-	approval := terminalFiniteApproval{r.RequestID, r.SpecDigest, current.AttemptsUsed, current.AttemptLimit, bindings}
-	if _, err = tx.Exec("INSERT INTO terminal_finite_overlap(run_id,unit_id,request_id,manifest) VALUES(?,?,?,?)", r.RunID, r.UnitID, r.RequestID, encoded(approval)); err != nil {
+	approval := terminalFiniteApproval{RequestID: r.RequestID, SpecDigest: r.SpecDigest, AttemptsUsed: current.AttemptsUsed, AttemptLimit: current.AttemptLimit, Bindings: bindings}
+	if renewal := r.TerminalFiniteOverlap.Renewal; renewal != nil {
+		if err := validateTerminalOverlapRenewal(tx, r, current, &approval); err != nil {
+			return nil, err
+		}
+		approval.PredecessorRequestID = renewal.PredecessorRequestID
+		approval.PredecessorConsumedAssignment = renewal.ConsumedAssignmentID
+		approval.RetiredOwnerID = renewal.RetiredOwnerID
+		if len(encoded(approval)) > contracts.MaxMetadataBytes {
+			return nil, ErrUnitRepairUnsafe
+		}
+		_, err = tx.Exec("UPDATE terminal_finite_overlap SET request_id=?,manifest=?,consumed_assignment=NULL WHERE run_id=? AND unit_id=? AND request_id=? AND consumed_assignment=?", r.RequestID, encoded(approval), r.RunID, r.UnitID, renewal.PredecessorRequestID, renewal.ConsumedAssignmentID)
+	} else {
+		_, err = tx.Exec("INSERT INTO terminal_finite_overlap(run_id,unit_id,request_id,manifest) VALUES(?,?,?,?)", r.RunID, r.UnitID, r.RequestID, encoded(approval))
+	}
+	if err != nil {
 		return nil, err
 	}
 	var pkg string

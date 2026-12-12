@@ -1,6 +1,8 @@
 package contracts
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"strings"
@@ -16,14 +18,18 @@ type PreparationInventory struct {
 }
 
 type PreparationOwner struct {
-	OwnerID         string              `json:"owner_id"`
-	BundleID        string              `json:"bundle_id"`
-	BundleDigest    string              `json:"bundle_digest"`
-	Phase           string              `json:"phase"`
-	InspectionToken string              `json:"inspection_token"`
-	CanRetire       bool                `json:"can_retire"`
-	Blocker         string              `json:"blocker,omitempty"`
-	Uploads         []PreparationUpload `json:"uploads"`
+	OwnerID              string              `json:"owner_id"`
+	BundleID             string              `json:"bundle_id"`
+	BundleDigest         string              `json:"bundle_digest"`
+	Phase                string              `json:"phase"`
+	InspectionToken      string              `json:"inspection_token"`
+	CanRetire            bool                `json:"can_retire"`
+	Blocker              string              `json:"blocker,omitempty"`
+	Uploads              []PreparationUpload `json:"uploads"`
+	DatasetCreateStarted bool                `json:"dataset_create_started"`
+	CreateAcknowledged   bool                `json:"create_acknowledged"`
+	OperationRevision    int64               `json:"operation_revision"`
+	OperationState       string              `json:"operation_state"`
 }
 
 type PreparationUpload struct {
@@ -72,15 +78,78 @@ type PreparationCancelResult struct {
 	ReasonCode               string `json:"reason_code,omitempty"`
 }
 
+type ManagedPreparationStatus struct {
+	SchemaVersion    int    `json:"schema_version"`
+	Generation       string `json:"generation"`
+	Revision         int64  `json:"revision"`
+	Closed           bool   `json:"closed"`
+	ActiveOperations int    `json:"active_operations"`
+	Drained          bool   `json:"drained"`
+	Scope            string `json:"scope"`
+}
+
+func (s ManagedPreparationStatus) Validate() error {
+	if s.SchemaVersion != 1 || !id(s.Generation) || s.Revision < 0 || s.ActiveOperations < 0 || s.Drained != (s.Closed && s.ActiveOperations == 0) || s.Scope != "all_managed_advancement_and_fresh_cpu_seals" {
+		return errors.New("invalid managed preparation status")
+	}
+	return nil
+}
+
+type ManagedPreparationControl struct {
+	SchemaVersion    int    `json:"schema_version"`
+	RequestID        string `json:"request_id"`
+	Generation       string `json:"generation"`
+	ExpectedRevision int64  `json:"expected_revision"`
+	Closed           *bool  `json:"closed"`
+}
+
+func (r *ManagedPreparationControl) UnmarshalJSON(data []byte) error {
+	type plain ManagedPreparationControl
+	var value plain
+	if err := Decode(bytes.NewReader(data), &value); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if raw, ok := fields["expected_revision"]; !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return errors.New("expected_revision is required")
+	}
+	result := ManagedPreparationControl(value)
+	if err := result.Validate(); err != nil {
+		return err
+	}
+	*r = result
+	return nil
+}
+func (r ManagedPreparationControl) Validate() error {
+	if r.SchemaVersion != 1 || !id(r.RequestID) || !id(r.Generation) || r.ExpectedRevision < 0 || r.Closed == nil {
+		return errors.New("invalid managed preparation control")
+	}
+	return nil
+}
+
+type PreparationInspection struct {
+	SchemaVersion int                      `json:"schema_version"`
+	Admission     ManagedPreparationStatus `json:"admission"`
+	Owner         PreparationOwner         `json:"owner"`
+}
+
 type PreparationRetireRequest struct {
 	SchemaVersion           int    `json:"schema_version"`
 	RequestID               string `json:"request_id"`
 	OwnerID                 string `json:"owner_id"`
 	ExpectedInspectionToken string `json:"expected_inspection_token"`
 	Reason                  string `json:"reason"`
+	ManagedGeneration       string `json:"managed_generation,omitempty"`
+	ManagedRevision         *int64 `json:"managed_revision,omitempty"`
 }
 
 func (r PreparationRetireRequest) Validate() error {
+	if (r.ManagedGeneration != "" || r.ManagedRevision != nil) && (!id(r.ManagedGeneration) || r.ManagedRevision == nil || *r.ManagedRevision < 0) {
+		return errors.New("invalid managed preparation retirement fence")
+	}
 	if !validPreparationRequest(r.SchemaVersion, r.RequestID, r.OwnerID, r.ExpectedInspectionToken, r.Reason) {
 		return errors.New("invalid preparation retirement request")
 	}
