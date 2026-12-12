@@ -12,7 +12,6 @@ import (
 	"io"
 	"log"
 	"sync"
-	"time"
 )
 
 var ErrInvalidArtifact = errors.New("invalid artifact publication")
@@ -303,10 +302,11 @@ func (c *Controller) claimIngress(ctx context.Context, assignmentID, digest stri
 	var releaseErr error
 	release := func() error {
 		once.Do(func() {
-			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_, releaseErr = c.db.ExecContext(cleanup, "DELETE FROM ingress_transfers WHERE id=? AND instance=?", id, c.instance)
-			<-c.transferSlots
+			releaseErr = c.finishOwnedCleanup(ctx, func(metadata context.Context) error {
+				defer func() { <-c.transferSlots }()
+				_, err := c.db.ExecContext(metadata, "DELETE FROM ingress_transfers WHERE id=? AND instance=?", id, c.instance)
+				return err
+			})
 		})
 		return releaseErr
 	}

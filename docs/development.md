@@ -188,6 +188,16 @@ validation, not release of the old claim. The normal validation loop remains ser
 adapters share the helper slots. Restarting with an unchanged exact historical bootstrap policy
 honors a newer persisted policy head; historical revision contents must not be edited.
 
+A `reserved_never_launched` claim is different: the live owner can finish its real pre-start
+cleanup, and a normal same-root restart after stopping/joining the previous controller clears
+only previous-instance `started=false` claims and their proven scratch. Already-started unproven
+claims stay charged. Do not edit counters or infer exit from a cleanup timeout. Positive no-start,
+actual failed-Start and returned-IO cleanup now survives ordinary metadata contention on the
+existing controller-owned lifetime; canceled callers return boundedly while pending cleanup stays
+owned. Authority shutdown cancels/joins that work and leaves interrupted charges for normal safe
+startup handling. This is not permission to clear a started unknown child or to retry a candidate
+whose ordinary validation attempts remain. See [artifact cleanup](#artifact-store-integration).
+
 ### Explicit terminal-finite missing-only overlap
 
 After explicit operator approval of possible duplicate computation, use the existing
@@ -523,6 +533,16 @@ The fixture accepts only its small synthetic files (at most 1 MiB). It writes cl
 ## Artifact-store integration
 
 The local store in `internal/artifacts` exposes `New(root,maxSize)`, `Publish(ctx,digest,size,reader)`, `Contains(digest,size)` and `Open(digest)`. The parent directory of the store root must already exist on a trusted local filesystem. Only successful publication (verified bytes, no-replace publication and sync) permits committing metadata references. Construct the store under its controller/agent root authority before any publisher starts: reopening then discards only reserved regular ingress scratch from the previous, stopped publisher process. Cleanup enumerates names in batches once at open, never reads/hashes canonical payloads or scans on each admission. Unexpected objects in that private temporary namespace fail closed. `Publish` returning `artifacts.ErrIngressCleanup` means private scratch could not be removed: keep its affected transfer/storage reservation until successful exclusive reopen, even if a canonical blob exists. Canonical blobs, including unreferenced ones, remain retained; this is not garbage collection or proof that application children stopped. `Contains` is a metadata-only lookup, not a full rehash or proof that a concurrent publication has completed its directory sync. The controller must persist successful `Publish` outcomes before allowing new metadata references; mere path visibility is insufficient. The store has concurrency, invalid-input and ordinary reader-failure tests and a focused correctness review. Additional tests inject file/directory-sync errors and terminate a child process after file sync, after no-replace linking, and after directory sync before return; retry must preserve complete bytes and succeed without replacement. These exercise process-loss boundaries, not power loss or filesystem failure certification. The controller transaction/acknowledgment boundary is exercised separately by the connected integration tests below. See tests beside that package.
+
+Returned transfer IO and successful temporary-scratch cleanup are required before releasing a
+transfer hold. Its metadata release now shares the existing joined controller lifetime rather
+than a one-shot five-second helper deadline: ordinary connection contention can delay release,
+not discard it. Caller cancellation remains bounded; active IO and any queued cleanup are still
+canceled/joined before authority release. Actual cleanup/metadata errors leave conservative holds.
+Normal exclusive-owner startup removes old Go-transfer rows only after previous-controller stop
+and artifact-store scratch recovery; permanent output intents are not cleared into invented data.
+The same lifetime governs positive never-started/failed-Start controller-child cleanup. There is
+no retry queue, watchdog, owner override or new cleanup command.
 
 ## Controller efficiency acceptance
 

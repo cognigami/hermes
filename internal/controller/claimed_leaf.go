@@ -12,15 +12,7 @@ func runClaimedLeaf(ctx context.Context, claim *ChildClaim, cmd *exec.Cmd) (resu
 	attempted := false
 	defer func() {
 		if !attempted {
-			cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			e := claim.CancelBeforeStart(cleanup)
-			if e == nil {
-				e = claim.CleanupScratch(cleanup)
-			}
-			if e != nil {
-				resultErr = errors.Join(resultErr, e)
-			}
+			resultErr = errors.Join(resultErr, claim.cleanupBeforeStart(ctx))
 		}
 	}()
 	// Only explicit resource/thread hints may be added; never inherit controller credentials.
@@ -38,13 +30,7 @@ func runClaimedLeaf(ctx context.Context, claim *ChildClaim, cmd *exec.Cmd) (resu
 	}
 	attempted = true
 	if e := cmd.Start(); e != nil {
-		proof, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		bookkeeping := claim.ObserveStartFailure(proof, cmd, e)
-		if bookkeeping == nil {
-			bookkeeping = claim.CleanupScratch(proof)
-		}
-		return errors.Join(e, bookkeeping)
+		return errors.Join(e, claim.cleanupFailedStart(ctx, cmd, e))
 	}
 	type exit struct{ wait, bookkeeping error }
 	done := make(chan exit, 1)

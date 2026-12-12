@@ -269,6 +269,16 @@ metadata connection must not discard positive exit evidence. Cancellation still 
 invocation's existing wait for the child; its owner can finish persisting a later observed exit.
 An actual metadata-write failure or controller loss still preserves uncertainty. This does not
 recover evidence already discarded by an older owner, and restart alone cannot clear that claim.
+Positive **never-started**, actual failed-`Cmd.Start` and returned-transfer cleanup likewise cannot
+expire while waiting for the metadata connection. These paths use the existing joined controller
+operation lifetime, independent of caller cancellation, rather than shared one/five-second cleanup
+deadlines. Caller cancellation keeps the existing short owned-work join bound; a pending cleanup
+remains owned in process until metadata completion or authority shutdown. `Close` cancels and joins
+that metadata work before root release, so it does not synchronously wait forever on a connection
+held by a canceled caller. Interrupted or genuinely failed metadata writes remain conservatively
+charged; a bound expiring is never cleanup proof. Transfer release still requires returned IO and
+successful temporary-scratch cleanup; active IO is still joined before authority release. These
+paths do not alter post-`Wait` exit evidence, validator/scientific limits, attempts or refunds.
 
 Known input bytes are admission demand, not free preparation. The controller's metadata-only cold floor includes twice the deduplicated input/preparation artifacts plus known package/unit JSON; a prospective finite member union must fit an already approved profile. This is a lower bound, not an output/application-growth estimate or knowledge of warm host caches. The agent reserves exact missing cache, private-copy and metadata destinations before I/O. One cancellable host cache-acquisition guard prevents concurrent duplicate temporary copies; unverified canonical bytes are hashed only at that explicit acquisition boundary. Native free-space checks include outstanding unmaterialized reservations as well as unused allocation headroom, even when a repeated reservation adds zero logical bytes. Aggregate free-space pressure waits; an original per-assignment allocation shortage produces a no-start resource report/final and an actual sufficient future floor. This is software prewrite accounting, not a hard filesystem quota.
 

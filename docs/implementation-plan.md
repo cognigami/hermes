@@ -51,6 +51,24 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Positive no-child and returned-transfer cleanup under metadata contention
+
+The operator authorized bounded upstream cleanup repair; the operational coordinator alone owns
+same-root recovery, resource changes, normal binary handoff and live study/provider actions.
+Hermes scope is source, synthetic regressions, lint, authoritative documentation and fresh review.
+The coordinator explicitly agreed to the normal `dist/local` qualification build after focused
+source proof; deployment/reload still requires fresh review and remains coordinator-only. Preserve the
+original unproven started-child claim, all attempts/results/rights and independent scientific
+limits. Reported live cleanup/capacity symptoms motivate these regressions, not a proven sole
+cause of collection or validation stalls.
+
+| Slice | State |
+| --- | --- |
+| Confirmed defects | Synthetic old source loses actual never-started cleanup after1s in leaf/invoke paths and returned store-GET release after5s; canceled callers also block on those deadlines. Both regressions fail with retained durable rows/scratch before the fix |
+| Minimal cleanup repair | Known no-start/actual failed-Start/returned-IO cleanup uses the existing joined controller operation lifetime, carrying proof through connection contention; caller cancellation keeps a bounded return, authority shutdown cancels/joins queued metadata, interrupted errors remain charged. Continuation staging uses the same no-start path. No persistent machinery, post-Wait change, unknown-exit override or attempt/refund change |
+| Qualification | Final normal build3.2s (`1797089848659`), scoped gofmt/repo vet1.3s (`1797089860596`) and expanded focused checks PASS38.408s. Fresh independent read-only integrated review CLEAR; reviewer cleanup/old-Wait/validator-cancel focus PASS19.111s and active-IO/Close/GET/cleanup-failure/workflow-adapter focus PASS6.383s. One normal full `test` gate (`1797089977859`) PASS7m45s, exit0: controller450.147s, controller-command25.450s, agent69.030s, operator-command13.017s, agent-command1.455s and staged-workflow6.045s fresh; remaining packages cached successes/no tests. Prior intermittent HTTP429/sql.ErrTxDone command failure did not recur; no cause/fix inference. No live qualification or exact live-cause claim |
+| Safe existing recovery | Normal restart clears only prior-instance never-started children and dead Go-transfer rows/proven scratch; original started/unproven children and permanent ingress intents remain. Live recovery/deployment belongs to the coordinator |
+
 ## Explicit terminal-finite missing-only recovery and prospective CPU packet cap
 
 The operator explicitly approved possible duplicate computation for missing-only recovery within

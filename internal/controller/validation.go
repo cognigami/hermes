@@ -239,15 +239,7 @@ func (c *Controller) invoke(ctx context.Context, v contracts.Candidate, manifest
 	started := false
 	defer func() {
 		if !started {
-			cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			e := claim.CancelBeforeStart(cleanup)
-			if e == nil {
-				e = claim.CleanupScratch(cleanup)
-			}
-			if e != nil {
-				resultErr = errors.Join(resultErr, e)
-			}
+			resultErr = errors.Join(resultErr, claim.cleanupBeforeStart(ctx))
 		}
 	}()
 	if e = claim.ReserveScratch(ctx, relative, minimum.SpoolBytes); e != nil {

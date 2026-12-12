@@ -260,13 +260,7 @@ func (c *Controller) invokeWorkflowAdapter(ctx context.Context, a approvedWorkfl
 	relative := "continuation-" + claim.id
 	// Before Start, cancellation proves no child; use the shared claim cleanup.
 	cancelUnstarted := func(cause error) error {
-		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		err := claim.CancelBeforeStart(cleanup)
-		if err == nil {
-			err = claim.CleanupScratch(cleanup)
-		}
-		return errors.Join(cause, err)
+		return errors.Join(cause, claim.cleanupBeforeStart(ctx))
 	}
 	if err = ctx.Err(); err != nil {
 		return out, cancelUnstarted(err)
