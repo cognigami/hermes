@@ -2136,7 +2136,82 @@ The S12 CPU-service extension also projects a download request from a current, e
 
 Manual and automatic requests retain the same legacy download identity. For an otherwise identical binding, the first recorded advisory reason and human state are preserved. A different source or destination remains a visible conflict; automatic notification does not silently replace an operator's chosen destination.
 
-A human/tool may monitor the file and change `human_state` from `outstanding` to `downloaded` or `resolved`, preserving its other fields. Those states are advisory: they do not prove ingress, acceptance, a final or slot release. Retrieve the specified **version**, preserving the original finite saved-output layout, then use ordinary `hermes [TLS flags] finite-import DESTINATION_DIR`. Existing identity, digest, resource, final and application-validation rules still apply. A download marker cannot authorize recomputation of missing work.
+A human/tool may monitor the file and change `human_state` from `outstanding` to `downloaded` or `resolved`, preserving its other fields. Those states are advisory: they do not prove ingress, acceptance, a final or slot release. Retrieve the specified **version**, preserving the original finite saved-output layout, then use ordinary `hermes [TLS flags] finite-import OUTPUT_DIRECTORY`. Existing identity, digest, resource, final and application-validation rules still apply. A download marker cannot authorize recomputation of missing work.
+
+##### Explicit original-version archive retrieval
+
+After a separately authorized finite retrieval release, select **one download action** (not a
+cancellation) from the existing private local file:
+
+```sh
+dist/local/hermes [TLS flags] download-output ACTION_FILE ACTION_ID LIMITS.json
+# Only after successful retrieval, separately invoke ordinary import:
+dist/local/hermes [TLS flags] finite-import COMPLETED_PUBLICATION_DIRECTORY
+```
+
+This command does not import, start work, resolve advisory actions, release owners or change attempts.
+The action file/destination must be accessible to the current operator account under the existing
+private-file/directory rules; a controller-account file is not automatically copied to a workstation.
+The command rereads original owner/bundle metadata, rejects changed source/execution bindings and
+uses operator-mTLS `POST /v1/managed-sessions/{id}/output-archive`. Controller credentials stay in the
+existing frozen protected configuration. The **numeric original execution version**, not the plain
+unversioned notebook-page URL, selects `DownloadKernelOutput`; the archive request omits `filePath`.
+No latest lookup, setup, source regeneration or provider-operation retry is introduced.
+
+`LIMITS.json` requires all fields below. These numbers are a **synthetic illustration only**, not
+R1 approval or production defaults:
+
+```json
+{"schema_version":1,"max_archive_bytes":1073741824,"max_expanded_bytes":4294967296,"max_entries":10000,"timeout_seconds":600}
+```
+
+Approve actual whole-archive limits before a real retrieval. `max_archive_bytes` counts original
+archive entity bytes with identity HTTP encoding; `max_expanded_bytes` bounds all decompressed
+payloads (including ignored working files), and also TAR headers/PAX/padding. `max_entries` counts
+**all logical file/directory entries**, including those outside the publication subtree; structural
+TAR extension headers consume the decoded-byte budget rather than an extra logical-entry count.
+`timeout_seconds` covers this invocation's retrieval/extraction, not execution rights or a renewed
+assignment clock. The existing frozen provider-client timeout also remains in force. Budget local
+peak disk for the original archive **plus** selected extracted bytes/metadata, not one or the other.
+Per-artifact limits, per-file `http.max_output_bytes`, candidate-reference counts and member counts
+are not aggregate archive approval. No small fixed blob default is assumed; shared digests need not
+produce distinct files, and unrelated working bytes can dominate the archive.
+
+Supported content is single-disk ZIP Store/Deflate with base ZIP64, TAR and single-member gzip TAR.
+ZIP64 extensible data sectors, other codecs, encryption, links/devices/FIFOs/sparse forms and other
+unsupported features fail explicitly. A bounded central-directory walk precedes ZIP decoder
+allocation; every member, including ignored ones, is fully read for standard CRC/size checks. TAR
+requires two terminal zero blocks and aligned zero padding; gzip requires its footer/checksum and
+no concatenated/trailing raw bytes. Unsafe paths, duplicates, file/parent/type/case collisions,
+wrong original bundle, missing/truncated/corrupt data and any bound failure reject completion.
+
+The original pinned source supplies the **exact saved-root-relative publication prefix**. There is
+no guessed wrapper stripping, renamed metadata or fabricated bundle/final. Only canonical
+`bundle.json`, `candidates/`, `finals/`, `blobs/`, genuine `pending/<digest>` and the empty publication
+lock are allowed inside that subtree. Pending bytes stay pending; the lock proves no exit. Archive
+`ack.json` and unknown selected files are rejected: only subsequent ordinary import may obtain and
+persist genuine controller ACKs. Canonical metadata/payload bytes remain unchanged. Unrelated
+working entries are checked/accounted but never extracted. Missing candidates/finals remain missing;
+success does not assert complete collection, scientific acceptance or external termination.
+
+A fresh private `.hermes-download-*` stage retains the raw `notebook-output.archive`. Actual stream
+EOF **and** clean provider/controller response Close are required; the client requires the server's
+explicit completion trailer even if a partial byte prefix looks parseable. Failure/interruption
+emits no completed path and retains private staging for the operator; do not pass an incomplete
+stage to import. Success publishes `DESTINATION/ACTION_ID/` containing the unchanged raw archive and
+`publication/`, then prints schema-1 JSON with `archive`, `directory`, original identities and actual
+byte/entry counts. Use that returned **directory** for a separately authorized finite-import.
+Existing completed destinations are refused, not merged/overwritten. Serialize operator writes to
+that private destination. Saved raw archives may contain private unrelated working files; keep
+those bytes out of prompts/reviewer inputs/logs.
+
+Public official [kagglehub source](https://github.com/Kaggle/kagglehub/blob/main/src/kagglehub/http_resolver.py)
+provides the versioned archive transport candidate, not proof of private-version availability,
+current snapshot timing, emitted layout/format, new download origins or performance. Source/synthetic
+qualification does not authorize a real download, deployment, new provider job or input-packing probe.
+A real retrieval still needs its own original identity, actual aggregate inventory/budgets and finite
+operational release. Ordinary import may reupload already-ACKed payloads; it is not a benchmark to
+run automatically on an already accepted whole directory.
 
 #### Demand-blocked recovery and redundant cancellation requests
 

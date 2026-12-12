@@ -835,6 +835,47 @@ nonterminal external session is reported independently.
 
 `request-download OWNER_ID DESTINATION_DIR ACTION_FILE` creates or preserves a bounded operator-local advisory action from original verified execution/bundle/source and final-ACK metadata only. It contains a plain unsigned notebook-page URL, exact version, private local destination and human resolution state; unknown output inventory stays unknown. Full final ACKs suppress the action. Stable locking, strict private-file validation and atomic replacement preserve concurrent/other actions. It grants no provider execution, result acceptance, member release or retry authority. Human `downloaded`/`resolved` markers do not bypass ordinary finite import, integrity checks or validation. The command itself introduces no automatic trigger or server task ledger. The S12 service projection below adds an explicit clean-429 notification rule.
 
+#### Explicit original-version output archive retrieval
+
+`download-output ACTION_FILE ACTION_ID LIMITS.json` is an explicit companion to the advisory
+request, not an automatic collector/importer. It revalidates the original owner, sealed envelope,
+prepared-source digest and private execution reference. Operator-mTLS `POST
+/v1/managed-sessions/{id}/output-archive` proves the original pinned source/input/profile/submission
+binding and takes its saved-root-relative publication prefix without re-rendering or setup. The
+existing startup-frozen read-only CPU client supplies authentication and approved origins. A
+separate CPU archive operation requires the exact retained `KnownExecution`, sends its numeric
+version with **no filePath**, and reuses the authenticated API followed by one unauthenticated,
+cookie-free, no-follow approved HTTPS download. The unsigned notebook-page URL is not retrieval
+identity. No provider claim, observation/collection advancement or execution mutation occurs.
+
+Explicit whole-archive entity-byte, expanded-byte, all-logical-entry and transfer-time budgets are
+required; per-file artifact/output bounds do not imply aggregate allowance. Identity HTTP encoding
+keeps archive entity bytes distinct from decompression. Existing frozen provider transport bounds
+still apply. The proxy uses joined root transfer ownership and a completion trailer emitted only
+after actual EOF and clean independent Close; an apparently parseable prefix is insufficient.
+
+A fresh private operator stage retains the unmodified original archive. Content-detected single-disk
+ZIP (Store/Deflate, base ZIP64), TAR and single-member gzip TAR use bounded standard decoders;
+unsupported formats/features fail rather than trigger another route. ZIP central inventory is
+bounded before standard-reader allocation, with local/data/descriptor-region checks and full-member
+CRC/size consumption. TAR requires both terminal zero blocks and aligned zero tail; gzip requires
+its checksum/footer and raw EOF. Total decoded TAR framing/extension bytes also consume the expanded
+budget. All logical entries, including ignored working files, are checked for unsafe paths, links,
+unsupported types, sparse/encrypted forms, duplicates, parent/type/case collisions and resource
+bounds before selection. Only the exact original publication prefix is emitted, using exclusive
+regular-file creation; no path cleanup, wrapper guessing, archive permissions or link restoration.
+
+Selected names are limited to original `bundle.json`, canonical candidates/finals/blobs and genuine
+`pending/<digest>` plus the empty publication lock. Blob contents must match their filenames; the
+bundle envelope must equal the original. Pending bytes are never promoted, and the lock proves no
+quiescence. **Archive `ack.json` is rejected**: only ordinary finite-import may obtain/write trusted
+controller ACKs. Canonical metadata/payload bytes are preserved, not reconstructed. Only whole-archive
+success publishes an import-ready directory; failure retains private partial staging and emits no
+completed path. Completed destinations are never overwritten. The operator separately invokes
+ordinary finite-import/validation/ACK handling; no advisory marker, acceptance, final, ownership,
+attempt allowance or external accounting is changed by retrieval. This source/synthetic contract is
+not private-provider availability, live snapshot/layout, throughput or installed/live qualification.
+
 #### Advisory exact-owned Kaggle logs
 
 An explicit operator request may observe logs for an already verified exact private CPU

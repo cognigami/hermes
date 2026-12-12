@@ -19,7 +19,8 @@ const MaxManagedLogRecordBytes = contracts.MaxMessageBytes
 const MaxManagedLogBytes = contracts.MaxMetadataBytes
 const ManagedLogTimeout = 60 * time.Second
 
-// ManagedLogSource uses only frozen controller-local configuration. It must not
+// ManagedLogSource supplies the read-only CPU client for explicit logs and output
+// archive retrieval using frozen controller-local configuration. It must not
 // claim/advance an owner, stage input, publish/pin source or discover credentials.
 type ManagedLogSource func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error)
 
@@ -70,7 +71,7 @@ func (event ManagedLogEvent) Validate() error {
 // used. Source/input payloads and protected upload capabilities are not read.
 func (c *Controller) managedLogOwner(ctx context.Context, id string) (ManagedSession, error) {
 	var empty ManagedSession
-	tx, err := c.db.BeginTx(context.WithoutCancel(ctx), &sql.TxOptions{ReadOnly: true})
+	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return empty, err
 	}

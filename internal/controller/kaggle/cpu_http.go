@@ -654,6 +654,13 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 		FilePath      string `json:"filePath"`
 		VersionNumber int64  `json:"versionNumber"`
 	}{ref.Owner, ref.Slug, p.cfg.Source.Binding.PublicationPrefix + "/" + path, ref.Version}
+	return p.openOutputDownload(ctx, request, p.cfg.MaxOutputBytes, false)
+}
+
+// Both output forms use the same fixed RPC and one-hop, credential-free GET.
+// identityEncoding is required only for archive entity-byte accounting; ordinary
+// per-file output keeps its existing HTTP content-encoding behavior.
+func (p *CPUHTTP) openOutputDownload(ctx context.Context, request any, maximum int64, identityEncoding bool) (io.ReadCloser, error) {
 	response, e := p.api(ctx, "DownloadKernelOutput", request)
 	if e != nil {
 		return nil, e
@@ -674,6 +681,9 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	if e != nil {
 		return nil, &cpuTransportError{operation: "CPU output download request failed", cause: e}
 	}
+	if identityEncoding {
+		download.Header.Set("Accept-Encoding", "identity")
+	}
 	stream, e := p.client.Do(download)
 	if e != nil {
 		return nil, &cpuTransportError{operation: "CPU output download failed", cause: e}
@@ -681,10 +691,16 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	if stream.StatusCode != http.StatusOK {
 		return nil, errors.Join(&CPUHTTPError{Status: stream.StatusCode, RetryAfter: cpuRetry(stream.Header)}, cpuResponseCloseError(stream.Body.Close()))
 	}
-	if stream.ContentLength > p.cfg.MaxOutputBytes {
+	if identityEncoding {
+		encoding := strings.TrimSpace(stream.Header.Get("Content-Encoding"))
+		if stream.Uncompressed || len(stream.Header.Values("Content-Encoding")) > 1 || encoding != "" && !strings.EqualFold(encoding, "identity") {
+			return nil, errors.Join(errors.New("output archive requires identity HTTP content encoding"), cpuResponseCloseError(stream.Body.Close()))
+		}
+	}
+	if stream.ContentLength > maximum {
 		return nil, errors.Join(errors.New("output stream bound exceeded"), cpuResponseCloseError(stream.Body.Close()))
 	}
-	closer := &cpuOutputReader{body: stream.Body, remaining: p.cfg.MaxOutputBytes, cancelDone: make(chan struct{})}
+	closer := &cpuOutputReader{body: stream.Body, remaining: maximum, cancelDone: make(chan struct{})}
 	closer.stop = context.AfterFunc(ctx, func() { defer close(closer.cancelDone); closer.closeBody() })
 	return closer, nil
 }

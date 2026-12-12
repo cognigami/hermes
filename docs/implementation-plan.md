@@ -51,11 +51,39 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Original exact-version output archive retrieval
+
+The operator's forwarded OUTPUT-ARCHIVE brief authorizes source/synthetic work, normal qualification
+and independent review only. It does not authorize R1/provider downloads, live root/data access,
+process/control/deployment changes, additional numerical work or the separate input-packing probe.
+The handoff objective below is complete. The operational coordinator confirmed no conflicting
+normal `dist/local` commands/build/activation while this slice qualifies; running R1 stays unchanged.
+No aggregate R1 archive budget is approved: its existing4GiB transfer bound is per-file, and candidate
+references/shared blobs do not bound the whole working archive. All retrieval budgets are explicit
+caller inputs. Public official source confirms a transport candidate, not live provider behavior.
+
+| Slice | State |
+| --- | --- |
+| Exact original archive transport | Implemented separate CPU operation with exact KnownExecution, no filePath, existing frozen auth/one-hop redirect, identity HTTP encoding and explicit entity cap. Existing per-file behavior retained. Provider package PASS11s `1797112877181` |
+| Read-only controller stream | Implemented operator-mTLS original owner/bundle/source/input/profile/submission/prefix proof, existing read-only frozen client and joined transfer ownership; explicit complete trailer only after EOF plus clean Close. Synthetic route focus PASS0.953s |
+| Private operator retrieval/extraction | Implemented existing-action selection, mandatory aggregate/time limits, retained raw archive/private staging, bounded ZIP/baseZIP64/TAR/TGZ, global ignored-entry safety/accounting, exact original subtree/envelope/blob integrity and selected ACK refusal; no automatic import/action mutation. Corrected final operator/contracts/actions/provider focus PASS26s `1797114431418` |
+| Qualification/review | PASS: changed-source format/vet `1797114395114` and final liveness delta `1797115449442`; corrected normal build `1797115496252`2.7s; corrected full repository gate `1797115506027`7m29s (controller fresh438.096s, controller-command23.975s, agent66.552s). Independent assembled correctness/engineering/security review renewed CLEAR after the metadata-cancellation fix below. No live qualification claim |
+
+Initial focused gates `1797113917195`/`1797114092671` remain failed evidence: new test syntax/embedded
+Receipt construction, then the CLI fixture's two different randomized envelopes. Test fixtures were
+corrected; original identity checks were not weakened. The subsequent combined focus passed.
+Pre-fix build/full gate `1797114714581`/`1797114743763` also passed, but independent review then
+identified a reused read-only `managedLogOwner` acquisition detached from request/root cancellation.
+A sole-connection-held regression against the old code failed2.126s before releasing that connection;
+the minimal original-context read fix passed combined archive/log regressions3.459s, including caller
+cancel/deadline/controller Close while the connection remained held. No production timer or cleanup
+policy changed. The corrected build/full gate and renewed review above are the final qualification.
+
 ## Default closed-and-drained planned handoff
 
 Operator authority is source/synthetic implementation, documentation and qualification only; no
-study/provider/root access, lifecycle, deployment or live change is included. The next output-archive
-request is deferred until this objective is complete. Preserve normal compatible binaries/history;
+study/provider/root access, lifecycle, deployment or live change is included. This objective is complete; the next output-archive
+request is tracked separately above. Preserve normal compatible binaries/history;
 coordinate the normal qualification build with the operational coordinator.
 
 | Slice | State |

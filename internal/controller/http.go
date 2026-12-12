@@ -92,6 +92,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	if c.managedLogsRoute(w, r, operator, logSource) {
 		return
 	}
+	if c.managedOutputArchiveRoute(w, r, operator, logSource) {
+		return
+	}
 	if workflows && c.serveWorkflowHTTP(w, r, principal, approval) {
 		return
 	}

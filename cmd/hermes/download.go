@@ -46,7 +46,13 @@ func downloadActionFromMetadata(id, destination string, owner controller.Managed
 	return action, action.Validate()
 }
 func runDownloadCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
-	if len(args) == 0 || args[0] != "request-download" {
+	if len(args) == 0 {
+		return false, nil
+	}
+	if args[0] == "download-output" {
+		return true, runOutputArchiveCommand(ctx, client, args, out)
+	}
+	if args[0] != "request-download" {
 		return false, nil
 	}
 	if len(args) != 4 || args[1] == "" || len(args[1]) > 256 || strings.ContainsAny(args[1], "/\x00\r\n") {

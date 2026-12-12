@@ -8,8 +8,9 @@ import (
 	"hermes/internal/controller/kaggle"
 )
 
-// All clients/auth/config have already been frozen before this callback exists.
-// Unlike bind/setup, this path can never generate/pin source or stage input.
+// All clients/auth/config have already been frozen before this read-only client
+// factory exists. Explicit log and archive routes share it; unlike bind/setup,
+// this path can never generate/pin source or stage input.
 func cpuManagedLogSource(c *controller.Controller, entries []*cpuServiceEntry) controller.ManagedLogSource {
 	if len(entries) == 0 {
 		return nil
