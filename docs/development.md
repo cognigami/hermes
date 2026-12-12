@@ -1803,8 +1803,11 @@ use only separately authorized provider/operator procedures. Only the qualified 
 
 #### Live managed preparation drain and exact-owner recovery
 
-For recovery startup, add controller `--managed-preparation-closed`. Absence preserves normal
-startup behavior. **Closed also pauses managed collection/observation**, not just preparation;
+**Planned changes/reloads use the closed-and-drained handoff below, not a bare controller stop.**
+Future explicit managed closed/open intent survives same-root restart. With no retained intent,
+startup remains normally open; after explicit resume, ordinary unattended recovery remains open.
+Controller `--managed-preparation-closed` is still an explicit force-closed startup option, not a
+required extra step after a committed planned close. **Closed also pauses managed collection/observation**, not just preparation;
 native work/validation and lower artifact ingress remain available. It admits no fresh direct or
 standing CPU seals or new managed actions. Already admitted actions finish their entire original
 nested IO, checkpoints and normal finish uncanceled. Original request/ordinal replay remains a
@@ -1815,6 +1818,7 @@ Using the normal operator mTLS flags before the subcommand:
 ```sh
 dist/local/hermes [TLS flags] managed-preparation-status
 dist/local/hermes [TLS flags] managed-preparation-control CONTROL.json
+dist/local/hermes [TLS flags] managed-preparation-handoff CLOSE.json
 dist/local/hermes [TLS flags] preparation-inspect EXACT_ORIGINAL_OWNER_ID
 dist/local/hermes [TLS flags] preparation-retire RETIRE.json
 ```
@@ -1836,12 +1840,44 @@ Control is strict JSON; copy the current status generation/revision:
 
 `closed` and `expected_revision` are required (null/omission are rejected). Resume uses an explicit
 `closed:false`, fresh request ID and current generation/revision. The latest exact control replay
-is idempotent; stale generation/revision cannot undo a newer control. This state is local to the
-current process; always request closed startup for a recovery handoff. Introducing this capability
-into an older running binary is **not** itself a safe seam: independently establish a safe stop or
-obtain separate explicit one-time local cancellation/stop permission that retains interrupted
-input effects as unknown. Do not use PID absence, a clock, a released lock or this flag to clear
-unproven children or claim upload non-delivery. Only the coordinator/operator may activate/reload.
+is idempotent; stale generation/revision or superseded durable intent cannot undo a newer control.
+Only explicit intent persists; generation/revision/counts describe the current process. Historical
+process-local receipts are not migrated into intent. A boot flag can force closure even if the
+retained intent is open; leaving that explicit flag in supervisor argv intentionally forces closure
+on every boot.
+
+For a **planned handoff**, use this operator-serialized sequence:
+
+1. Read status; create `CLOSE.json` with its current generation/revision, a fresh request ID and
+   `closed:true`. Run `managed-preparation-handoff CLOSE.json`. The command always submits the close,
+   then polls every 250ms until that exact acknowledged generation/revision reports closed/drained.
+   After waiting, it reconfirms the original exact close through idempotent same-body/nonce replay
+   against the latest durable intent; this does not create a second control revision. It announces
+   waiting on stderr and writes one final status JSON only on verified drain; it never signals or
+   restarts a process.
+   Low-level `managed-preparation-control` remains an immediate control acknowledgment, not a drain
+   wait. Do not skip the handoff close merely because an earlier status already says closed.
+2. Only after successful handoff, perform the separately authorized compatible change and normal
+   stop/start with the **same root**. The replacement automatically inherits closed intent, including
+   an unchanged-argv/KeepAlive restart. No automatic resume follows. Managed drain does not replace
+   any relevant native, validator, continuation-child or whole-root quiescence/compatibility checks.
+3. Read replacement status and verify its new generation and closed/drained state plus approved
+   configuration. Explicitly resume with `managed-preparation-control` and `closed:false`, a fresh
+   request ID and that current generation/revision. A committed resume restores normal open recovery.
+
+Interruption, a failed/lost reply, malformed status or a changed generation/revision fails the
+handoff; no successful drain JSON is emitted and the command never reopens admission. There is no
+handoff expiry or timeout-driven cancellation of original work. After uncertainty, inspect status
+and preserve the original nonce/body; retry that exact request only while its original generation
+and latest control fence remain valid. A failed close POST does not itself establish closure. A
+replacement's zero current action count cannot retrospectively prove interrupted old IO finished.
+Raw lifecycle `stop`, SIGTERM, or process absence is not a completed planned handoff.
+
+Introducing this capability into an older running binary is **not** itself a safe seam: independently
+establish a safe stop or obtain separate explicit one-time local cancellation/stop permission that
+retains interrupted input effects as unknown. Do not use PID absence, a clock, a released lock or a
+boot flag to clear unproven children or claim upload non-delivery. Only the coordinator/operator
+may activate/reload.
 
 Live inspection returns `{schema_version, admission, owner}`. The owner reuses the safe preparation
 projection and adds `dataset_create_started`, `create_acknowledged`, `operation_revision` and

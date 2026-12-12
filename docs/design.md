@@ -657,12 +657,34 @@ Close still cancels/joins other owned IO before releasing authority.
 
 Normal operator-mTLS admission status/control is current-process generation and monotone-revision
 bound. `closed` must be explicitly present, including for resume; a missing/null field cannot mean
-false. Idempotent replay of the latest exact control does not advance revision, while a delayed
-control cannot undo a later revision or act on a replacement controller generation. Admission is
-in-process, not another durable scheduler/queue; recovery startup must explicitly request closed
-mode. The old binary cannot bootstrap this capability into itself. First activation requires an
-independently established safe seam or separately approved one-time local cancellation/stop that
-retains interrupted input effects as unknown. No process/VM/upload termination is inferred.
+false. Future explicit closed/open intent is durable in the existing target-control metadata,
+atomically committed with its existing request-journal receipt. Same-root startup honors a retained
+close without an extra flag; after explicit resume, ordinary unattended recovery remains open.
+An absent intent row preserves legacy/default open startup; historical process-local receipts are
+not interpreted as intent. `--managed-preparation-closed` can still explicitly force closed startup.
+Generation, control revision and whole-action counts remain process-local: startup closure is not
+proof that the previous process drained or that its interrupted effects completed. This adds no
+scheduler, queue or provider operation.
+
+The supported planned-change seam is normal operator command `managed-preparation-handoff` with
+an explicit closed control request. It always submits that request, then observes until the exact
+acknowledged generation/revision is closed with zero admitted actions. After waiting it reconfirms
+the exact original close through idempotent replay against the latest durable intent, not a new
+control nonce or revision. It never substitutes a newer
+generation/revision, cancels owned actions, invents an expiry, executes replacement commands or
+reopens admission. A failed/unknown observation is not a handoff receipt. Latest exact control
+replay checks the latest durable intent as well as the in-process fence, so an older close cannot
+masquerade as a safe handoff after an unacknowledged newer resume. Low-level status/control remain
+available; a close acknowledgment alone need not mean drained.
+
+After the verified seam, separately authorized, operator-serialized stop/change/start uses the same
+root and compatible configuration. The replacement inherits closed intent; verify its new generation
+and closed/drained status before a fresh explicit resume. Bare signals and package lifecycle stop
+are not this planned-handoff operation. Whole-study/native/helper quiescence and frozen configuration
+compatibility retain their independent checks. The old binary cannot bootstrap this capability into
+itself; first activation requires an independently established safe seam or separately approved
+one-time local cancellation/stop retaining interrupted input effects as unknown. No process/VM/upload
+termination is inferred.
 
 An exact-owner live preparation projection reuses the bounded original metadata proof and exposes
 only safe upload/create/progress flags, origin-only handle presence, inspection token and admission

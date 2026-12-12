@@ -51,6 +51,19 @@ Windows/WSL execution and GPU admission are deferred; compilation alone never ad
 No active-active authority, generic cloud manager, arbitrary checkpointing, second scheduler or research planner.
 Application numerical code and actual Perry adoption remain outside Hermes implementation scope.
 
+## Default closed-and-drained planned handoff
+
+Operator authority is source/synthetic implementation, documentation and qualification only; no
+study/provider/root access, lifecycle, deployment or live change is included. The next output-archive
+request is deferred until this objective is complete. Preserve normal compatible binaries/history;
+coordinate the normal qualification build with the operational coordinator.
+
+| Slice | State |
+| --- | --- |
+| Durable explicit admission intent | Complete: existing target-control singleton plus atomic private request receipt; absent legacy intent stays default open, close survives restart, fresh explicit resume restores open unattended recovery. Latest durable-intent revision rejects superseded receipts, including lost resume ACKs. No new store/table/scheduler |
+| Supported planned-handoff command | Complete: normal operator `managed-preparation-handoff CLOSE.json` commits one close intent, observes exact generation/revision until whole-managed drain, then reconfirms the original exact receipt when waiting was needed. Never executes lifecycle or resumes; existing raw control remains immediate |
+| Qualification and independent review | PASS: fresh core handoff/preparation focus1.664s; operator/contracts gate `1797111232941` (operator fresh10.169s); changed-source format/vet `1797111164518` plus final CLI `1797111232940`; normal build `1797111269199`3.8s; full repository `1797111294816`7m33s (controller fresh441.599s, controller-command24.077s, agent67.753s). Independent assembled correctness/engineering source+test/docs review CLEAR. No live activation performed |
+
 ## Fenced live preparation recovery and explicit consent renewal
 
 The operator authorized source/synthetic implementation and separately approved one controlled

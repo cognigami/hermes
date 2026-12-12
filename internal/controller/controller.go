@@ -181,6 +181,12 @@ func Open(cfg Config) (*Controller, error) {
 	if err != nil {
 		return nil, err
 	}
+	intent, err := readManagedPreparationIntent(tx)
+	if err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	c.managedClosed = cfg.ManagedPreparationClosed || intent.closed
 	if err = installReadiness(tx); err != nil {
 		tx.Rollback()
 		return nil, err

@@ -24,6 +24,46 @@ func (c *Controller) ManagedPreparationStatus(ctx context.Context) (contracts.Ma
 	}
 	return c.managedPreparationStatusLocked(), nil
 }
+
+// This reserved singleton is admission intent only, never a native run/worker
+// control. Its durable revision is independent of the process-local wire fence.
+type managedPreparationIntent struct {
+	revision int64
+	closed   bool
+}
+
+type managedPreparationReceipt struct {
+	Status         contracts.ManagedPreparationStatus `json:"status"`
+	IntentRevision int64                              `json:"intent_revision"`
+}
+
+func readManagedPreparationIntent(tx *sql.Tx) (managedPreparationIntent, error) {
+	var intent managedPreparationIntent
+	rows, err := tx.Query("SELECT target,revision,action,terminate_at FROM target_controls WHERE kind='managed_preparation' LIMIT 2")
+	if err != nil {
+		return intent, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return intent, rows.Err()
+	}
+	var target, revision, action, terminate any
+	if err = rows.Scan(&target, &revision, &action, &terminate); err != nil {
+		return intent, err
+	}
+	t, targetOK := target.(string)
+	r, revisionOK := revision.(int64)
+	a, actionOK := action.(string)
+	cutoff, cutoffOK := terminate.(string)
+	if !targetOK || t != "controller" || !revisionOK || r <= 0 || !actionOK || (a != "closed" && a != "open") || !cutoffOK || cutoff != "" || rows.Next() {
+		return intent, errors.New("invalid managed preparation admission intent")
+	}
+	if err = rows.Err(); err != nil {
+		return intent, err
+	}
+	return managedPreparationIntent{revision: r, closed: a == "closed"}, nil
+}
+
 func (c *Controller) ControlManagedPreparation(ctx context.Context, r contracts.ManagedPreparationControl) (contracts.ManagedPreparationStatus, error) {
 	var empty contracts.ManagedPreparationStatus
 	if err := r.Validate(); err != nil {
@@ -43,8 +83,8 @@ func (c *Controller) ControlManagedPreparation(ctx context.Context, r contracts.
 	if r.Generation != c.instance {
 		return empty, ErrManagedPreparationConflict
 	}
-	// Reuse the normal request journal for nonce/body identity, not durable
-	// admission mode. A replacement generation always uses its startup flag.
+	// Desired mode and its request receipt commit atomically in the existing
+	// stores. Old process-local-only receipts are not durable admission intent.
 	tx, err := c.db.BeginTx(lifetime, nil)
 	if err != nil {
 		return empty, err
@@ -58,12 +98,16 @@ func (c *Controller) ControlManagedPreparation(ctx context.Context, r contracts.
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return empty, err
 	}
+	intent, err := readManagedPreparationIntent(tx)
+	if err != nil {
+		return empty, err
+	}
 	if exists {
-		var receipt contracts.ManagedPreparationStatus
-		if prior != digest || contracts.Decode(bytes.NewReader(outcome), &receipt) != nil || receipt.Validate() != nil || receipt.Generation != r.Generation || receipt.Revision != r.ExpectedRevision+1 || receipt.Closed != *r.Closed {
+		var receipt managedPreparationReceipt
+		if prior != digest || contracts.Decode(bytes.NewReader(outcome), &receipt) != nil || receipt.Status.Validate() != nil || receipt.Status.Generation != r.Generation || receipt.Status.Revision != r.ExpectedRevision+1 || receipt.Status.Closed != *r.Closed || receipt.IntentRevision <= 0 || receipt.IntentRevision != intent.revision || receipt.Status.Closed != intent.closed {
 			return empty, ErrManagedPreparationConflict
 		}
-		if c.managedRevision == receipt.Revision && c.managedClosed == receipt.Closed {
+		if c.managedRevision == receipt.Status.Revision && c.managedClosed == receipt.Status.Closed {
 			return c.managedPreparationStatusLocked(), nil
 		}
 	}
@@ -71,10 +115,20 @@ func (c *Controller) ControlManagedPreparation(ctx context.Context, r contracts.
 		return empty, ErrManagedPreparationConflict
 	}
 	if !exists {
-		receipt := c.managedPreparationStatusLocked()
-		receipt.Revision++
-		receipt.Closed = *r.Closed
-		receipt.Drained = receipt.Closed && receipt.ActiveOperations == 0
+		if intent.revision == math.MaxInt64 {
+			return empty, ErrManagedPreparationConflict
+		}
+		receipt := managedPreparationReceipt{Status: c.managedPreparationStatusLocked(), IntentRevision: intent.revision + 1}
+		receipt.Status.Revision++
+		receipt.Status.Closed = *r.Closed
+		receipt.Status.Drained = receipt.Status.Closed && receipt.Status.ActiveOperations == 0
+		action := "open"
+		if *r.Closed {
+			action = "closed"
+		}
+		if _, err = tx.Exec("INSERT INTO target_controls(kind,target,revision,action,terminate_at) VALUES('managed_preparation','controller',?,?,'') ON CONFLICT(kind,target) DO UPDATE SET revision=excluded.revision,action=excluded.action,terminate_at=excluded.terminate_at", receipt.IntentRevision, action); err != nil {
+			return empty, err
+		}
 		if _, err = tx.Exec("INSERT INTO requests VALUES(?,?,?,?)", principal, r.RequestID, digest, encoded(receipt)); err != nil {
 			return empty, err
 		}

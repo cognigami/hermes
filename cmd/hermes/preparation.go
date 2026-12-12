@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
+	"time"
 
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
@@ -28,9 +30,9 @@ func runPreparationOpsCommand(ctx context.Context, client *agent.Client, args []
 			return true, err
 		}
 		return true, json.NewEncoder(out).Encode(result)
-	case "managed-preparation-control":
+	case "managed-preparation-control", "managed-preparation-handoff":
 		if len(args) != 2 {
-			return true, fmt.Errorf("managed-preparation-control requires REQUEST.json")
+			return true, fmt.Errorf("%s requires REQUEST.json", args[0])
 		}
 		var request contracts.ManagedPreparationControl
 		if err := readUnitOpsRequest(args[1], &request); err != nil {
@@ -39,15 +41,27 @@ func runPreparationOpsCommand(ctx context.Context, client *agent.Client, args []
 		if err := request.Validate(); err != nil {
 			return true, err
 		}
-		var result contracts.ManagedPreparationStatus
-		if err := client.Do(ctx, "POST", "/v1/managed-preparation", request, &result); err != nil {
+		if args[0] == "managed-preparation-handoff" && !*request.Closed {
+			return true, fmt.Errorf("managed-preparation-handoff requires closed:true")
+		}
+		result, err := sendManagedPreparationControl(ctx, client, request)
+		if err != nil {
 			return true, err
 		}
-		if err := result.Validate(); err != nil {
-			return true, err
-		}
-		if result.Generation != request.Generation || result.Revision != request.ExpectedRevision+1 || result.Closed != *request.Closed {
-			return true, fmt.Errorf("managed preparation control reply differs from request")
+		if args[0] == "managed-preparation-handoff" && !result.Drained {
+			fmt.Fprintf(os.Stderr, "Admission closed; waiting for %d admitted managed operations to drain. Interrupting does not resume admission.\n", result.ActiveOperations)
+			if _, err = waitManagedPreparationDrain(ctx, client, result); err != nil {
+				return true, err
+			}
+			// Raw status is process-local. Reconfirm the original close against
+			// durable intent, including a newer resume with a lost commit ACK.
+			result, err = sendManagedPreparationControl(ctx, client, request)
+			if err != nil {
+				return true, err
+			}
+			if !result.Drained {
+				return true, fmt.Errorf("managed handoff drain not confirmed")
+			}
 		}
 		return true, json.NewEncoder(out).Encode(result)
 	case "preparation-inspect":
@@ -89,4 +103,48 @@ func runPreparationOpsCommand(ctx context.Context, client *agent.Client, args []
 		return true, json.NewEncoder(out).Encode(result)
 	}
 	return false, nil
+}
+
+func sendManagedPreparationControl(ctx context.Context, client *agent.Client, request contracts.ManagedPreparationControl) (contracts.ManagedPreparationStatus, error) {
+	var result contracts.ManagedPreparationStatus
+	if err := client.Do(ctx, "POST", "/v1/managed-preparation", request, &result); err != nil {
+		return result, err
+	}
+	if err := result.Validate(); err != nil {
+		return result, err
+	}
+	if result.Generation != request.Generation || result.Revision != request.ExpectedRevision+1 || result.Closed != *request.Closed {
+		return result, fmt.Errorf("managed preparation control reply differs from request")
+	}
+	return result, nil
+}
+
+// Polling observes the original close; it never cancels owned work, changes the
+// fence, or resumes admission. There is deliberately no handoff expiry.
+func waitManagedPreparationDrain(ctx context.Context, client *agent.Client, closed contracts.ManagedPreparationStatus) (contracts.ManagedPreparationStatus, error) {
+	if closed.Drained {
+		return closed, nil
+	}
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return contracts.ManagedPreparationStatus{}, fmt.Errorf("managed handoff not verified; admission not reopened: %w", ctx.Err())
+		case <-ticker.C:
+		}
+		var current contracts.ManagedPreparationStatus
+		if err := client.Do(ctx, "GET", "/v1/managed-preparation", nil, &current); err != nil {
+			return contracts.ManagedPreparationStatus{}, fmt.Errorf("managed handoff not verified; admission not reopened: %w", err)
+		}
+		if err := current.Validate(); err != nil {
+			return contracts.ManagedPreparationStatus{}, err
+		}
+		if current.Generation != closed.Generation || current.Revision != closed.Revision || !current.Closed {
+			return contracts.ManagedPreparationStatus{}, fmt.Errorf("managed handoff admission fence changed; no handoff verified")
+		}
+		if current.Drained {
+			return current, nil
+		}
+	}
 }

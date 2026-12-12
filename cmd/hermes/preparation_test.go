@@ -15,7 +15,7 @@ import (
 )
 
 func TestPreparationCLIUsesExactNormalRoutesAndPreservesFences(t *testing.T) {
-	for _, command := range []string{"managed-preparation-status", "managed-preparation-control", "preparation-inspect", "preparation-retire"} {
+	for _, command := range []string{"managed-preparation-status", "managed-preparation-control", "managed-preparation-handoff", "preparation-inspect", "preparation-retire"} {
 		t.Run(command, func(t *testing.T) {
 			closed := true
 			status := contracts.ManagedPreparationStatus{SchemaVersion: 1, Generation: "current-generation", Revision: 4, Closed: true, Drained: true, Scope: "all_managed_advancement_and_fresh_cpu_seals"}
@@ -31,7 +31,7 @@ func TestPreparationCLIUsesExactNormalRoutesAndPreservesFences(t *testing.T) {
 						t.Error("wrong status route")
 					}
 					json.NewEncoder(w).Encode(status)
-				case "managed-preparation-control":
+				case "managed-preparation-control", "managed-preparation-handoff":
 					var got contracts.ManagedPreparationControl
 					if r.Method != "POST" || r.URL.Path != "/v1/managed-preparation" || contracts.Decode(r.Body, &got) != nil || got.Generation != control.Generation || got.ExpectedRevision != control.ExpectedRevision || got.Closed == nil || !*got.Closed {
 						t.Error("control fence changed")
@@ -58,7 +58,7 @@ func TestPreparationCLIUsesExactNormalRoutesAndPreservesFences(t *testing.T) {
 			if command == "preparation-inspect" {
 				args = append(args, "exact-owner")
 			}
-			if command == "managed-preparation-control" || command == "preparation-retire" {
+			if command == "managed-preparation-control" || command == "managed-preparation-handoff" || command == "preparation-retire" {
 				var value any = control
 				if command == "preparation-retire" {
 					value = retire
@@ -85,8 +85,10 @@ func TestPreparationCLIMalformedClosedNeverReachesNetwork(t *testing.T) {
 		if err := os.WriteFile(file, body, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if handled, err := runPreparationOpsCommand(context.Background(), nil, []string{"managed-preparation-control", file}, new(bytes.Buffer)); !handled || err == nil {
-			t.Fatal("ambiguous control reached network")
+		for _, command := range []string{"managed-preparation-control", "managed-preparation-handoff"} {
+			if handled, err := runPreparationOpsCommand(context.Background(), nil, []string{command, file}, new(bytes.Buffer)); !handled || err == nil {
+				t.Fatal("ambiguous control reached network", command)
+			}
 		}
 	}
 }
