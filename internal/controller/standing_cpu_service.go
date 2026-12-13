@@ -35,11 +35,23 @@ func (c *Controller) AdvanceStandingKaggleCPUSession(ctx context.Context, servic
 		return ManagedSession{}, err
 	}
 	defer finish()
-	id, err := c.StandingKaggleCPUDueOwner(lifetime, serviceID)
-	if err != nil {
-		return ManagedSession{}, err
+	// One extra metadata-only selection can recover a lost selected claim.
+	// No due work or any admitted work/error still ends this scheduled turn.
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := lifetime.Err(); err != nil {
+			return ManagedSession{}, err
+		}
+		id, err := c.StandingKaggleCPUDueOwner(lifetime, serviceID)
+		if err != nil {
+			return ManagedSession{}, err
+		}
+		noClaim := false
+		owner, err := c.advanceKaggleCPUOwnerWithClaimOutcome(lifetime, id, setup, c.CollectManagedOutputs, &noClaim)
+		if !noClaim || owner.ID != "" || err != ErrManagedUnavailable {
+			return owner, err
+		}
 	}
-	return c.advanceKaggleCPUOwner(lifetime, id, setup, c.CollectManagedOutputs)
+	return ManagedSession{}, ErrManagedUnavailable
 }
 
 // RunStandingKaggleCPUSessions runs one bounded advancer worker. The command

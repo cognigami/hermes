@@ -232,6 +232,15 @@ func (c *Controller) advanceManagedWithProvider(ctx context.Context, kind string
 	return c.advanceManagedOwnerWithProvider(ctx, kind, "", setup, collect)
 }
 func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, wanted string, setup func(context.Context, ManagedSession, kaggle.StagePlan) (kaggle.Provider, error), collect ManagedCollectionFunc) (ManagedSession, error) {
+	return c.advanceManagedOwnerWithClaimOutcome(ctx, kind, wanted, setup, collect, nil)
+}
+
+// Only the standing dispatcher opts into this synchronous, pre-work outcome.
+// Legacy callers retain their exact owner/error results. No flag is persisted.
+func (c *Controller) advanceManagedOwnerWithClaimOutcome(ctx context.Context, kind, wanted string, setup func(context.Context, ManagedSession, kaggle.StagePlan) (kaggle.Provider, error), collect ManagedCollectionFunc, selectedClaimUnavailable *bool) (ManagedSession, error) {
+	if selectedClaimUnavailable != nil {
+		*selectedClaimUnavailable = false
+	}
 	lifetime, finish, e := c.beginArtifactTransfer(ctx)
 	if e != nil {
 		return ManagedSession{}, e
@@ -249,6 +258,12 @@ func (c *Controller) advanceManagedOwnerWithProvider(ctx context.Context, kind, 
 	}
 	owner, action, e := c.claimManagedOwner(lifetime, kind, wanted)
 	if e != nil {
+		// The exact sentinel here comes only from the claim SELECT's noRows
+		// branch; its transaction rolled back and no setup/provider work ran.
+		// Admission refusal above and all post-claim failures remain distinct.
+		if selectedClaimUnavailable != nil && kind == fixedCPUPlannedKind && wanted != "" && owner.ID == "" && e == ErrManagedUnavailable && lifetime.Err() == nil {
+			*selectedClaimUnavailable = true
+		}
 		return owner, e
 	}
 	finishOwner := func(change func(*ManagedSession) error, err error) (ManagedSession, error) {

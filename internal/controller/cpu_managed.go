@@ -27,10 +27,17 @@ func (c *Controller) AdvanceKaggleCPUSession(ctx context.Context, setup ManagedC
 	return c.advanceKaggleCPUOwner(ctx, "", setup, collect)
 }
 func (c *Controller) advanceKaggleCPUOwner(ctx context.Context, wanted string, setup ManagedCPUSetup, collect ManagedCollectionFunc) (ManagedSession, error) {
+	return c.advanceKaggleCPUOwnerWithClaimOutcome(ctx, wanted, setup, collect, nil)
+}
+
+func (c *Controller) advanceKaggleCPUOwnerWithClaimOutcome(ctx context.Context, wanted string, setup ManagedCPUSetup, collect ManagedCollectionFunc, selectedClaimUnavailable *bool) (ManagedSession, error) {
+	if selectedClaimUnavailable != nil {
+		*selectedClaimUnavailable = false
+	}
 	if setup == nil {
 		return ManagedSession{}, fmt.Errorf("%w: CPU setup absent", ErrManagedUnavailable)
 	}
-	return c.advanceManagedOwnerWithProvider(ctx, fixedCPUPlannedKind, wanted, func(ctx context.Context, owner ManagedSession, plan kaggle.StagePlan) (kaggle.Provider, error) {
+	return c.advanceManagedOwnerWithClaimOutcome(ctx, fixedCPUPlannedKind, wanted, func(ctx context.Context, owner ManagedSession, plan kaggle.StagePlan) (kaggle.Provider, error) {
 		var pinned *kaggle.PreparedSource
 		if owner.PreparedSource != nil {
 			source, e := c.loadManagedCPUSource(ctx, *owner.PreparedSource)
@@ -184,7 +191,7 @@ func (c *Controller) advanceKaggleCPUOwner(ctx context.Context, wanted string, s
 			}
 		}
 		return provider, nil
-	}, collect)
+	}, collect, selectedClaimUnavailable)
 }
 func (c *Controller) loadManagedCPUSource(ctx context.Context, ref contracts.Artifact) (kaggle.PreparedSource, error) {
 	if ref.Size < 0 || ref.Size > kaggle.MaxPreparedSourceBytes {
