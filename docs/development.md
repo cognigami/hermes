@@ -829,6 +829,44 @@ proof nor a count of lost results. Invalid metadata remains a blocker, not a par
 }
 ```
 
+For **one already-computed but unjournaled result**, the same confirmation may additionally contain
+both optional fields (otherwise omit both):
+
+```json
+{
+  "closed_manifest_path": "EXACT_RELATIVE_PATH_WITHIN_ORIGINAL_WORK_OUTPUT",
+  "closed_candidate_digest": "EXACT_CANONICAL_CANDIDATE_METADATA_DIGEST"
+}
+```
+
+These fields are part of the full confirmation above, not a second request or a new command.
+The digest is `contracts.Digest` of the decoded `contracts.Candidate`, **not** a raw manifest-file
+hash. Select the exact known original closed manifest; never scan outputs or synthesize a result.
+The selected unit must be the single next already-started/unrecorded original grant, with matching
+assignment/attempt/spec. The original allocation must already be admitted and still held by the
+controller. Symlink/hardlink aliases, nonregular/outside-root paths, altered metadata or failed
+artifact length/digest checks reject recovery. Original recorded candidates and all rights remain
+unchanged. Selection does not itself establish termination or authorize stopping the live SDK.
+
+The selection is durably consumed with the termination proof before ingestion. On every unfinished
+ingestion attempt/replay, the command first reconciles that original pending-delivery owner and
+reads its current own-host `HostBudget` through worker-mTLS
+`GET /v1/worker-budget?session=ORIGINAL_SESSION&assignment=ORIGINAL_ASSIGNMENT`.
+The read requires the exact persisted native worker/session/host and matching still-held original
+reservation; operator/foreign/stale/finite/terminal requests cannot use it. It derives the current
+host/policy, accepts no host/worker/revision selector, and performs no registration, poll, admission
+or authority write. Older controllers without this route cannot perform selected-result ingestion.
+There is no operator-supplied budget or storage exception. Storage-only prewrite checks count every
+indexed owner/retained byte and pending/future reservation, enforce the unchanged original owner
+quota plus coherent original/current host-spool bounds and actual total/free disk, then reuse
+ordinary collection/publication before delivery/FINAL. CPU/RAM execution is not readmitted.
+
+If interrupted after consuming selection but before candidate persistence, replay the **same full
+confirmation**, including the path/digest, to finish ingestion before FINAL. Ordinary agent restart
+fails closed on an unfinished selected result; it cannot finalize that unit as interrupted. Once the
+matching candidate is durably recorded, replay needs no source reopening or ingestion, only normal
+delivery/FINAL/archive. Do not use the legacy delivery-only form to discard an unrecorded result.
+
 Allowed evidence kinds are `operator_exact_execution_terminated` and
 `operator_confirmed_machine_shutdown`; both require actual positive external evidence and the
 explicit true assertion. `reason` is required human text of at most4096 bytes. A regular non-symlink
@@ -852,7 +890,7 @@ is no root/store initialization, ledger migration/bootstrap, abandoned-ingress c
 launch, poll, registration, resource admission or resume. Only that owner's journal gets the durable
 confirmation, closed gate and externally confirmed quiescence. Original Work/clocks/grants/candidate
 and delivery prefixes remain intact. Candidate payloads are opened solely for ordinary selected
-retained-result delivery.
+retained-result delivery, or for the explicit closed-manifest ingestion described above.
 
 The command first resolves that owner's controller uncertainty with its exact confirmation, then
 uses ordinary receipt/candidate publication, independent validation, FINAL partition/ACK and whole

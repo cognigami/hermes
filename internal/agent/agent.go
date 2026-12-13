@@ -181,6 +181,15 @@ func (r *runner) finalSnapshotLocked() contracts.FinalReport {
 }
 
 func (r *runner) assignment(ctx context.Context) (resultErr error) {
+	if proof := r.j.Termination; proof != nil && proof.ClosedManifestPath != "" {
+		if len(r.j.Candidates) != len(r.j.Started) || len(r.j.Candidates) == 0 {
+			return errors.New("confirmed closed result recovery is incomplete; resume the same recovery before FINAL")
+		}
+		digest, err := contracts.Digest(r.j.Candidates[len(r.j.Candidates)-1])
+		if err != nil || digest != proof.ClosedCandidateDigest {
+			return errors.New("confirmed closed result is not durably matched; no FINAL permitted")
+		}
+	}
 	// Delivery runs independently of grant progress. Local publication is the only
 	// acknowledgment needed before the next issued unit; outage retains bytes.
 	deliveryCtx, cancel := context.WithCancel(ctx)

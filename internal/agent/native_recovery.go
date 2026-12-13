@@ -17,8 +17,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// NativeRecoveryConfig supplies delivery authority only. There is deliberately
-// no runtime, registration, resource admission or new-assignment configuration.
+// NativeRecoveryConfig supplies retained-result delivery/ingestion authority
+// only. There is no runtime, execution admission or new-assignment configuration.
 type NativeRecoveryConfig struct {
 	Root             string
 	Client           *Client
@@ -190,6 +190,17 @@ func validateRetainedProgress(j journal) error {
 		if proof.WorkerID != a.WorkerID || proof.SessionID != a.SessionID || proof.AssignmentID != a.AssignmentID || proof.AssignmentDigest != digest || j.Finite != nil || !j.GateClosed || !j.Quiescent || j.Uncertain {
 			return errors.New("contradictory termination confirmation")
 		}
+		if proof.ClosedManifestPath != "" {
+			if !j.AllocationAdmitted || !j.ProcessStarted || len(j.Started) == 0 || len(j.Candidates) < len(j.Started)-1 || j.FinalSent && len(j.Candidates) != len(j.Started) {
+				return errors.New("contradictory closed result recovery progress")
+			}
+			if len(j.Candidates) == len(j.Started) {
+				last, err := contracts.Digest(j.Candidates[len(j.Candidates)-1])
+				if err != nil || last != proof.ClosedCandidateDigest {
+					return errors.New("recorded closed result differs from termination confirmation")
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -352,12 +363,17 @@ func RecoverTerminated(ctx context.Context, cfg NativeRecoveryConfig, request co
 			return result, errors.New("termination request conflicts with consumed confirmation")
 		}
 	} else {
-		if archived || r.j.FinalSent || (!r.j.Uncertain && (!r.j.ProcessStarted || r.j.Quiescent)) {
+		if archived || r.j.FinalSent || (!r.j.Uncertain && (!r.j.ProcessStarted || r.j.Quiescent && request.ClosedManifestPath == "")) {
 			return result, errors.New("retained execution does not require termination confirmation")
 		}
 		if contracts.Hash(raw[request.AssignmentID]) != request.ExpectedJournalDigest {
 			return result, errors.New("stale retained journal digest")
 		}
+	}
+	r.cfg.MaxArtifactBytes = cfg.MaxArtifactBytes
+	closedCandidate, salvagePending, err := r.closedCandidateSelection(request)
+	if err != nil {
+		return result, err
 	}
 	defer func() {
 		if resultErr != nil && proofDurable {
@@ -420,6 +436,14 @@ func RecoverTerminated(ctx context.Context, cfg NativeRecoveryConfig, request co
 	if !r.j.FinalSent {
 		if err = r.reportReconciliation(ctx); err != nil {
 			return result, err
+		}
+		if salvagePending {
+			if err = h.recoverClosedCandidate(ctx, r, request, closedCandidate); err != nil {
+				return result, err
+			}
+			if err = r.reportReconciliation(ctx); err != nil {
+				return result, err
+			}
 		}
 		if err = r.assignment(ctx); err != nil {
 			return result, err

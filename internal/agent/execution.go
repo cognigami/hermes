@@ -426,7 +426,11 @@ func (r *runner) persistCandidate(candidate contracts.Candidate) error {
 	return nil
 }
 
-func (r *runner) collect(ctx context.Context, output, path string, u contracts.UnitRef) (c contracts.Candidate, resultErr error) {
+func (r *runner) collect(ctx context.Context, output, path string, u contracts.UnitRef) (contracts.Candidate, error) {
+	return r.collectExpected(ctx, output, path, u, "")
+}
+
+func (r *runner) collectExpected(ctx context.Context, output, path string, u contracts.UnitRef, expected string) (c contracts.Candidate, resultErr error) {
 	root, e := os.OpenRoot(output)
 	if e != nil {
 		return c, e
@@ -436,6 +440,37 @@ func (r *runner) collect(ctx context.Context, output, path string, u contracts.U
 			resultErr = errors.Join(resultErr, err)
 		}
 	}()
+	c, e = r.candidateMetadata(root, path, u, expected)
+	if e != nil {
+		return c, e
+	}
+	for _, ref := range c.Files {
+		if expected != "" {
+			if err := closedRegularPath(root, ref.Path); err != nil {
+				return c, err
+			}
+		}
+		src, e := openRegular(root, ref.Path)
+		if e != nil {
+			return c, e
+		}
+		e = r.publishBlob(ctx, ref.Artifact.Digest, ref.Artifact.Size, src)
+		if closeErr := src.Close(); closeErr != nil {
+			return c, errors.Join(e, closeErr)
+		}
+		if e != nil {
+			return c, e
+		}
+	}
+	return c, nil
+}
+
+func (r *runner) candidateMetadata(root *os.Root, path string, u contracts.UnitRef, expected string) (c contracts.Candidate, resultErr error) {
+	if expected != "" {
+		if err := closedRegularPath(root, path); err != nil {
+			return c, err
+		}
+	}
 	f, e := openRegular(root, path)
 	if e != nil {
 		return c, e
@@ -460,17 +495,10 @@ func (r *runner) collect(ctx context.Context, output, path string, u contracts.U
 	if c.UnitID != u.UnitID || c.SpecDigest != u.SpecDigest || c.AssignmentID != a.AssignmentID || c.AttemptID != a.AssignmentID {
 		return c, applicationError(errors.New("unbound candidate"))
 	}
-	for _, ref := range c.Files {
-		src, e := openRegular(root, ref.Path)
-		if e != nil {
-			return c, e
-		}
-		e = r.publishBlob(ctx, ref.Artifact.Digest, ref.Artifact.Size, src)
-		if closeErr := src.Close(); closeErr != nil {
-			return c, errors.Join(e, closeErr)
-		}
-		if e != nil {
-			return c, e
+	if expected != "" {
+		digest, err := contracts.Digest(c)
+		if err != nil || digest != expected {
+			return c, errors.New("closed candidate digest differs from confirmed selection")
 		}
 	}
 	return c, nil

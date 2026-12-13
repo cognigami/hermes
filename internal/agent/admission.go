@@ -162,6 +162,12 @@ func (m *admission) try(id string) (bool, error) {
 
 // Caller holds the one host admission mutex, including prospective spool checks.
 func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot spoolSnapshot) (bool, error) {
+	return m.fitsCapacityLocked(id, capacity, snapshot, false)
+}
+
+// Storage-only recovery consumes an already held original allocation. It does
+// not admit execution or require CPU/tree-memory availability for a dead leaf.
+func (m *admission) fitsCapacityLocked(id string, capacity admissionCapacity, snapshot spoolSnapshot, storageOnly bool) (bool, error) {
 	target, ok := m.entries[id]
 	if !ok {
 		return false, errors.New("assignment not registered for admission")
@@ -169,7 +175,7 @@ func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot s
 	if err := target.allocation.Validate(); err != nil {
 		return false, err
 	}
-	if target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
+	if !storageOnly && target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
 		return false, nil
 	}
 	// Execution/allocation rights remain bound to the issued receipt. Storage
@@ -203,7 +209,7 @@ func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot s
 		if e = entry.allocation.Validate(); e != nil {
 			return false, nil
 		}
-		if other != id && !entry.quiescent && (target.allocation.Exclusive || entry.allocation.Exclusive) {
+		if !storageOnly && other != id && !entry.quiescent && (target.allocation.Exclusive || entry.allocation.Exclusive) {
 			return false, nil
 		}
 		v := entry.allocation.Resources
@@ -227,7 +233,12 @@ func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot s
 	// overhead.SpoolBytes is at least the original nonnegative overhead, and
 	// used includes it; this subtraction cannot underflow or refund owned bytes.
 	issuedUsage.SpoolBytes -= overhead.SpoolBytes - rights.ControllerOverhead.SpoolBytes
-	if !issuedUsage.Fits(rights.Approval.Limits) || used.SpoolBytes > m.budget.Approval.Limits.SpoolBytes || !used.Fits(capacity.Resources) || snapshot.PendingBytes > capacity.AvailableSpoolBytes || futureSpool > capacity.AvailableSpoolBytes-snapshot.PendingBytes {
+	physicalUsage := used
+	if storageOnly {
+		issuedUsage.CPUMilli, issuedUsage.MemoryBytes = 0, 0
+		physicalUsage.CPUMilli, physicalUsage.MemoryBytes = 0, 0
+	}
+	if !issuedUsage.Fits(rights.Approval.Limits) || used.SpoolBytes > m.budget.Approval.Limits.SpoolBytes || !physicalUsage.Fits(capacity.Resources) || snapshot.PendingBytes > capacity.AvailableSpoolBytes || futureSpool > capacity.AvailableSpoolBytes-snapshot.PendingBytes {
 		return false, nil
 	}
 	return true, nil

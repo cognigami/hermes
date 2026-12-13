@@ -86,6 +86,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	if len(logSources) == 1 {
 		logSource = logSources[0]
 	}
+	if c.workerBudgetRoute(w, r, workerID, worker) {
+		return
+	}
 	if c.jobLogsRoute(w, r, workerID, worker) {
 		return
 	}

@@ -71,6 +71,9 @@ func (r *runner) reportReconciliation(ctx context.Context) error {
 					return err
 				}
 			}
+			if report.Termination != nil && report.Termination.ClosedManifestPath != "" && len(report.CandidateDigests) < len(report.Started) && response.State != "quiescent_pending_delivery" {
+				return errors.New("closed result recovery requires the original pending-delivery owner")
+			}
 			if report.Termination != nil && response.State != "terminal" && response.State != "quiescent_pending_delivery" {
 				return errors.New("controller did not accept confirmed termination; recovery remains closed")
 			}

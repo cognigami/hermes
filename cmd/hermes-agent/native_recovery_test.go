@@ -65,6 +65,31 @@ func TestNativeRecoveryCLIRejectsInvalidScopeBeforeTLSOrRoot(t *testing.T) {
 	}
 }
 
+func TestNativeRecoveryRequestAcceptsOnlyPairedClosedSelection(t *testing.T) {
+	proof := contracts.NativeTerminationConfirmation{SchemaVersion: 1, RequestID: "closed-original", WorkerID: "worker", SessionID: "session", AssignmentID: "assignment", AssignmentDigest: contracts.Hash([]byte("original")), ExpectedJournalDigest: contracts.Hash([]byte("journal")), ExecutionTerminated: true, EvidenceKind: "operator_exact_execution_terminated", Reason: "synthetic positive termination", ClosedManifestPath: "closed.json", ClosedCandidateDigest: contracts.Hash([]byte("canonical candidate"))}
+	path := filepath.Join(t.TempDir(), "confirmation.json")
+	body, err := json.Marshal(proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := readNativeRecoveryRequest(path)
+	if err != nil || decoded != proof || decoded.Validate() != nil {
+		t.Fatal("normal strict confirmation input lost closed selection", decoded, err)
+	}
+	proof.ClosedCandidateDigest = ""
+	body, _ = json.Marshal(proof)
+	if err := os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := runNativeRecoveryCommand([]string{"--root", filepath.Join(t.TempDir(), "absent"), path}, &output); err == nil || !strings.Contains(err.Error(), "closed result recovery") || output.Len() != 0 {
+		t.Fatal("unpaired selection passed validation or reached TLS/root", err)
+	}
+}
+
 func TestNativeRecoveryRequestFileIsStrictBoundedRegular(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "request.json")

@@ -11,6 +11,28 @@ func nativeConfirmation() NativeTerminationConfirmation {
 	return NativeTerminationConfirmation{SchemaVersion: 1, RequestID: "confirmed-original-termination", WorkerID: "worker", SessionID: "original-session", AssignmentID: "original-assignment", AssignmentDigest: Hash([]byte("original assignment")), ExpectedJournalDigest: Hash([]byte("original journal")), ExecutionTerminated: true, EvidenceKind: "operator_exact_execution_terminated", Reason: "Synthetic externally confirmed termination, not a lock/deadline inference"}
 }
 
+func TestNativeClosedResultSelectionIsOptionalAndExact(t *testing.T) {
+	p := nativeConfirmation()
+	p.ClosedManifestPath = "closed/result.manifest.json"
+	p.ClosedCandidateDigest = Hash([]byte("canonical candidate metadata"))
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*NativeTerminationConfirmation){
+		func(p *NativeTerminationConfirmation) { p.ClosedCandidateDigest = "" },
+		func(p *NativeTerminationConfirmation) { p.ClosedManifestPath = "" },
+		func(p *NativeTerminationConfirmation) { p.ClosedManifestPath = "../outside.json" },
+		func(p *NativeTerminationConfirmation) { p.ClosedManifestPath = "/absolute.json" },
+		func(p *NativeTerminationConfirmation) { p.ClosedCandidateDigest = "not-a-digest" },
+	} {
+		bad := p
+		change(&bad)
+		if bad.Validate() == nil {
+			t.Fatal("invalid closed selection accepted", bad.ClosedManifestPath)
+		}
+	}
+}
+
 func TestNativeTerminationConfirmationRequiresPositiveExactProof(t *testing.T) {
 	proof := nativeConfirmation()
 	if err := proof.Validate(); err != nil {
