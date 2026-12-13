@@ -968,7 +968,12 @@ track all retained worktree/debris before releasing an allocation and must not u
 tracking errors.
 
 Blob publication reserves a durable declared-byte intent before streaming, without holding SQL or
-host/admission locks across hashing. Cache verification becomes true only after successful durable
+host/admission locks across hashing. On host-budget revision, spool admission checks the original
+issued spool ceiling with original controller-spool overhead separately from the current same-host
+approved spool ceiling with conservative original/current overhead. It never combines an older
+ceiling with newer overhead, nor chooses the maximum approved ceiling. A lower current storage
+ceiling can block a new write. Original per-assignment quotas, identities, allocations and CPU/RAM
+rights do not increase; retained/pending bytes and actual total/free-disk checks still apply. Cache verification becomes true only after successful durable
 artifact publication and index commit; incoming bytes are still verified on publication. Failed
 ambiguous intents remain charged, and retained files remain charged after raw acknowledgment. This
 is bounded admission accounting, not a hard filesystem quota or a garbage collector.

@@ -172,9 +172,10 @@ func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot s
 	if target.allocation.RequiresHardTreeMemory && capacity.HardTreeMemory != "supported" {
 		return false, nil
 	}
-	// Approval rights are immutable per issued receipt. Current defaults cannot
-	// revoke old work or lend its entitlement to a new revision. Native usage
-	// and retained bytes are nevertheless shared and freshly checked every start.
+	// Execution/allocation rights remain bound to the issued receipt. Storage
+	// also needs the current shared host approval: compare each spool ceiling
+	// with its own overhead, never an old ceiling with newer controller bytes.
+	// Native capacity and retained bytes are freshly checked at every boundary.
 	rights := target.issued
 	overhead := rights.ControllerOverhead
 	if m.budget.ControllerOverhead.CPUMilli > overhead.CPUMilli {
@@ -222,7 +223,11 @@ func (m *admission) fitsLocked(id string, capacity admissionCapacity, snapshot s
 			futureSpool += headroom
 		}
 	}
-	if !used.Fits(rights.Approval.Limits) || !used.Fits(capacity.Resources) || snapshot.PendingBytes > capacity.AvailableSpoolBytes || futureSpool > capacity.AvailableSpoolBytes-snapshot.PendingBytes {
+	issuedUsage := used
+	// overhead.SpoolBytes is at least the original nonnegative overhead, and
+	// used includes it; this subtraction cannot underflow or refund owned bytes.
+	issuedUsage.SpoolBytes -= overhead.SpoolBytes - rights.ControllerOverhead.SpoolBytes
+	if !issuedUsage.Fits(rights.Approval.Limits) || used.SpoolBytes > m.budget.Approval.Limits.SpoolBytes || !used.Fits(capacity.Resources) || snapshot.PendingBytes > capacity.AvailableSpoolBytes || futureSpool > capacity.AvailableSpoolBytes-snapshot.PendingBytes {
 		return false, nil
 	}
 	return true, nil
