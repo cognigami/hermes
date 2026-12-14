@@ -64,7 +64,8 @@ forwarding rather than gaining per-result acceptance and independent recovery.
   unavailable result from missing output or infrastructure failure.
 
 [The design](../../docs/design.md) owns these scheduling/identity/acceptance contracts;
-[the operating guide](../../docs/development.md) owns supported commands and recovery procedures.
+[the operating guide](../../docs/operations.md) owns supported commands and recovery procedures;
+[application contracts](../../docs/application-contracts.md) describes the executable and validator interfaces.
 Application integration must preserve those properties rather than reintroduce another scheduler.
 
 Input must have exactly the CSV header `x1,x2,y`, at least four finite numeric

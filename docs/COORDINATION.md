@@ -4,39 +4,46 @@ Guidance for a coordinator implementing the [design](design.md) through the [imp
 
 ## 1. Delegate execution; retain context and decisions
 
-The coordinator owns the overall context, sequencing, interfaces, task boundaries, integration, review assignments and decisions returned to the operator. Synthesize evidence rather than merely forwarding messages. Keep the architectural intent and current decisions available across worker handoffs.
+The coordinator owns context, sequencing, interfaces, integration, review
+assignments and decisions returned to the operator. Delegate as much substantial
+independent implementation, investigation and review as can proceed while the
+coordinator advances other work; keep trivial or tightly coupled tasks local.
+Agree shared interfaces first and use exclusive write scopes or serialize changes.
+The coordinator normally owns launches, shared contracts and authoritative docs;
+delegation does not transfer responsibility for completion or correctness.
 
-**Delegate as much substantial implementation, investigation and review as can proceed independently.** Give workers concrete bounded tasks while the coordinator continues integration, interface decisions, planning or other useful work. Keep trivial edits and tightly coupled immediate decisions local. Do not create agents merely to mirror headings, duplicate ongoing work, or delegate tasks that require continuous supervision.
-
-Concurrent writers need disjoint files and responsibilities. Agree shared interfaces first, serialize shared-file changes, or give one owner the coupled work. The coordinator normally owns agent creation, shared contracts, integration and authoritative documentation. Delegation does not transfer responsibility for correctness or completion.
-
-Use a compact task/status table in the implementation plan for temporary progress. Keep durable behavior and decisions in the design or relevant subject documentation, not transcripts or the README. Existing source control provides ordinary history; do not add a registry, dashboard or coordination framework.
+Keep temporary status in the implementation plan and durable behavior/decisions
+in the design or relevant subject documentation, not transcripts or the README.
 
 ## 2. Pi launch and Herdr placement
 
-The operator launches the coordinator in a Herdr workspace. Every Pi agent it launches, including workers and reviewers, must receive:
+The operator launches the coordinator in Herdr. Use the provided Herdr tool with
+`HERDR_ENV=1`. Resolve the coordinator's own workspace from inherited caller
+context, including `HERDR_WORKSPACE_ID` when available. If unresolved, use
+`herdr pane current --current` and read `result.pane.workspace_id`; ask the
+operator only if the target or required capability remains unavailable. Never
+substitute the UI-focused workspace or another session's ID.
+
+Every launched Pi agent, including reviewers and descendants, must receive the
+literal option `--presets:preset eng`. Put its role in the assignment; the
+coordinator normally owns launches. Create background **tabs in that resolved
+workspace**, with the assigned repository as cwd and `--no-focus`, not splits.
+Start Pi in the returned `result.root_pane.pane_id`. Convenience launchers are
+acceptable only if they preserve the same workspace, tab, cwd and preset.
+
+Consult installed `herdr --skill` and relevant `--help` when needed; never run
+bare `herdr` for discovery or probe a mutating command by omitting arguments.
+This guide grants no launch authority. Example CLI shapes:
 
 ```text
---presets:preset eng
+herdr tab create --workspace <own-workspace-id> --cwd <repository-root> --label <unique-task> --no-focus
+herdr agent start <unique-task> --kind pi --pane <returned-root-pane-id> -- --presets:preset eng
+herdr agent prompt <unique-task> "<self-contained assignment and coordinator Pi session ID>"
 ```
 
-The task brief supplies the role. Use tabs in the coordinator's own workspace, not splits in its tab or the workspace currently displayed by another client. Each tab's returned root terminal pane is the correct place to start its agent.
-
-Use the provided Herdr tool. At startup inspect `HERDR_ENV` and the coordinator's own `HERDR_WORKSPACE_ID`; require `HERDR_ENV=1` before controlling Herdr. Never guess IDs or copy a previous session's workspace. Consult `herdr --skill` and relevant `--help` when needed; never run bare `herdr`. Respect sandbox denials and do not work around them.
-
-Command shapes below describe the tool arguments; use the installed tool rather than shelling out. `$PWD` is the actual worker repository, and the workspace value comes from the coordinator's environment:
-
-```sh
-herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label hermes-artifacts --no-focus
-```
-
-Read `result.root_pane.pane_id` from the creation result. Use that actual pane ID:
-
-```sh
-herdr agent start hermes-artifacts --kind pi --pane "$WORKER_PANE" -- --presets:preset eng
-```
-
-Keep `--no-focus` on background tab creation. For authorized sibling-project work, explicitly set that repository as cwd and include its local instructions. Do not use a convenience launcher unless it demonstrably preserves the own-workspace tab placement and required preset. Descendant launches obey the same rules.
+In tool calls, omit the executable and replace placeholders with actual values;
+the tool does not expand shell variables. Authorized sibling-project assignments
+also include that repository's local instructions.
 
 Use Herdr for launch/placement and Pi session tools for assignments and reports. Find the live target with `session_list`, then use `session_send_message` with `report_back: true` when a response is needed, and `false` otherwise. Brief workers to send a completion report to the coordinator's session ID. Reports must distinguish completed work, failed checks, uncertainty and actual blockers.
 
@@ -70,7 +77,7 @@ Every task brief states:
 - Execution/data authority, relevant checks and bounded effort.
 - Required completion report, review role and genuine escalation conditions.
 
-Workers use the provided build/lint/test/dependency and VC tools. The first implementation slice establishes documented workflows; until then, do not invent runnable project commands. Reviews and integration use the same supported workflows.
+Workers, reviewers and integration use the provided build/lint/test/dependency and VC tools with the [supported workflows](development.md#build-lint-and-test). Documentation-only checks need not rebuild operational binaries.
 
 The coordinator retains context and decisions by updating authoritative subject documentation alongside changes, keeping the plan's short status table current and including necessary decisions in subsequent briefs. Preserve unit identities, first-valid acceptance, automatic recovery and unattended continuation through all handoffs. Resolve routine implementation choices directly; escalate only actual scope/contract changes, licensing choices with project consequences, unavailable required access or unresolved application semantics.
 
@@ -78,6 +85,6 @@ Do not silently turn tests into deployment authority. No production run is a smo
 
 ## 5. Implementation-plan requirements
 
-Each plan provides scope/exclusions, ordered verifiable slices, dependencies, concrete modules and disjoint write scopes, proportional checks/reviews and a copyable coordinator start brief. Separate current behavioral contracts from proposed work and temporary progress.
+Keep the plan short, using the task-brief fields above for active/proposed slices: scope/exclusions, owners/dependencies, affected modules, acceptance/review checkpoints, blockers and a coordinator start brief. Link subject documentation instead of repeating contracts or qualification matrices. Remove completed slice instructions, test transcripts and obsolete permissions; source control owns ordinary task history. Retain only significant investigations/trial observations in the existing historical references.
 
 Revise a slice if a real prerequisite is unresolved. Do not stop unrelated useful work or request approval for every routine engineering decision. Before handing a slice to the next owner, integrate its contracts/docs and report what was actually verified.

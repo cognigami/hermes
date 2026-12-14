@@ -1,65 +1,36 @@
 # Hermes
 
-Hermes is a standalone Go-implemented execution system for application-defined computations across native macOS LAN workers and finite Kaggle CPU sessions. Applications own their numerical runtimes, units, validation and phase decisions.
-
-**Application integrators:** use the installed Hermes commands and
-[supported application/operator interfaces](development.md#operator-start-status-stop-and-recovery).
-Build instructions and internal controller tests are for Hermes development—not
-application qualification. Do not embed Hermes internals or controller-test
-overlays in an application's qualification harness. A Linux worker does not
-require a Linux controller.
-
-The first-release design covers one macOS coordinator, independently supervised agents, durable per-unit acceptance/recovery, automatic resource rescheduling and managed Kaggle staging/submission/collection. Applications submit fixed graphs and continue authorized phases automatically. Windows, GPU execution and live refill of running Kaggle notebooks are outside this release. Autonomous successive finite notebooks within standing approved limits are required.
-
-**Status:** connected execution, durable acceptance, leaf recovery, resource admission, finite
-exchange, local application continuation and explicit finite managed CPU planning are implemented
-and reviewed. The normal compiled commands have completed automatic input upload, private dataset
-creation, unchanged Python/NumPy execution on Kaggle, exact-version collection and independent
-numerical acceptance. No manual download/import was needed. The path retains the Go finite agent
-and uses image Python, deploying application code rather than an interpreter.
-
-The bounded installed-service trial passes on this Intel Mac. Other Macs/LAN, arm64 execution,
-reboot/login, agent crash, arbitrary applications and general hard containment remain
-unqualified. Recovery fixes and standing successive-finite-session operation pass local synthetic
-integration, scoped independent review and assembled checks. Demand-blocked recovery now supports accounted overlapping attempts, first-valid-result cancellation of redundant native work, and operator download/cancellation requests. Positive pre-submit-intent expiry recovery preserves input uncertainty and original history. Real-account successive turnover/overlap and direct Kaggle cancellation remain unqualified. Live notebook refill remains unsupported. Progress and scoped acceptance
-are in the task ledger. Qualification remains supplied-synthetic, not permission to access study data or deploy. See [the current qualification boundaries](deployment.md)
-and [historical automatic-input evidence](distributed-execution-discovery.md#23-automatic-input-normal-command-qualification--december-1).
-
-Customer-job observability joins bounded native application stderr and scheduled exact-owned Kaggle
-output to the protected controller log; this is best-effort progress, separate from validated results.
-See [application logs](development.md#customer-job-logs-and-progress) for configuration and limits.
-Future fixed-Kaggle batches support explicitly approved execution-clock omission while preserving
-all originally bounded work and trusted per-candidate validator assignment context. Ordinary connected
-native work now omits implicit framework execution expiry under its separate authenticated native
-attestation and registered admission; normal operator drain and independent scientific guards remain.
-These have local synthetic qualification only; see [native execution](development.md#future-native-assignment-lifetimes)
-and [fixed-Kaggle clock forms](development.md#fixed-kaggle-execution-clock-forms).
+Hermes executes application-defined computations across native macOS workers and finite Kaggle CPU sessions. A Go controller owns scheduling and durable acceptance; independent agents run application executables and retain results through controller outages. Applications own numerical runtimes, unit meaning, validation and phase decisions.
 
 ## Start here
 
-- **Human operators:** follow the ordered workflow and command/configuration reference in
-  [development.md](development.md), then use [deployment.md](deployment.md) for separately
-  authorized installation/lifecycle operations.
-- **AI assistants:** read [AGENTS.md's operating instructions](../AGENTS.md#ai-operating-instructions),
-  the same human workflow, and the current task authority before taking action. A plan or previous
-  test is not execution permission.
-
-## Working documents
-
-| Document | Purpose |
+| I want to… | Read |
 |---|---|
-| [Design](design.md) | Authoritative architecture and behavioral contracts |
-| [Implementation plan](implementation-plan.md) | Ordered delivery slices, dependencies, task progress and coordinator start brief |
-| [Coordination](COORDINATION.md) | Delegation, agent placement, review and integration workflow |
-| [Operation and development](development.md) | Human workflow, command/configuration reference, build/lint/test and synthetic examples |
-| [Deployment and qualification](deployment.md) | Darwin package/lifecycle instructions and native/Kaggle qualification boundaries |
-| [Project instructions](../AGENTS.md) | Durable repository rules and documentation ownership |
+| Start, observe, drain or recover work | [Operations](operations.md) |
+| Configure managed Kaggle CPU sessions | [Kaggle](kaggle.md), after the common operator workflow |
+| Integrate an application or continuation adapter | [Application contracts](application-contracts.md) and the [Python example](../examples/python-study/README.md) |
+| Build, test or change Hermes | [Development](development.md) |
+| Install services or assess target readiness | [Deployment and qualification](deployment.md) |
+| Understand architecture and behavioral guarantees | [Design](design.md) |
+| Pick up current work | [Implementation plan](implementation-plan.md) |
 
-## Background references
+Use the installed commands and supported application interfaces for integration; controller-test overlays and embedded Hermes internals are not application qualification interfaces. A Linux finite worker does not require a Linux controller.
 
-| Document | Purpose |
-|---|---|
-| [Distributed-execution discovery](distributed-execution-discovery.md) | Historical requirements exploration, platform trials, optional Dagu reuse assessment and design provenance |
-| [WP05-D compute lessons](wp05d-distributed-compute-lessons.md) | Historical failure analysis informing the contracts |
+## Capability and qualification
 
-Background observations are not current operating instructions or readiness claims. Implementation and deployment follow the operator's actual release; these documents do not authorize remote execution, research-data movement or Kaggle submissions.
+Connected execution, per-unit validation/acceptance, resource admission, retained-result recovery, finite exchange and automatic application continuation are implemented. Managed Kaggle CPU execution includes automatic input staging, submission and exact-version collection; standing approval supports successive finite batches, not refill of a running notebook.
+
+The bounded Intel-Mac service trial and supplied-synthetic Python/Kaggle example passed. Other hosts/LAN, arm64 execution, reboot/login, arbitrary applications, hard containment and real-account successive-session recovery remain outside those qualifications. See [deployment](deployment.md) for the precise evidence boundary. Windows/WSL execution and GPU execution are deferred; live notebook refill is unsupported.
+
+Documentation and successful tests do not authorize deployment, account access, data movement or cloud execution.
+
+## Documentation ownership
+
+Each subject has one current home: design owns contracts; operations and Kaggle own command/configuration usage; application contracts own the integration reference; development owns contributor workflows; deployment owns lifecycle and qualification; the plan owns only proposed work and temporary progress.
+
+- [Project instructions](../AGENTS.md): durable agent rules and safety constraints.
+- [Coordination](COORDINATION.md): task delegation, placement, review and integration.
+- [Distributed-execution discovery](distributed-execution-discovery.md): historical investigations, trials and design provenance.
+- [WP05-D compute lessons](wp05d-distributed-compute-lessons.md): historical application failure analysis.
+
+Historical observations are not current operating instructions. Ordinary change and test history belongs in source control, not in the index or task ledger.

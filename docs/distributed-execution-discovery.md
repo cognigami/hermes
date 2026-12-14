@@ -1002,7 +1002,7 @@ The result corrects the assumption that all progress must wait for notebook comp
 **provider-mediated live stdout logs are feasible without a notebook-to-Mac connection**. Hermes
 had no production log-stream adapter or structured Go-agent telemetry integration at this
 qualification checkpoint. The later bounded operator consumer is documented in
-[development](development.md#bounded-exact-owned-kaggle-logs); it does not expand this live trial's
+[Kaggle operations](kaggle.md#bounded-exact-owned-kaggle-logs); it does not expand this live trial's
 scope. HTTP429,
 network loss, malformed/large frames, slow consumers, large history and cross-runtime behavior
 remain unqualified. Live telemetry would be advisory/best-effort, never result acceptance,
