@@ -11,6 +11,7 @@ Hermes executes application-defined computations across native macOS workers and
 | Integrate an application or continuation adapter | [Application contracts](application-contracts.md) and the [Python example](../examples/python-study/README.md) |
 | Build, test or change Hermes | [Development](development.md) |
 | Install services or assess target readiness | [Deployment and qualification](deployment.md) |
+| Understand why we built rather than adopted | [Why Hermes?](why-hermes.md) |
 | Understand architecture and behavioral guarantees | [Design](design.md) |
 | Pick up current work | [Implementation plan](implementation-plan.md) |
 
