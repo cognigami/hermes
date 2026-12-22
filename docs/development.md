@@ -23,6 +23,13 @@ For fast uncached controller feedback, use the documented test-name filter:
 just test-controller '^TestRunValidatorsCancellationCommitContract$'
 ```
 
+An optional second argument sets the Go test-binary timeout, for example
+`just test-controller '^TestManagedCollectionCheckpointCancellation$' 10s`.
+Omitting it or passing an empty value preserves the original command and its
+effective Go/`GOFLAGS` timeout default. An explicit timeout bounds the test binary,
+not compilation/toolchain work or the invoking tool's wait; an invoking-tool
+timeout alone does not prove its children exited.
+
 This is not a substitute for the full release gate. The representative metadata-efficiency workload is:
 
 ```sh
@@ -103,6 +110,16 @@ Default Go tests skip this opt-in integration when the setting is absent; a conf
 The contract tests compile and launch real fixture executables in private test directories. Controller/agent integration tests add loopback mTLS, real application/validator children, request replay, crash seams, start/drain races, retained results and recovery. Artifact tests cover no-replace publication, sync failures and process loss around publication boundaries. These do not certify power-loss durability, arbitrary descendants or target services.
 
 [`examples/staged-workflow`](../examples/staged-workflow/README.md) exercises application-owned continuation. Its numerical fixture uses real native registration, accepted result references and independent validation to compute `14 → 55 → 91`; restart and explicit-stop cases preserve attempts/history. It is synthetic library integration, not production CLI, service-manager or cloud qualification.
+
+`TestManagedCollectionCheckpointCancellation` uses a private synthetic SQLite database and the
+normal controller DSN, without controller services, HTTP, application children or providers. Its
+controls cover transaction cancellation, real deferred-foreign-key Commit failure, suspect-lease
+discard and replacement-connection settings. Positive filename coverage uses spaces, `#`, `%`,
+`+` and Unicode; literal `?` has encoding-only helper coverage, not qualification of an ambiguous
+legacy raw-DSN root or its migration. Its deliberate rollback-error control does not qualify
+an actual rollback-I/O failure, and discarding a connection is not proof of physical rollback or
+close success. Use the focused recipe above with an explicit test-binary timeout; compilation and
+outer-tool timeout/child ownership remain separate.
 
 The fake managed provider is a controller-library fixture (`kaggle.FakeNativeDarwin`), not an alternate public backend. Its explicit non-dispatch/readiness guarantees must never be transferred to real Kaggle. Real-provider code uses exact-version/source/input correlation, retained original checkpoints and the release policies in [design](design.md#managed-finite-sessions).
 

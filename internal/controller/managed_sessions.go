@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
@@ -175,14 +176,71 @@ func managedRetry(after time.Duration) time.Time {
 	return time.Now().UTC().Add(after)
 }
 
-func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id string, revision int64, progress ManagedCollectionProgress) (ManagedSession, error) {
-	tx, e := c.db.BeginTx(ctx, nil)
+func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id string, revision int64, progress ManagedCollectionProgress) (owner ManagedSession, resultErr error) {
+	// Keep the original deadline while waiting for the sole metadata connection.
+	// A new physical connection's driver-owned Open/PRAGMA initialization may
+	// outlast that deadline; check it again before entering the transaction.
+	connection, e := c.db.Conn(ctx)
 	if e != nil {
-		return ManagedSession{}, e
+		return owner, e
 	}
-	defer tx.Rollback()
-	owner, e := managedLoad(tx, id)
+	suspect, invalidated := false, false
+	defer func() {
+		if invalidated {
+			// Only an actual BeginTx/Commit/Rollback ErrBadConn proves that
+			// database/sql already invalidated this owned sql.Conn.
+			return
+		}
+		if suspect {
+			// A failed driver Commit/Rollback may leave SQLite's transaction
+			// active after sql.Tx is done. Never return that lease to the pool.
+			err := connection.Raw(func(any) error { return driver.ErrBadConn })
+			if err == driver.ErrBadConn {
+				// Consume ONLY our intentional discard sentinel. Raw has now
+				// invalidated this sql.Conn; a second Close would add ErrConnDone.
+				// This proves non-reuse, not physical rollback/close success.
+				return
+			}
+			if err == nil {
+				err = errors.New("checkpoint connection discard did not invalidate ownership")
+			}
+			resultErr = errors.Join(resultErr, err)
+		}
+		if err := connection.Close(); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
+	if e = ctx.Err(); e != nil {
+		return owner, e
+	}
+	// The pinned SQLite driver uses deferred BEGIN: no read/write lock is
+	// acquired here. Own rollback explicitly instead of letting the deadline
+	// asynchronously end the transaction between its operations. Queries and
+	// updates below still use the original context; the caller retains its
+	// existing managed-operation lifetime until this synchronous method returns.
+	tx, e := connection.BeginTx(context.WithoutCancel(ctx), nil)
 	if e != nil {
+		invalidated = errors.Is(e, driver.ErrBadConn)
+		return owner, e
+	}
+	commitAttempted := false
+	defer func() {
+		if !commitAttempted {
+			if err := tx.Rollback(); err != nil {
+				suspect = true
+				invalidated = errors.Is(err, driver.ErrBadConn)
+				resultErr = errors.Join(resultErr, err)
+			}
+		}
+	}()
+	if c.testManagedCollectionTx != nil {
+		c.testManagedCollectionTx(tx)
+	}
+	var body []byte
+	if e = tx.QueryRowContext(ctx, "SELECT manifest FROM managed_sessions WHERE id=?", id).Scan(&body); e != nil {
+		return owner, e
+	}
+	if e = contracts.Decode(bytes.NewReader(body), &owner); e != nil {
 		return owner, e
 	}
 	if owner.ActiveInstance != c.instance || owner.OperationRevision != revision || owner.Phase != ManagedCollecting {
@@ -194,8 +252,29 @@ func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id strin
 	owner.Cursor = progress.Cursor
 	owner.CollectionComplete = owner.CollectionComplete || progress.Complete
 	owner.NextDue = managedRetry(progress.RetryAfter)
-	if e = managedSave(tx, owner); e != nil {
+	if _, e = tx.ExecContext(ctx, "UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.ID); e != nil {
 		return owner, e
 	}
-	return owner, tx.Commit()
+	if c.testCommitBoundary != nil {
+		if e = c.testCommitBoundary("managed-collection-checkpoint", false); e != nil {
+			return owner, e
+		}
+	}
+	// Cancellation before this admission check rolls back. Commit has no
+	// context parameter: cancellation racing after admission can lose to a
+	// durable commit. Never relabel a successful commit as a rollback, or claim
+	// that driver commit/rollback/fsync has a hard one-second completion bound.
+	if e = ctx.Err(); e != nil {
+		return owner, e
+	}
+	commitAttempted = true
+	if e = tx.Commit(); e != nil {
+		suspect = true
+		invalidated = errors.Is(e, driver.ErrBadConn)
+		return owner, e
+	}
+	if c.testCommitBoundary != nil {
+		return owner, c.testCommitBoundary("managed-collection-checkpoint", true)
+	}
+	return owner, nil
 }

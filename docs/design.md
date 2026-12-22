@@ -113,6 +113,7 @@ Use SQLite on a supported local filesystem for small records and transactions; s
 
 - Acquire an OS-held exclusive controller lock for the state root before opening service authority. Hold it for the process lifetime. A second controller fails closed. All metadata writers, including CLI operations, go through that authority.
 - Use durable transactions, foreign keys and unique constraints; acknowledge metadata only after commit. Database and artifact durability settings must be tested against the declared process-crash boundary.
+- Normal controller metadata uses one pooled connection. Its file URI normalizes the root to an absolute path and escapes filename characters; spaces, `#`, `%`, `+` and Unicode remain literal filename content. This is **not blanket migration qualification for legacy raw-filename roots containing `?`**: the older DSN could truncate there and select a different database. No automatic legacy discovery or migration is provided; activation must retain the exact original database identity. The supported SQLite DSN initializes **every physical connection**, including replacements, with WAL, synchronous FULL, foreign keys ON and the existing 5000ms busy timeout before pool exposure. Startup checks all four values. Stopped-root and read-only interfaces retain their separate settings. The pinned driver's physical open/PRAGMA initialization uses its own non-cancellable context and can outlast a caller's deadline; neither that work nor driver/fsync completion is a hard latency guarantee.
 - Artifact publication streams into a private temporary file **within the artifact filesystem**, verifies declared length/digest, syncs bytes, and publishes atomically without replacing existing immutable content. Sync directory metadata before acknowledging durable publication where required by the platform.
 - Commit metadata references only after referenced blobs are durably published. A crash may leave an unreferenced blob, never an acknowledged reference to incomplete bytes. Garbage collection is deferred; retain artifacts in the first release. Incomplete ingress scratch
   is not a published artifact: an exclusive store owner may remove its reserved temporary files
@@ -603,6 +604,27 @@ service; exact old request/ordinal replay and all issued clocks/membership remai
 Connected-native and registered-native finite assignment sizes are unaffected.
 
 Bounded advancement persists stage/submission intent before external effects and resolves ambiguous submission rather than blindly resubmitting. References bind a private exact version. Collection uses ordinary bound artifact/candidate/final ingress and genuine acknowledgments, preserving usable siblings across errors/rate limits; page progress cannot skip failed entries. Provider entries retain canonical paths and an optional payload length: absence remains unknown, never zero or an inferred listing value. Metadata reads remain bounded by the existing metadata limit, and any supplied length must also match. Canonical candidate references retain their independent exact blob digest/size authority and ordinary pre-transfer reservations; an absent listing length neither grants credit nor relaxes stream verification. The CPU adapter uses the exact-version session-output path inventory, not the basename/size UI listing; downloads still obtain a fresh exact-version redirect and send no API credentials to the allowed download origin. Only exact reserved SDK housekeeping paths are ignored; an absent housekeeping length is not evidence of a zero-byte file. Provider terminal evidence can release external session-slot bookkeeping, never substitute for unit quiescence, missing finite finals or irrecoverable-spool-loss proof. Cancellation/join retains controller authority through outstanding I/O and metadata completion. Qualified fake-provider outcomes are not guarantees of Kaggle idempotency, readiness, cursor stability or environment termination; real transport needs its own evidence.
+
+Collection-progress checkpoints retain their independent one-second metadata context while
+waiting for a pooled connection and for queries and updates. A new physical connection has the
+driver-owned initialization limits described above; its open may outlast that context. After
+acquisition the method checks cancellation, then synchronously owns the pinned SQLite driver's
+deferred transaction; caller cancellation
+does not asynchronously end it between operations. Deferred BEGIN acquires no read/write lock;
+actual queries and updates still use the original context. Cancellation observed before commit
+admission explicitly rolls back and releases the connection, preserving prior ACKs and committed
+progress. Independent SQL, rollback and connection-close failures remain errors, including when
+joined with cancellation. Once admitted, `sql.Tx.Commit` has no context parameter: cancellation
+racing after admission can lose to a successful durable commit, which is not relabeled as rollback.
+Commit/rollback/fsync remains subject to driver/OS completion, not a hard one-second bound.
+A failed driver Commit or explicit Rollback can leave a physical SQLite transaction active even
+though `sql.Tx` is already done. The checkpoint discards that exact owned connection through the
+standard `Conn.Raw`/`driver.ErrBadConn` interface rather than pooling a suspect transaction; the
+original error stays fatal/uncertain and replacement connections receive the normal settings above.
+Only the intentional discard sentinel is consumed. Unexpected disposal errors remain independent
+errors. Discard proves non-reuse, not physical-close success or the transaction's scientific outcome;
+the standard pool API does not expose a separate underlying driver-close result. A commit error
+does not prove rollback and grants no automatic SQL or provider-effect replay.
 
 Collection retry scheduling preserves the longest listing or per-entry HTTP `Retry-After` hint
 in durable `NextDue`, including joined failures, without losing independent operational or cleanup

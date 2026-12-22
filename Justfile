@@ -91,10 +91,14 @@ stage-service-trial goos goarch settings:
 
 # Fast uncached controller regressions; the full test recipe remains the release gate.
 [positional-arguments]
-test-controller pattern:
+test-controller pattern timeout="":
     #!/bin/sh
     set -eu
-    go test ./internal/controller -run "$1" -count=1 -v
+    if [ -n "$2" ]; then
+        go test ./internal/controller -run "$1" -count=1 -v -timeout "$2"
+    else
+        go test ./internal/controller -run "$1" -count=1 -v
+    fi
 
 test *paths:
     #!/bin/sh

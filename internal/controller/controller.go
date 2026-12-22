@@ -12,6 +12,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/platform"
 	_ "modernc.org/sqlite"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -60,6 +61,23 @@ type Controller struct {
 	cancelLifetime  context.CancelFunc
 	// Only tests set this seam to terminate at actual metadata commit boundaries.
 	testCommitBoundary func(operation string, committed bool) error
+	// Only tests pause immediately after a collection checkpoint transaction begins.
+	testManagedCollectionTx func(*sql.Tx)
+}
+
+// Every physical normal-controller connection needs the same durability and
+// integrity settings, including a replacement after an unusable lease is discarded.
+func controllerMetadataDSN(root string) (string, error) {
+	if !filepath.IsAbs(root) {
+		return "", errors.New("absolute controller metadata root required")
+	}
+	uri := url.URL{Scheme: "file", Path: filepath.Join(root, "metadata.sqlite")}
+	query := url.Values{}
+	for _, pragma := range []string{"journal_mode(WAL)", "synchronous(FULL)", "foreign_keys(1)", "busy_timeout(5000)"} {
+		query.Add("_pragma", pragma)
+	}
+	uri.RawQuery = query.Encode()
+	return uri.String(), nil
 }
 
 func Open(cfg Config) (*Controller, error) {
@@ -75,6 +93,13 @@ func Open(cfg Config) (*Controller, error) {
 	if cfg.Root == "" || len(cfg.Workers) == 0 || cfg.Profile == "" || cfg.Runtime == "" || cfg.Validator == "" || len(cfg.ValidatorArgv) == 0 || cfg.MaxArtifactBytes <= 0 {
 		return nil, errors.New("incomplete controller config")
 	}
+	// Preserve relative-root callers while giving the file URI an unambiguous
+	// absolute path before any state-root or database operation.
+	absoluteRoot, e := filepath.Abs(cfg.Root)
+	if e != nil {
+		return nil, e
+	}
+	cfg.Root = absoluteRoot
 	if cfg.MaxConcurrent == 0 {
 		cfg.MaxConcurrent = 64
 	}
@@ -131,15 +156,16 @@ func Open(cfg Config) (*Controller, error) {
 		return nil, e
 	}
 	c.store.TestObserveOpen = cfg.testArtifactOpen
-	c.db, e = sql.Open("sqlite", filepath.Join(cfg.Root, "metadata.sqlite"))
+	dsn, e := controllerMetadataDSN(cfg.Root)
+	if e != nil {
+		return nil, e
+	}
+	c.db, e = sql.Open("sqlite", dsn)
 	if e != nil {
 		return nil, e
 	}
 	c.db.SetMaxOpenConns(1)
-	if _, e = c.db.Exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;`); e != nil {
-		return nil, e
-	}
-	var fk, sync int
+	var fk, sync, busy int
 	var mode string
 	if e = c.db.QueryRow("PRAGMA foreign_keys").Scan(&fk); e != nil {
 		return nil, e
@@ -150,7 +176,10 @@ func Open(cfg Config) (*Controller, error) {
 	if e = c.db.QueryRow("PRAGMA journal_mode").Scan(&mode); e != nil {
 		return nil, e
 	}
-	if fk != 1 || sync != 2 || mode != "wal" {
+	if e = c.db.QueryRow("PRAGMA busy_timeout").Scan(&busy); e != nil {
+		return nil, e
+	}
+	if fk != 1 || sync != 2 || mode != "wal" || busy != 5000 {
 		return nil, errors.New("unsupported SQLite durability settings")
 	}
 	if _, e = c.db.Exec(schema); e != nil {
