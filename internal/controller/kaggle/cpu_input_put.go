@@ -32,11 +32,7 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	}
 	defer func() {
 		if err := file.Close(); err != nil {
-			if resultErr == nil {
-				resultErr = err
-			} else {
-				resultErr = errors.Join(resultErr, err)
-			}
+			resultErr = errors.Join(resultErr, &CPUInputLocalError{cause: err})
 		}
 	}()
 	if err := artifact.Validate(); err != nil {
@@ -55,12 +51,12 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	}
 	info, err := file.Stat()
 	if err != nil {
-		return result, err
+		return result, &CPUInputLocalError{cause: err}
 	}
 	if !info.Mode().IsRegular() || info.Size() != artifact.Size {
 		return result, errors.New("input upload file differs from approved artifact size")
 	}
-	body := &cpuInputBody{source: io.NewSectionReader(file, 0, artifact.Size)}
+	body := &cpuInputBody{source: io.NewSectionReader(file, 0, artifact.Size), expected: artifact.Size}
 	// Stop late transport reads and join any current read BEFORE file closure.
 	defer body.Close()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, target, body)
@@ -80,12 +76,19 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	// boundary rather than releasing the source under a late body read.
 	_ = body.Close()
 	result.BytesRead = body.bytesRead()
+	sourceErr := body.sourceError()
 	if err != nil {
-		return result, &cpuInputWireError{cause: err}
+		// Do can wrap a local request-body error. Only a fully consumed,
+		// source-clean EOF-only failure qualifies as an incomplete reply.
+		if sourceErr == nil && result.BytesRead == artifact.Size && cpuInputOnlyEOF(err) {
+			err = &CPUInputPUTEOFError{cause: err}
+		}
+		return result, errors.Join(&cpuInputWireError{cause: err}, sourceErr)
 	}
+	resultErr = sourceErr
 	result.Status, result.RetryAfter = response.StatusCode, cpuRetry(response.Header)
 	if err := response.Body.Close(); err != nil {
-		resultErr = &cpuInputWireError{cause: err}
+		resultErr = errors.Join(resultErr, &CPUInputLocalError{cause: err})
 	}
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
 		return result, errors.Join(resultErr, &CPUHTTPError{Status: response.StatusCode, RetryAfter: result.RetryAfter})

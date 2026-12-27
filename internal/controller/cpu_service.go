@@ -34,8 +34,13 @@ func managedCPUExpectedOrigin(err error, remoteRead bool) bool {
 		}
 		return true
 	}
-	if _, ok := err.(*kaggle.CPUResponseCloseError); ok {
+	switch err.(type) {
+	case *kaggle.CPUResponseCloseError, *kaggle.CPUInputLocalError:
 		return false
+	case *kaggle.CPUInputPUTEOFError:
+		// The PUT owner qualifies full-source, source-clean EOF-only IO.
+		// Independent outer siblings are still checked individually above.
+		return true
 	}
 	if read, ok := err.(*kaggle.CPUResponseReadError); ok {
 		return managedCPUExpectedOrigin(read.Unwrap(), true)

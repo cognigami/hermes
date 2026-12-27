@@ -802,6 +802,18 @@ expected bytes, typed timeout/cancellation/deadline flags and the original conte
 consumption is not network delivery or server commitment. No error text, target, token, filename,
 headers or response body is logged; diagnostic flags never change classification or checkpoint
 policy. Unresolved checkpoint replay makes no new PUT and emits no duplicate PUT diagnostic.
+A PUT `Do` failure whose entire error tree consists only of EOF/UnexpectedEOF is an operational
+incomplete reply only after the full authorized source was consumed without a local read failure.
+The request-body guard records local failures independently of what `Do` returns, including an
+error returned alongside the final bytes or replaced by a later transport error. Early source EOF,
+local file/response-close, checkpoint failures and unknown joined siblings remain fatal; ordinary
+original-context cancellation remains operational. Local failures retain a separate non-cancellation
+error leaf, so standing/main cancellation filters cannot discard their origin even when the original
+cause is `context.Canceled`; public error text stays sanitized and structured causes remain available.
+A committed unresolved owner may therefore keep
+the CPU service alive without treating the upload as complete, granting replay, probing an unknown
+upload, releasing its ownership or asserting a network root cause. Unmarked EOF and arbitrary
+`Do`/`net.Error` wrappers do not acquire that qualified origin.
 Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
 privacy and version presence plus raw status without turning omissions/defaults into observations.
 They fetch one bounded page/request, retain independent response-close failures and never infer

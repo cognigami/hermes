@@ -16,11 +16,12 @@ import (
 	"time"
 
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/platform"
 )
 
-// Characterization, not a fix: this PASSES when a fully consumed PUT followed
-// by transport EOF makes the actual standing service return an unresolved
-// error. The fake transport does not identify the live incident's masked cause.
+// Full-source transport EOF remains unresolved without stopping the standing
+// service. Local/unknown siblings stay fatal. These fake transports do not
+// identify the live incident's masked cause or qualify upload replay.
 func TestCPUInputOutageReproduction(t *testing.T) {
 	scratch := os.Getenv("HERMES_TEST_CPU_INPUT_OUTAGE_TMPDIR")
 	if scratch != "" {
@@ -32,12 +33,17 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 		name       string
 		transport  error
 		closeError bool
+		closeCause error
+		cancelPUT  bool
 		pending    bool
 	}{
-		{name: "EOF", transport: io.EOF},
-		{name: "UnexpectedEOF", transport: io.ErrUnexpectedEOF},
+		{name: "EOF", transport: io.EOF, pending: true},
+		{name: "UnexpectedEOF", transport: io.ErrUnexpectedEOF, pending: true},
+		{name: "EOF-unknown-sibling", transport: errors.Join(io.EOF, errors.New("synthetic independent failure"))},
 		{name: "HTTP503-pending-control", pending: true},
 		{name: "HTTP503-independent-close-failure", closeError: true},
+		{name: "HTTP503-close-canceled", closeError: true, closeCause: context.Canceled},
+		{name: "original-context-canceled", transport: context.Canceled, cancelPUT: true, pending: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := ciNew(t)
@@ -75,8 +81,13 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 			log.SetPrefix("")
 			t.Cleanup(func() { log.SetOutput(writer); log.SetFlags(flags); log.SetPrefix(prefix) })
 
-			cleanupFailure := errors.New("synthetic independent response-close failure")
+			var cleanupFailure error = errors.New("synthetic independent response-close failure")
+			if tc.closeCause != nil {
+				cleanupFailure = tc.closeCause
+			}
 			var consumed int64
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
 			setup := func(ctx context.Context, current ManagedSession, plan kaggle.StagePlan, pinned *kaggle.PreparedSource) (kaggle.CPUHTTPConfig, error) {
 				cfg, err := f.setup(ctx, current, plan, pinned)
 				if err != nil {
@@ -100,6 +111,9 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 					if err := r.Body.Close(); err != nil {
 						t.Error("request body close failed")
 					}
+					if tc.cancelPUT {
+						cancel()
+					}
 					if tc.transport != nil {
 						return nil, tc.transport
 					}
@@ -115,15 +129,20 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 
 			// One actual standing-service turn. A long cadence prevents a second
 			// claim; only the pending control should wait for this test deadline.
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
 			serviceErr := f.f.c.RunStandingKaggleCPUSessions(ctx, request.ServiceID, setup, time.Hour)
 			if tc.pending {
-				if serviceErr != context.DeadlineExceeded || ctx.Err() != context.DeadlineExceeded {
+				want := context.DeadlineExceeded
+				if tc.cancelPUT {
+					want = context.Canceled
+				}
+				if serviceErr != want || ctx.Err() != want {
 					t.Fatal("expected operational failure did not keep standing service alive until test cancellation")
 				}
+				if tc.cancelPUT && !platform.IsPureCancellation(serviceErr) {
+					t.Fatal("normal original-context cancellation was not recognized by command filters")
+				}
 			} else {
-				if ctx.Err() != nil || !errors.Is(serviceErr, kaggle.ErrCPUInputUnresolved) || managedCPUCommittedPending(serviceErr) {
+				if ctx.Err() != nil || !errors.Is(serviceErr, kaggle.ErrCPUInputUnresolved) || managedCPUCommittedPending(serviceErr) || platform.IsPureCancellation(serviceErr) {
 					t.Fatal("expected premature unresolved standing-service exit was not reproduced")
 				}
 				if tc.transport != nil && !errors.Is(serviceErr, tc.transport) {
@@ -137,9 +156,10 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 			if tc.transport != nil {
 				status = 0
 			}
-			want := fmt.Sprintf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=false canceled=false deadline_exceeded=false context_canceled=false context_deadline_exceeded=false\n", status != 0, status, consumed, f.manifest.Files[0].Artifact.Size)
+			canceled := tc.cancelPUT || tc.closeError && errors.Is(cleanupFailure, context.Canceled)
+			want := fmt.Sprintf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=false canceled=%t deadline_exceeded=false context_canceled=%t context_deadline_exceeded=false\n", status != 0, status, consumed, f.manifest.Files[0].Artifact.Size, canceled, tc.cancelPUT)
 			if diagnostic.String() != want || consumed != f.manifest.Files[0].Artifact.Size {
-				t.Fatal("one-shot diagnostic did not match full-source, non-timeout/non-canceled failure")
+				t.Fatal("one-shot diagnostic did not match source/status and original-context outcome")
 			}
 			stored, err := f.f.c.ManagedSession(context.Background(), owner.ID)
 			if err != nil || stored.Phase != ManagedStaging || stored.ActiveInstance != "" || stored.OperationRevision != 1 || stored.Input != nil || stored.PreparedSource != nil || stored.LastError != kaggle.ErrCPUInputUnresolved.Error()+"\nCPU input API operation failed" {
@@ -156,7 +176,7 @@ func TestCPUInputOutageReproduction(t *testing.T) {
 			if !managedCPUCommittedPending(replayErr) || !errors.Is(replayErr, kaggle.ErrCPUInputUnresolved) || replayed.Phase != ManagedStaging || !reflect.DeepEqual(checkpoint, ciReadCheckpoint(t, f.f.c, owner.ID)) || f.starts.Load() != 1 || f.puts.Load() != 1 || f.creates.Load() != 0 || f.inspections.Load() != 0 || diagnostic.String() != want {
 				t.Fatal("fresh snapshot repeated/probed an unknown effect or changed its checkpoint")
 			}
-			t.Logf("full_source=%d/%d http_status=%d finish_committed=true standing_returned_before_deadline=%t fresh_checkpoint_pending_without_replay=true fixture_under_owned_scratch=%t", consumed, f.manifest.Files[0].Artifact.Size, status, !tc.pending, inScratch)
+			t.Logf("full_source=%d/%d http_status=%d finish_committed=true standing_unexpected_exit=%t fresh_checkpoint_pending_without_replay=true fixture_under_owned_scratch=%t", consumed, f.manifest.Files[0].Artifact.Size, status, !tc.pending, inScratch)
 		})
 	}
 }

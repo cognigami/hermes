@@ -74,7 +74,7 @@ func (c CPUInputStagingConfig) save(ctx context.Context, previous, proposed CPUI
 	expected := proposed.Clone()
 	returned, err := c.SaveCheckpoint(context.WithoutCancel(ctx), expected.Clone())
 	if err != nil {
-		return previous, &cpuInputHTTPError{cause: err}
+		return previous, &cpuInputHTTPError{cause: &CPUInputLocalError{cause: err}}
 	}
 	returned = returned.Clone()
 	if err := returned.ValidateNext(previous, c.Manifest); err != nil {
@@ -175,8 +175,15 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 		}
 		owned, openErr := c.OpenArtifact(ctx, file.Artifact)
 		if openErr != nil {
+			// The controller callback may return the original context's exact
+			// cancellation before opening. Other callback failures are local.
+			if openErr != ctx.Err() {
+				openErr = &CPUInputLocalError{cause: openErr}
+			}
 			if owned != nil {
-				openErr = errors.Join(openErr, owned.Close())
+				if closeErr := owned.Close(); closeErr != nil {
+					openErr = errors.Join(openErr, &CPUInputLocalError{cause: closeErr})
+				}
 			}
 			return result, &cpuInputHTTPError{cause: openErr}
 		}
@@ -184,7 +191,9 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 			return result, errors.New("input catalog callback returned no owned file")
 		}
 		if err = cpuInputMayEffect(ctx, plan); err != nil {
-			closeCPUInputResponse(owned, &err)
+			if closeErr := owned.Close(); closeErr != nil {
+				err = errors.Join(err, &CPUInputLocalError{cause: closeErr})
+			}
 			return result, err
 		}
 		put, putErr := putCPUInputBlobOnce(ctx, p.client, handle.CreateURL, approved, file.Artifact, owned)

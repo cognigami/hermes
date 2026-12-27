@@ -14,10 +14,12 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/platform"
 )
 
 // These servers exercise proposed wire semantics only. No application executes,
@@ -434,12 +436,20 @@ type ciCloseFailure struct {
 func (b ciCloseFailure) Close() error { return errors.Join(b.ReadCloser.Close(), b.failure) }
 
 func TestAutomaticCPUInputCommittedPendingDoesNotMaskLocalFatalSiblings(t *testing.T) {
-	for _, mode := range []string{"checkpoint", "HTTP-plus-close"} {
+	for _, mode := range []string{"checkpoint", "checkpoint-EOF", "checkpoint-canceled", "checkpoint-deadline", "HTTP-plus-close"} {
 		t.Run(mode, func(t *testing.T) {
 			f := ciNew(t)
-			fatal := errors.New("local owned failure")
+			var fatal error = errors.New("local owned failure")
+			switch mode {
+			case "checkpoint-EOF":
+				fatal = io.EOF
+			case "checkpoint-canceled":
+				fatal = context.Canceled
+			case "checkpoint-deadline":
+				fatal = context.DeadlineExceeded
+			}
 			setup := f.setup
-			if mode == "checkpoint" {
+			if strings.HasPrefix(mode, "checkpoint") {
 				f.f.c.testCommitBoundary = func(operation string, committed bool) error {
 					if operation == "cpu-input-checkpoint" && !committed && f.starts.Load() > 0 {
 						return fatal
@@ -468,6 +478,21 @@ func TestAutomaticCPUInputCommittedPendingDoesNotMaskLocalFatalSiblings(t *testi
 			var ordinary *managedOperationError
 			if !errors.Is(err, fatal) || errors.As(err, &ordinary) || owner.Phase != ManagedStaging || owner.PreparedSource != nil || f.starts.Load() != 1 || f.puts.Load() != 0 {
 				t.Fatal("local fatal failure masked by pending/HTTP ownership", err)
+			}
+			stored, loadErr := f.f.c.ManagedSession(context.Background(), owner.ID)
+			if loadErr != nil || stored.ActiveInstance != "" || stored.LastError != err.Error() {
+				t.Fatal("local failure did not finish its owner metadata commit")
+			}
+			// Feed the real committed callback error through the shared standing
+			// service loop and its actual command-layer cancellation predicate.
+			// No command coordinator/executable or duplicate join loop is run.
+			lifetime, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			serviceErr := f.f.c.runCPUServiceSteps(lifetime, time.Hour, func(context.Context) (ManagedSession, error) {
+				return owner, err
+			})
+			if lifetime.Err() != nil || serviceErr != err || platform.IsPureCancellation(serviceErr) {
+				t.Fatal("local callback failure was swallowed by service/cancellation disposition")
 			}
 			if mode == "HTTP-plus-close" {
 				var remote *kaggle.CPUHTTPError

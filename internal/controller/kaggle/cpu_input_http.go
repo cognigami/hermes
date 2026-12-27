@@ -61,7 +61,7 @@ func (e *cpuInputHTTPError) Unwrap() error { return e.cause }
 // provenance. Keep that sibling even if another branch is cancellation/HTTP.
 func closeCPUInputResponse(body io.Closer, resultErr *error) {
 	if err := body.Close(); err != nil {
-		wrapped := &cpuInputHTTPError{cause: err}
+		wrapped := &cpuInputHTTPError{cause: &CPUInputLocalError{cause: err}}
 		if *resultErr == nil {
 			*resultErr = wrapped
 		} else {
