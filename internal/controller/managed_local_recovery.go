@@ -29,7 +29,11 @@ func (c *Controller) recoverOldManagedClaim(tx *sql.Tx, kind, wanted string) err
 		return err
 	}
 	owner.ActiveInstance = ""
-	owner.NextDue = time.Now().UTC()
+	// A live claim may have checkpointed a real Retry-After before process
+	// death. Releasing its vanished Go ownership must not erase that deferral.
+	if now := time.Now().UTC(); owner.NextDue.Before(now) {
+		owner.NextDue = now
+	}
 	return managedSave(tx, owner)
 }
 

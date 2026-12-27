@@ -274,6 +274,26 @@ func TestManagedCollectionOriginalUnitInputsUseLocalAdmittedIngress(t *testing.T
 				}
 			}
 			_, err = f.c.CollectManagedOutputs(ctx, claim, &drProvider{p})
+			// Foreign-unit inputs require all remote bytes. Resume bounded CPU
+			// turns rather than assuming 72 payloads fit one scheduling quantum.
+			for slice := 0; kind == "other_unit_input" && err == nil && slice < 16; slice++ {
+				ack, ackErr := f.c.FiniteAcknowledgment(ctx, envelope.BundleDigest)
+				if ackErr != nil {
+					t.Fatal(ackErr)
+				}
+				if finiteRawCount(ack) == 1 {
+					break
+				}
+				if _, finishErr := f.c.managedFinish(ctx, claim, nil, nil); finishErr != nil {
+					t.Fatal(finishErr)
+				}
+				msDue(t, f.c, owner.ID)
+				claim, action, err = f.c.managedClaimOwner(ctx, fixedCPUPlannedKind, owner.ID)
+				if err != nil || action != "collect" {
+					t.Fatal("resumed original collection claim", action, err)
+				}
+				_, err = f.c.CollectManagedOutputs(ctx, claim, &drProvider{p})
+			}
 			var blobOpens int
 			for name, count := range p.opens {
 				if len(name) > 6 && name[:6] == "blobs/" {
@@ -297,7 +317,7 @@ func TestManagedCollectionOriginalUnitInputsUseLocalAdmittedIngress(t *testing.T
 			if kind == "other_unit_input" {
 				wantOpens = len(candidate.Files)
 			}
-			if err != nil || blobOpens != wantOpens || finiteRawCount(ack) != 1 {
+			if err != nil || blobOpens != wantOpens || finiteRawCount(ack) != 1 || p.lists != 1 {
 				t.Fatal("exact unit inputs did not use only their admitted local bytes", blobOpens, wantOpens, ack, err)
 			}
 			var count int

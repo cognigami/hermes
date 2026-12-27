@@ -196,6 +196,14 @@ Use exactly one `{sequence}` in notebook and dataset slugs, with disjoint servic
 
 Startup validates all files and longest sequence rendering. Original template digest/approval freeze in owner metadata; changed restart templates are rejected, not used to rewrite old work. Fresh ordinals seal once transactionally; empty-ready/capacity/cooldown waits consume none. Lost replies recover original cached owner/bounds. One issuer and bounded advancer pool reuse existing metadata, not per-owner permanent goroutines or a second ledger.
 
+Advancers alternate preferred observation/other due-work classes after admitted work, falling back
+when a class is empty. Original due order, RetryAfter, transfer admission and active-owner fencing
+still apply. CPU collection saves one private pending page, rotating unfinished siblings and
+cooperatively yielding after eight new output-open attempts; the next turn resumes the exact page.
+Current RAW/positive-final ACKs and verified original blob links avoid repeated remote prefix reads.
+A stream already in progress still finishes/closes before a scheduling yield. Cadence/width are
+not a per-owner status deadline or a guaranteed recovery latency; no running-study SLO is qualified.
+
 ### Execution-slot release policies
 
 - **Exact logical terminal:** verified `COMPLETE`, `ERROR` or `CANCEL_ACKNOWLEDGED`, followed by fresh exact-version/source/private/input/CPU/internet correlation. Requested cancellation, missing/unknown/numeric/default statuses, hints and failed correlation do not qualify. A can remain collection-pending with members protected while independent B uses approved capacity.
@@ -211,7 +219,21 @@ These settle logical execution accounting, not physical VM destruction, complete
 dist/local/hermes [TLS flags] managed-status MANAGED_OWNER_ID
 ```
 
-One read-only operator-mTLS GET returns the safe identity-checked `ManagedSession`. It needs no new planning/service approval to read original metadata and exposes no upload capabilities/private checkpoint. Read alongside application `status`:
+One read-only operator-mTLS GET returns the safe identity-checked `ManagedSession`. It needs no new planning/service approval to read original metadata and exposes no upload capabilities/private checkpoint. This legacy JSON shape remains unchanged for strict existing clients.
+
+For qualified terminal kind/time, use the separate opt-in metadata view:
+
+```sh
+dist/local/hermes [TLS flags] managed-terminal-status MANAGED_OWNER_ID
+```
+
+This reads `GET /v1/managed-sessions/{id}/terminal-status`, without a provider call, owner claim or
+queue-priority change. `status_known:true` accompanies the first freshly exact-correlated
+`COMPLETE`, `ERROR` or `CANCEL_ACKNOWLEDGED` and local `observed_at`; legacy terminal owners may
+have `execution_terminal:true` but `status_known:false`. The response contains no raw provider
+failure message. ERROR/OOM text, a released slot or remaining attempt allowance alone does not
+permit replacement, resource escalation or clearing member ownership. The observation time is
+not a new execution deadline. Read both views alongside application `status`:
 
 | Observation | Meaning |
 |---|---|

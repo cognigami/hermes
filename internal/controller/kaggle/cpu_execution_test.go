@@ -94,6 +94,10 @@ func TestCPUExactOwnedLogicalTerminal(t *testing.T) {
 			if (err != nil) != (test.changed != "") || observation.Terminal != test.terminal {
 				t.Fatal("incorrect exact-owned logical execution disposition")
 			}
+			kind, _ := json.Marshal(observation.TerminalStatus)
+			if test.terminal && string(kind) != test.status || !test.terminal && observation.TerminalStatus != "" {
+				t.Fatal("unqualified or incorrect terminal status kind")
+			}
 			if test.changed == "throttle" {
 				var remote *CPUHTTPError
 				if !errors.As(err, &remote) || remote.Status != http.StatusTooManyRequests || observation.RetryAfter != 7*time.Second {

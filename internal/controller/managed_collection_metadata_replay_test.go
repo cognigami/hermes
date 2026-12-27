@@ -129,8 +129,8 @@ func TestManagedCollectionAlreadyRawMetadataReplay(t *testing.T) {
 	}
 	step(kaggle.OutputPage{Entries: []kaggle.OutputEntry{entries[0], entries[1]}}, true)
 	ack, err = f.c.FiniteAcknowledgment(ctx, envelope.BundleDigest)
-	if err != nil || finiteRawCount(ack) != 2 || provider.lists != 2 || provider.opens[entries[0].Path] != 2 || provider.opens[blobs[0]] != 1 || provider.opens[entries[1].Path] != 1 || provider.opens[blobs[1]] != 1 {
-		t.Fatal("candidate replay did not reread only metadata while discovering B", ack, provider.opens, provider.lists, err)
+	if err != nil || finiteRawCount(ack) != 2 || provider.lists != 2 || provider.opens[entries[0].Path] != 1 || provider.opens[blobs[0]] != 1 || provider.opens[entries[1].Path] != 1 || provider.opens[blobs[1]] != 1 {
+		t.Fatal("current RAW ACK did not suppress A metadata while discovering B", ack, provider.opens, provider.lists, err)
 	}
 	for i, member := range envelope.Bundle.Members {
 		found := false
@@ -154,6 +154,6 @@ func TestManagedCollectionAlreadyRawMetadataReplay(t *testing.T) {
 	if err != nil || !bytes.Equal(originalBundle, encoded(currentBundle)) {
 		t.Fatal("collection rewrote the original sealed bundle", err)
 	}
-	// This characterizes repeat work, not a measured live rate/latency or a
-	// production optimization. Empty page cursor does not establish completeness.
+	// ACK suppression is a local retention decision, not a measured live
+	// rate/latency. Empty page cursor does not establish completeness.
 }

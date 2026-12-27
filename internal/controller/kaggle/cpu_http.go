@@ -568,6 +568,9 @@ func (p *CPUHTTP) Status(ctx context.Context, ref Ref) (CPUStatus, error) {
 	if e == nil && cpuLogicalTerminal(result.RawStatus) && p.cfg.KnownExecution != nil && *p.cfg.KnownExecution == ref {
 		e = p.correlateVersion(ctx, ref, p.cfg.Source.Binding.Input)
 		result.Observation.Terminal = e == nil
+		if e == nil {
+			result.Observation.TerminalStatus = cpuTerminalStatus(result.RawStatus)
+		}
 	}
 	result.Observation.RetryAfter = cpuRemoteRetryAfter(e)
 	return result, e

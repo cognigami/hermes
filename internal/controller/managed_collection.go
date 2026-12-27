@@ -46,6 +46,9 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 	if envelope.BundleDigest != owner.BundleDigest {
 		return progress, fmt.Errorf("%w: original bundle mismatch", ErrManagedInvalid)
 	}
+	if owner.ProviderKind == fixedCPUPlannedKind {
+		return c.collectManagedCollectionPage(ctx, owner, provider, envelope, current.collectionPage)
+	}
 	page, pageErr := provider.ListOutputs(ctx, *owner.Execution, owner.Cursor)
 	if err = page.Validate(); err != nil {
 		return progress, errors.Join(pageErr, err)

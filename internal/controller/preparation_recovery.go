@@ -109,7 +109,7 @@ func preparationSchema(ctx context.Context, tx *sql.Tx) error {
 		name    string
 		columns []string
 	}{
-		{"managed_sessions", []string{"id:TEXT:0:1", "bundle_digest:TEXT:1:0", "phase:TEXT:1:0", "next_due:INTEGER:1:0", "slot_held:INTEGER:1:0", "active_instance:TEXT:1:0", "operation_revision:INTEGER:1:0", "manifest:BLOB:1:0", "provider_kind:TEXT:1:0", "input_stage:BLOB:0:0", "standing_service:TEXT:1:0", "standing_ordinal:INTEGER:1:0", "standing_config_digest:TEXT:1:0", "standing_approval_digest:TEXT:1:0", "capacity_refused:INTEGER:1:0"}},
+		{"managed_sessions", []string{"id:TEXT:0:1", "bundle_digest:TEXT:1:0", "phase:TEXT:1:0", "next_due:INTEGER:1:0", "slot_held:INTEGER:1:0", "active_instance:TEXT:1:0", "operation_revision:INTEGER:1:0", "manifest:BLOB:1:0", "provider_kind:TEXT:1:0", "input_stage:BLOB:0:0", "standing_service:TEXT:1:0", "standing_ordinal:INTEGER:1:0", "standing_config_digest:TEXT:1:0", "standing_approval_digest:TEXT:1:0", "capacity_refused:INTEGER:1:0", "terminal_status:TEXT:1:0", "terminal_observed_at:INTEGER:1:0", "collection_page:BLOB:0:0"}},
 		{"finite_exports", []string{"revision:INTEGER:0:1", "bundle_id:TEXT:1:0", "worker_id:TEXT:1:0", "session_id:TEXT:1:0", "admission_key:TEXT:1:0", "digest:TEXT:0:0", "manifest:BLOB:1:0", "admission_kind:TEXT:1:0"}},
 		{"assignment_unit_charges", []string{"assignment_id:TEXT:1:1", "run_id:TEXT:1:0", "unit_id:TEXT:1:2", "used_at_issue:INTEGER:1:0", "refunded:INTEGER:1:0"}},
 		{"requests", []string{"principal:TEXT:1:1", "id:TEXT:1:2", "body_digest:TEXT:1:0", "outcome:BLOB:1:0"}},

@@ -50,6 +50,9 @@ func (c *Controller) initFixedCPUSchema() error {
 		{"standing_config_digest", "TEXT NOT NULL DEFAULT ''"},
 		{"standing_approval_digest", "TEXT NOT NULL DEFAULT ''"},
 		{"capacity_refused", "INTEGER NOT NULL DEFAULT 0 CHECK(capacity_refused IN(0,1))"},
+		{"terminal_status", "TEXT NOT NULL DEFAULT ''"},
+		{"terminal_observed_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"collection_page", "BLOB"},
 	} {
 		if !columns[column.name] {
 			if _, e = tx.Exec("ALTER TABLE managed_sessions ADD COLUMN " + column.name + " " + column.declaration); e != nil {
@@ -73,6 +76,7 @@ func (c *Controller) initFixedCPUSchema() error {
 	_, e = tx.Exec(`CREATE INDEX IF NOT EXISTS managed_cpu_capacity_retry ON managed_sessions(capacity_refused,next_due,id);
 CREATE UNIQUE INDEX IF NOT EXISTS managed_standing_ordinal ON managed_sessions(standing_service,standing_ordinal) WHERE standing_service!='';
 CREATE INDEX IF NOT EXISTS managed_standing_due ON managed_sessions(standing_service,active_instance,next_due,id) WHERE phase!='closed';
+CREATE INDEX IF NOT EXISTS managed_standing_observe_due ON managed_sessions(standing_service,next_due,id) WHERE phase='running';
 CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed';
 CREATE INDEX IF NOT EXISTS managed_kind_active ON managed_sessions(provider_kind,active_instance,id) WHERE active_instance!='';
 CREATE INDEX IF NOT EXISTS managed_kind_slots ON managed_sessions(provider_kind,slot_held);

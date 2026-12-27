@@ -54,6 +54,18 @@ Cloud trials do not qualify installed-controller cloud operation, arbitrary Pyth
 
 A notebook-only Python backend remains unresolved/unimplemented, not a Kaggle requirement or selected replacement. The current agent-backed path has the compatibility limits above. Synthetic qualification does not authorize application data access or study execution.
 
+### Managed observation and collection scheduling
+
+Fair observation/collection opportunities, resumable bounded CPU collection and durable qualified
+terminal kinds are source/synthetic changes only until separately qualified and activated. They
+reuse existing provider operations, owner/attempt/resource authority and configured cadence/width;
+no new retry or resource escalation policy is implied. A collection work quantum is not a hard
+stream/metadata deadline or a real-account latency SLO. Exact provider archive/output availability
+and missing-final recovery remain independently uncertain. Legacy managed-status JSON is retained;
+terminal kind/time use an opt-in projection, and existing terminal bools do not invent a kind.
+Deployment is deferred until R1 completes unless a compelling reason and controlled same-root
+handoff are separately reviewed and explicitly released. No running study is a qualification fixture.
+
 ### Managed output download origins
 
 Origins match exactly, including explicit port. The observed output origin was `https://www.kaggleusercontent.com:443`; approving only its no-port spelling did not match. Each retrieval starts from a fresh authenticated exact-version RPC, then an unsigned cookie-free bounded GET. Protect the full redirected capability path/query even when queryless; unexpected origins are not permission to widen an issued attempt.

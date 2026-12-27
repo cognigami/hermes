@@ -605,6 +605,24 @@ Connected-native and registered-native finite assignment sizes are unaffected.
 
 Bounded advancement persists stage/submission intent before external effects and resolves ambiguous submission rather than blindly resubmitting. References bind a private exact version. Collection uses ordinary bound artifact/candidate/final ingress and genuine acknowledgments, preserving usable siblings across errors/rate limits; page progress cannot skip failed entries. Provider entries retain canonical paths and an optional payload length: absence remains unknown, never zero or an inferred listing value. Metadata reads remain bounded by the existing metadata limit, and any supplied length must also match. Canonical candidate references retain their independent exact blob digest/size authority and ordinary pre-transfer reservations; an absent listing length neither grants credit nor relaxes stream verification. The CPU adapter uses the exact-version session-output path inventory, not the basename/size UI listing; downloads still obtain a fresh exact-version redirect and send no API credentials to the allowed download origin. Only exact reserved SDK housekeeping paths are ignored; an absent housekeeping length is not evidence of a zero-byte file. Provider terminal evidence can release external session-slot bookkeeping, never substitute for unit quiescence, missing finite finals or irrecoverable-spool-loss proof. Cancellation/join retains controller authority through outstanding I/O and metadata completion. Qualified fake-provider outcomes are not guarantees of Kaggle idempotency, readiness, cursor stability or environment termination; real transport needs its own evidence.
 
+CPU collection retains one bounded pending page in a private column of the existing managed
+owner row. Its local round-robin position addresses that exact saved inventory, not a fresh listing
+or a fabricated offset within an opaque provider token. Successful entries are removed only after
+ordinary ingress/ACK and applicable local block clearing; failed siblings remain pending. The
+provider's page-end token is installed only after all pending entries succeed. A turn attempts at most
+eight new output stream opens, including nested candidate/final dependencies, then cooperatively yields
+before another open. Already-open streams and owned metadata completion are joined, never cut off
+or range-restarted by this scheduling quantum. This is a work bound, not a wall-clock latency SLO.
+Current original-member RAW/positive-final ACKs suppress remote metadata and payload rereads;
+uncertainty-only reconciliation must still permit a later positive final. In-flight candidate
+metadata may be reread, but verified linked blobs retain their existing scope/size authority.
+The private continuation contains only bounded logical paths/sizes/tokens, not payloads or download
+capability fields, and cannot bypass original setup/source/execution validation. Useful entries accompanying a
+listing error may progress, but that real error is returned in its originating turn; a resumed page
+never invents a new clean HTTP429 or fresh listing-success fact. Private continuation state remains
+outside the legacy owner manifest/status JSON; a scheduling yield is not cancellation, collection
+completion, terminal proof or permission to retry work.
+
 Collection-progress checkpoints retain their independent one-second metadata context while
 waiting for a pooled connection and for queries and updates. A new physical connection has the
 driver-owned initialization limits described above; its open may outlast that context. After
@@ -628,7 +646,9 @@ does not prove rollback and grants no automatic SQL or provider-effect replay.
 
 Collection retry scheduling preserves the longest listing or per-entry HTTP `Retry-After` hint
 in durable `NextDue`, including joined failures, without losing independent operational or cleanup
-causes. Partial-candidate retries skip a blob only when the verified artifact catalogue and the
+causes. Durable private page progress wins over an older aggregate callback result. Future due
+hints survive vanished-local-claim recovery; saved durations are not reapplied on each resumed
+page turn. Partial-candidate retries skip a blob only when the verified artifact catalogue and the
 original assignment's existing output link both match its exact digest/size and the local store
 confirms its presence. An unlinked local artifact is reusable only when it exactly matches an
 `Inputs` digest/size of the candidate's original sealed unit/spec. It then passes unchanged ordinary
@@ -747,6 +767,14 @@ Separately, explicit operator abandonment may close an original bounded **or clo
 
 Standing approval freezes a service identity, template digest, per-batch duration/member bounds, optional dispatch cutoff and optional cumulative seal cap. The seal transaction chooses time once; empty/capacity waits consume no ordinal/window. Every committed seal, including a subsequently refused, unsubmitted-expired or explicitly abandoned one, consumes the explicit seal cap if supplied; this cap is separate from unit execution-retry accounting. Without a cap there is no default lifetime notebook limit. One issuer and a fixed approved transfer-width advancer pool use existing indexed due claims and joined lifetimes, not a goroutine per historical owner. A terminal A can retain collection/member ownership while B seals other eligible work. Completing standing approval stops only new seals, never recovery of old original rights. Missing-output reexecution is not inferred from terminal status; the approved demand-blocked recovery contract above explicitly accounts for overlapping attempts rather than abandoning A. That recovery path is locally implemented/tested, not qualified by a real-account overlap trial.
 
+Each standing advancer alternates its preferred due-work class after admitted work: running-owner
+observation, then other managed work (including collection), with work-conserving fallback if the
+preferred class has no eligible owner. Due order remains within each class, and bounded lost-claim
+re-selection/admission/fencing remain unchanged. Empty claims do not consume a class opportunity.
+This gives both classes service opportunities under sustained backlog; it neither preempts active
+IO, overrides `NextDue`/RetryAfter nor promises a per-owner wall-clock SLO. The approved width and
+configured cadence are unchanged, not new polling/resource authority or another scheduler.
+
 The earlier bounded SDK investigation in
 [discovery §21](distributed-execution-discovery.md#21-external-termination-and-reusable-capacity-public-source-investigation)
 did not establish physical environment teardown or cancel-session identity guarantees. Those
@@ -767,6 +795,17 @@ Hermes preserves an omitted status as raw unknown and nonterminal; it does not s
 queue state, completion or capacity release. Invalid/non-object envelopes and remote HTTP
 errors remain errors. This lets ordinary collection continue while a newly created session
 has not yet emitted a status field.
+
+After successful exact correlation, the first known terminal kind (`COMPLETE`, `ERROR` or
+`CANCEL_ACKNOWLEDGED`) and local observation time are retained atomically with the terminal/slot
+finish in private owner columns. These are operational evidence, not member outcomes or an OOM
+retry/resource diagnosis; arbitrary provider failure text is not persisted or logged. Existing
+terminal owners with no kind remain honestly unknown, not backfilled from their terminal bool.
+Legacy `ManagedSession` JSON is unchanged for strict clients. The read-only opt-in
+`/v1/managed-sessions/{id}/terminal-status` projection exposes original identity, terminal bool,
+`status_known`, qualified kind and observation time without another provider request or advancing
+any owner. It records the first qualified terminal observation, not a fresh status or execution
+clock, and grants no replacement/overlap/resource authority.
 
 The CPU HTTP protocol client and deterministic notebook renderer are implemented managed dependencies. The supplied-input library service has passed one real Python/NumPy session with automatic submission, exact-version correlation, collection and ordinary domain acceptance. Earlier interrupted attempts also recovered their original source/execution without resubmission or deadline renewal. The normal compiled controller/operator commands separately passed artifact upload/submission, planning restart, service-only restart, automatic acceptance, graceful shutdown and offline local-quiescence inspection. This is foreground command proof, not installed cloud-service or broader physical-host qualification. The automatic-input normal-command path also passes one real supplied-synthetic example (§23); arbitrary applications and successive-session cloud turnover remain unqualified. The logical turnover/refusal paths described above have local synthetic evidence, not a real-account next-admission guarantee. Before submission, the CPU owner pins the exact prepared source in the existing charged, verified artifact catalog. Restart loads that immutable source and binding rather than rerendering old work with changed configuration. A separately retained, unverified exact-version candidate may survive an ambiguous submission; it is not verified execution, observed privacy, readiness or terminal evidence. Only ordinary exact source/version correlation promotes it. Missing candidates remain unknown without latest-version discovery or resubmission. Source preparation remains inside the existing managed-operation lifetime but outside the provider transfer-slot hold, so it uses normal artifact admission without consuming two simultaneous slots. Typed cursor expiry durably resets only the cursor before returning the recoverable error, preserving acknowledged data and partial progress. Genuine SDK finals reconcile member resources, not the external notebook slot; only the separately qualified exact-owned logical provider-terminal/refusal or proven-pre-intent-expiry policies release execution-slot accounting. An unbound raw status or listing EOF alone leaves it held. Supplied-input readiness requires explicit upfront qualified private-input authority. The automatic mode below uses explicit positive predicates with local fault tests and real example-path evidence. This establishes neither universal attachment/layout behavior nor a general immutable mounted-version guarantee. Submission is single-shot: missing or ambiguous correlation stays unknown, and resolution requires a durably known exact version rather than a latest-version guess or blind resubmission. Raw provider status and listing EOF establish neither environment termination nor output completeness. Credentials remain outside generated source, and signed downloads do not inherit API authorization. Pure source tests, local HTTPS fixtures and cross-compilation do not qualify Python/Linux/Kaggle execution, writable/unsaved layout or permissions.
 

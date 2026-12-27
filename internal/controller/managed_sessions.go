@@ -74,12 +74,19 @@ type ManagedSession struct {
 	LastError          string              `json:"last_error,omitempty"`
 	ActiveInstance     string              `json:"active_instance,omitempty"`
 	OperationRevision  int64               `json:"operation_revision"`
+
+	// Private row metadata is deliberately excluded from the legacy manifest
+	// and GET response. Strict existing clients must see unchanged JSON.
+	terminalStatus     kaggle.TerminalStatus
+	terminalObservedAt time.Time
+	collectionPage     *managedCollectionPage
 }
 
 // managedOwnerCopy isolates the four known pointer-valued metadata fields when
 // giving callbacks a view or validating a proposed state transition.
 func managedOwnerCopy(owner ManagedSession) ManagedSession {
 	copy := owner
+	copy.collectionPage = cloneManagedCollectionPage(owner.collectionPage)
 	if owner.Input != nil {
 		value := *owner.Input
 		copy.Input = &value
@@ -106,6 +113,11 @@ type ManagedCollectionProgress struct {
 	Cursor     string
 	Complete   bool
 	RetryAfter time.Duration
+
+	// Only the built-in collector supplies a private page checkpoint. Finish
+	// never overwrites this state from a possibly older aggregate result.
+	page    *managedCollectionPage
+	pageSet bool
 }
 type ManagedCollectionFunc func(context.Context, ManagedSession, kaggle.Provider) (ManagedCollectionProgress, error)
 
@@ -150,15 +162,67 @@ func managedInsert(tx *sql.Tx, owner ManagedSession) error {
 }
 func managedLoad(tx *sql.Tx, id string) (ManagedSession, error) {
 	var owner ManagedSession
-	var b []byte
-	if e := tx.QueryRow("SELECT manifest FROM managed_sessions WHERE id=?", id).Scan(&b); e != nil {
+	var body, page []byte
+	var status string
+	var observed int64
+	if e := tx.QueryRow("SELECT manifest,terminal_status,terminal_observed_at,collection_page FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page); e != nil {
 		return owner, e
 	}
-	e := contracts.Decode(bytes.NewReader(b), &owner)
-	return owner, e
+	return decodeManagedSession(body, status, observed, page)
 }
+
+func decodeManagedSession(body []byte, status string, observed int64, page []byte) (owner ManagedSession, err error) {
+	if err = contracts.Decode(bytes.NewReader(body), &owner); err != nil {
+		return owner, err
+	}
+	owner.terminalStatus = kaggle.TerminalStatus(status)
+	if observed != 0 {
+		owner.terminalObservedAt = time.UnixMilli(observed).UTC()
+	}
+	if page != nil {
+		if len(page) > contracts.MaxMetadataBytes {
+			return owner, fmt.Errorf("%w: collection checkpoint size", ErrManagedInvalid)
+		}
+		owner.collectionPage = new(managedCollectionPage)
+		if err = contracts.Decode(bytes.NewReader(page), owner.collectionPage); err != nil {
+			return owner, err
+		}
+	}
+	_, err = managedPrivateMetadata(owner)
+	return owner, err
+}
+
+func managedPrivateMetadata(owner ManagedSession) ([]byte, error) {
+	if owner.terminalStatus == "" {
+		if !owner.terminalObservedAt.IsZero() {
+			return nil, fmt.Errorf("%w: terminal time without qualified status", ErrManagedInvalid)
+		}
+	} else if !owner.terminalStatus.Valid() || !owner.ExecutionTerminal || owner.Execution == nil || owner.terminalObservedAt.IsZero() {
+		return nil, fmt.Errorf("%w: unbound terminal observation", ErrManagedInvalid)
+	}
+	if err := validateManagedCollectionPage(owner.collectionPage, owner.Cursor); err != nil {
+		return nil, err
+	}
+	if owner.collectionPage == nil {
+		return nil, nil
+	}
+	body := encoded(owner.collectionPage)
+	if len(body) > contracts.MaxMetadataBytes {
+		return nil, fmt.Errorf("%w: collection checkpoint size", ErrManagedInvalid)
+	}
+	return body, nil
+}
+
 func managedSave(tx *sql.Tx, owner ManagedSession) error {
-	_, e := tx.Exec("UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.ID)
+	page, e := managedPrivateMetadata(owner)
+	if e != nil {
+		return e
+	}
+	var observed int64
+	if !owner.terminalObservedAt.IsZero() {
+		observed = owner.terminalObservedAt.UnixMilli()
+	}
+	_, e = tx.Exec("UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=?,terminal_status=?,terminal_observed_at=?,collection_page=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.terminalStatus, observed, page, owner.ID)
 	return e
 }
 func (c *Controller) ManagedSession(ctx context.Context, id string) (ManagedSession, error) {
@@ -236,11 +300,13 @@ func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id strin
 	if c.testManagedCollectionTx != nil {
 		c.testManagedCollectionTx(tx)
 	}
-	var body []byte
-	if e = tx.QueryRowContext(ctx, "SELECT manifest FROM managed_sessions WHERE id=?", id).Scan(&body); e != nil {
+	var body, page []byte
+	var status string
+	var observed int64
+	if e = tx.QueryRowContext(ctx, "SELECT manifest,terminal_status,terminal_observed_at,collection_page FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page); e != nil {
 		return owner, e
 	}
-	if e = contracts.Decode(bytes.NewReader(body), &owner); e != nil {
+	if owner, e = decodeManagedSession(body, status, observed, page); e != nil {
 		return owner, e
 	}
 	if owner.ActiveInstance != c.instance || owner.OperationRevision != revision || owner.Phase != ManagedCollecting {
@@ -249,10 +315,23 @@ func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id strin
 	if len(progress.Cursor) > 4096 || progress.RetryAfter < 0 || progress.Complete && !owner.ExecutionTerminal {
 		return owner, fmt.Errorf("%w: invalid collection progress", ErrManagedInvalid)
 	}
+	if progress.pageSet {
+		owner.collectionPage = cloneManagedCollectionPage(progress.page)
+	} else if owner.collectionPage != nil && progress.Cursor != owner.Cursor {
+		return owner, fmt.Errorf("%w: cursor changed with pending collection page", ErrManagedInvalid)
+	}
 	owner.Cursor = progress.Cursor
+	if progress.Complete && owner.collectionPage != nil {
+		return owner, fmt.Errorf("%w: complete collection has pending page", ErrManagedInvalid)
+	}
+	if page, e = managedPrivateMetadata(owner); e != nil {
+		return owner, e
+	}
 	owner.CollectionComplete = owner.CollectionComplete || progress.Complete
-	owner.NextDue = managedRetry(progress.RetryAfter)
-	if _, e = tx.ExecContext(ctx, "UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.ID); e != nil {
+	if due := managedRetry(progress.RetryAfter); due.After(owner.NextDue) {
+		owner.NextDue = due
+	}
+	if _, e = tx.ExecContext(ctx, "UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=?,collection_page=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), page, owner.ID); e != nil {
 		return owner, e
 	}
 	if c.testCommitBoundary != nil {

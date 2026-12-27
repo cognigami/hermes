@@ -49,6 +49,9 @@ func collectionCheckpointFixture(t *testing.T) (*Controller, ManagedSession, con
 		t.Fatal("production DSN did not select the exact escaped fixture filename", err)
 	}
 	c := &Controller{db: db, instance: "checkpoint-fixture", cfg: Config{Root: root}}
+	if err = c.initFixedCPUSchema(); err != nil {
+		t.Fatal(err)
+	}
 	owner := ManagedSession{
 		ID: "checkpoint-owner", BundleID: "checkpoint-bundle", BundleDigest: contracts.Hash([]byte("bundle")),
 		ProviderKind: fixedCPUPlannedKind, Phase: ManagedCollecting, Cursor: "original-cursor",

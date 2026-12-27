@@ -19,10 +19,18 @@ func cpuQualifiedCapacityRefusal(saved cpuSaveResponse) bool {
 // operational policy classifies logical execution, not sandbox/VM teardown.
 // A cancellation-request response is not this exact-execution status observation.
 func cpuLogicalTerminal(raw json.RawMessage) bool {
+	return cpuTerminalStatus(raw) != ""
+}
+
+func cpuTerminalStatus(raw json.RawMessage) TerminalStatus {
 	switch string(bytes.TrimSpace(raw)) {
-	case `"COMPLETE"`, `"ERROR"`, `"CANCEL_ACKNOWLEDGED"`:
-		return true
+	case `"COMPLETE"`:
+		return TerminalComplete
+	case `"ERROR"`:
+		return TerminalError
+	case `"CANCEL_ACKNOWLEDGED"`:
+		return TerminalCancelAcknowledged
 	default:
-		return false
+		return ""
 	}
 }

@@ -11,16 +11,30 @@ history archive. [Design](design.md) owns architecture and behavioral contracts;
 [deployment](deployment.md) owns installation and qualification boundaries.
 [Coordination](COORDINATION.md) owns delegation and integration practice.
 
-**No active implementation task is assigned.** Documentation restructuring is complete.
-Select the next task explicitly; this handoff grants no deployment, provider request,
-live-state/data access, other-host operation or cross-project contact. Historical permissions,
+**Selected source/synthetic task (implementation and focused review complete; broad gates pending):**
+fair notebook observation and retained-output collection, safe resumable collection turns,
+and durable qualified terminal status distinguishing ERROR.
+The operator approved this scope through R1 coordination; no new retry/resource policy,
+live-state/data/provider access, configuration change or deployment is authorized. Activation
+waits until R1 completes unless separately reviewed and released. Historical permissions,
 budgets and session-specific instructions are not standing grants.
 
 The implemented scope is a Go controller, agent and CLI, one transactional local SQLite
 authority, immutable artifacts, native macOS workers and managed finite Kaggle CPU sessions.
 Applications retain numerical logic, immutable unit meaning, validation and phase decisions.
 Successive finite notebooks are implemented under standing approval; live refill is not.
-No new implementation task is assigned here. Future work requires an explicit selected scope.
+The bounded task below is the only selected implementation scope.
+
+## Active task
+
+| Field | Scope |
+|---|---|
+| Objective | Fair opportunities for exact status observation and retained-output collection; durable progress across safe yields without repeated acknowledged-prefix reads; qualified ERROR/COMPLETE terminal visibility |
+| Owner and interfaces | Hermes coordinator owns integration, schema/client contracts and docs; bounded collection design and independent correctness review are read-only unless a disjoint write scope is explicitly assigned |
+| Affected modules | Standing CPU dispatch, managed collection/checkpoints, qualified provider observation, managed metadata/status and opt-in CLI projection |
+| Exclusions | No new retry/escalation/overlap authority, scientific changes, live state/provider/account access, controller control/configuration, activation or dist/local build |
+| Verification | Focused affected controller, CLI and provider suites pass with isolated fairness/resume/restart/correlation/legacy-client/error-provenance fixtures; serial bounded local scratch only. Independent read-only correctness/engineering review is clear |
+| Gate/window | Await an appropriate separately agreed window for uncached full suite, canonical vet and release build. No activation release; no production study is a fixture |
 
 ## Delivered implementation
 
@@ -47,13 +61,12 @@ analysis remains in [WP05-D lessons](wp05d-distributed-compute-lessons.md).
 
 ## Verification state and retained limitations
 
-The latest recorded assembled build, scoped formatting/repository vet and full repository test
-gate passed after the original-version archive retrieval and request/root-cancellation fix.
-The preceding closed-and-drained handoff and metadata-contention cleanup changes also have
-assembled full-suite passes and independent scoped review. These are recorded engineering
-results, not checks rerun by this documentation task or live activation evidence. Some historical
-assembled passes reused successful package caches; source-review clearance is not independent
-execution unless explicitly recorded as such.
+The previously approved baseline has assembled build, scoped formatting/repository vet, full
+repository test and independent review evidence. The active task above has focused synthetic
+gates only so far; those do not qualify a new release or alter deployed behavior. Broad gates
+and any activation remain separate releases. Some historical assembled passes reused successful
+package caches; source-review clearance is not independent execution unless explicitly recorded
+as such.
 
 [Deployment](deployment.md#qualification-at-a-glance) is the authoritative qualification record,
 including the retained unexplained intermittent shutdown failures and local-only limits of newer
@@ -73,7 +86,6 @@ capability a prerequisite for unrelated work.
 | Physical-host/application qualification | Select exact host, architecture, runtime/validator, credentials and approved resource/operation limits first; per-host foreground checks precede physical LAN/service qualification. Compilation alone is insufficient |
 | Real-account managed qualification | Select the specific implemented behavior and approve a bounded synthetic account exercise first; preserve original ownership, pins and rights. No standing cloud trial is implied |
 | Supported direct Kaggle cancellation | Exact execution-to-internal-session-ID mapping and supported terminal/lost-reply semantics remain unresolved. Separately scope public SDK/API investigation; never guess IDs or scrape private state. Operator-action requests remain advisory fallback |
-| Timely failed-notebook observation and policy-bounded reconciliation | Proposed extension: assess status-observation latency/fairness under sustained collection load. Exact-version terminal detection already exists and is separate from best-effort log relay; the reported R1 lag's cause is unproven. Define bounded unattended terminal/error visibility, retained-output/member reconciliation and follow-through under existing retry/overlap/resource authority. Preserve original owners, charges, unknown effects and accepted/retained results; ERROR/OOM text or missing ACKs alone grants no replacement or resource escalation. Scope design and isolated tests before implementation/deployment; dedicated-placement changes remain a separate decision |
 | Adaptive dedicated Kaggle execution | Unimplemented/unqualified gap: pre-deployment review must select scope; retry authority/evidence and persistence need design before implementation. Known-heavy upfront placement is distinct from recognizing unexpected failure and retrying alone |
 | GPU and Windows/WSL | Deferred outside the first release; require separate platform/runtime/resource/recovery design and target evidence, not merely a cross-build or GPU notebook selection |
 | Other explicit exclusions | Live notebook refill is unsupported; notebook-only execution is an unselected alternative. Automatic host/disk failover and artifact garbage collection are not implemented first-release capabilities |

@@ -299,6 +299,11 @@ func (c *Controller) advanceManagedOwnerWithClaimOutcome(ctx context.Context, ki
 			if len(progress.Cursor) > 4096 || progress.RetryAfter < 0 || progress.Complete && !current.ExecutionTerminal {
 				return fmt.Errorf("%w: invalid collection result", ErrManagedInvalid)
 			}
+			// A private pending page can only be advanced/cleared by a fenced
+			// checkpoint. Aggregate callback results never replace that state.
+			if current.collectionPage != nil && (progress.Cursor != current.Cursor || progress.Complete) {
+				return fmt.Errorf("%w: aggregate result skips pending collection page", ErrManagedInvalid)
+			}
 			// Per-entry durable progress wins over an older aggregate/error result.
 			if current.Cursor == owner.Cursor {
 				current.Cursor = progress.Cursor
@@ -306,7 +311,9 @@ func (c *Controller) advanceManagedOwnerWithClaimOutcome(ctx context.Context, ki
 				return fmt.Errorf("%w: collection checkpoint conflict", ErrManagedInvalid)
 			}
 			current.CollectionComplete = current.CollectionComplete || progress.Complete
-			current.NextDue = managedRetry(progress.RetryAfter)
+			if due := managedRetry(progress.RetryAfter); due.After(current.NextDue) {
+				current.NextDue = due
+			}
 			if current.ExecutionTerminal && current.CollectionComplete {
 				// Ordinary final receipts, not provider status, authorize member handoff.
 				if ackErr != nil {
@@ -468,6 +475,10 @@ func (c *Controller) advanceManagedOwnerWithClaimOutcome(ctx context.Context, ki
 				return fmt.Errorf("%w: terminal provider execution regressed", ErrManagedInvalid)
 			}
 			current.ExecutionTerminal = current.ExecutionTerminal || result.Terminal
+			if result.TerminalStatus != "" && current.terminalStatus == "" {
+				current.terminalStatus = result.TerminalStatus
+				current.terminalObservedAt = time.Now().UTC().Truncate(time.Millisecond)
+			}
 			if current.ExecutionTerminal {
 				current.SlotHeld = false
 			}

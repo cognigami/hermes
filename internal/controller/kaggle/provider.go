@@ -156,19 +156,34 @@ func (r SubmissionResult) Validate(i SubmissionIntent) error {
 	return nil
 }
 
+// TerminalStatus is qualified exact-execution provider status, not a member
+// outcome, resource-failure diagnosis or permission to retry a unit.
+type TerminalStatus string
+
+const (
+	TerminalComplete           TerminalStatus = "COMPLETE"
+	TerminalError              TerminalStatus = "ERROR"
+	TerminalCancelAcknowledged TerminalStatus = "CANCEL_ACKNOWLEDGED"
+)
+
+func (s TerminalStatus) Valid() bool {
+	return s == TerminalComplete || s == TerminalError || s == TerminalCancelAcknowledged
+}
+
 type Observation struct {
-	Execution     Ref
-	SubmissionKey string
-	BundleDigest  string
-	Terminal      bool // external execution-slot bookkeeping ONLY; never child proof
-	RetryAfter    time.Duration
+	Execution      Ref
+	SubmissionKey  string
+	BundleDigest   string
+	Terminal       bool           // external execution-slot bookkeeping ONLY; never child proof
+	TerminalStatus TerminalStatus // empty for legacy/fake observations with no qualified kind
+	RetryAfter     time.Duration
 }
 
 func (o Observation) Validate(ref Ref, key, digest string) error {
 	if e := o.Execution.Validate(); e != nil {
 		return e
 	}
-	if o.Execution != ref || o.SubmissionKey != key || o.BundleDigest != digest || o.RetryAfter < 0 {
+	if o.Execution != ref || o.SubmissionKey != key || o.BundleDigest != digest || o.RetryAfter < 0 || o.TerminalStatus != "" && (!o.Terminal || !o.TerminalStatus.Valid()) {
 		return errors.New("observation does not address original exact execution")
 	}
 	return nil
