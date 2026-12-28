@@ -28,6 +28,8 @@ type finiteOutput struct {
 	relative    string
 	publication *finitePublication
 	mu          sync.Mutex
+	memoryDiagnosticsVersion int
+	memory *finiteMemoryDiagnostics
 }
 
 func newFiniteOutput(ctx context.Context, h *host, e contracts.FiniteBundleEnvelope, publications ...*finitePublication) (*finiteOutput, error) {

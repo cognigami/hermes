@@ -109,7 +109,7 @@ func runOutputArchiveCommand(ctx context.Context, client *agent.Client, args []s
 	}
 	defer func() { resultErr = errors.Join(resultErr, stage.Close()) }()
 	fmt.Fprintln(os.Stderr, "Retrieving the original exact-version output archive; no import or action resolution will run.")
-	prefix, archiveBytes, err := receiveOutputArchive(operation, client, request, stage)
+	prefix, memoryVersion, archiveBytes, err := receiveOutputArchive(operation, client, request, stage)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func runOutputArchiveCommand(ctx context.Context, client *agent.Client, args []s
 	if err != nil {
 		return errors.Join(err, publication.Close())
 	}
-	extracted, extractErr := extractManagedOutputArchive(operation, raw, expected, prefix, limits, publication)
+	extracted, extractErr := extractManagedOutputArchive(operation, raw, expected, prefix, memoryVersion, limits, publication)
 	if err = errors.Join(extractErr, raw.Close(), publication.Close()); err != nil {
 		return err
 	}
@@ -166,14 +166,14 @@ func syncOutputArchiveDirectory(root *os.Root) error {
 	return errors.Join(file.Sync(), file.Close())
 }
 
-func receiveOutputArchive(ctx context.Context, client *agent.Client, request contracts.OutputArchiveRequest, stage *os.Root) (prefix string, size int64, resultErr error) {
+func receiveOutputArchive(ctx context.Context, client *agent.Client, request contracts.OutputArchiveRequest, stage *os.Root) (prefix string, memoryVersion int, size int64, resultErr error) {
 	body, err := json.Marshal(request)
 	if err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, client.URL+"/v1/managed-sessions/"+url.PathEscape(request.Action.OwnerID)+"/output-archive", bytes.NewReader(body))
 	if err != nil {
-		return "", 0, &outputArchiveIOError{cause: err}
+		return "", 0, 0, &outputArchiveIOError{cause: err}
 	}
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Accept-Encoding", "identity")
@@ -183,7 +183,7 @@ func receiveOutputArchive(ctx context.Context, client *agent.Client, request con
 	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := transport.Do(r)
 	if err != nil {
-		return "", 0, &outputArchiveIOError{cause: err}
+		return "", 0, 0, &outputArchiveIOError{cause: err}
 	}
 	defer func() {
 		if err := response.Body.Close(); err != nil {
@@ -191,16 +191,23 @@ func receiveOutputArchive(ctx context.Context, client *agent.Client, request con
 		}
 	}()
 	if response.StatusCode != http.StatusOK {
-		return "", 0, fmt.Errorf("controller output archive HTTP %d", response.StatusCode)
+		return "", 0, 0, fmt.Errorf("controller output archive HTTP %d", response.StatusCode)
 	}
 	prefix = response.Header.Get(contracts.OutputArchivePrefixHeader)
+	versions := response.Header.Values(contracts.OutputArchiveMemoryVersionHeader)
+	if len(versions) != 0 {
+		if len(versions) != 1 || versions[0] != "1" {
+			return "", 0, 0, errors.New("unsupported output archive diagnostic version")
+		}
+		memoryVersion = contracts.MemoryDiagnosticsVersion
+	}
 	encoding := response.Header.Get("Content-Encoding")
 	if len(response.Header.Values(contracts.OutputArchivePrefixHeader)) != 1 || !contracts.ValidPath(prefix) || strings.ContainsAny(prefix, "\r\n") || response.Uncompressed || encoding != "" && !strings.EqualFold(encoding, "identity") || response.ContentLength > request.Limits.MaxArchiveBytes {
-		return "", 0, errors.New("invalid bounded output archive response")
+		return "", 0, 0, errors.New("invalid bounded output archive response")
 	}
 	file, err := stage.OpenFile("notebook-output.archive", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 	size, copyErr := io.Copy(file, io.LimitReader(response.Body, request.Limits.MaxArchiveBytes+1))
 	var boundErr error
@@ -208,10 +215,10 @@ func receiveOutputArchive(ctx context.Context, client *agent.Client, request con
 		boundErr = errors.New("output archive compressed byte bound exceeded")
 	}
 	if err = errors.Join(copyErr, boundErr, ctx.Err(), file.Sync(), file.Close()); err != nil {
-		return "", size, &outputArchiveIOError{cause: err}
+		return "", 0, size, &outputArchiveIOError{cause: err}
 	}
 	if len(response.Trailer.Values(contracts.OutputArchiveCompleteTrailer)) != 1 || response.Trailer.Get(contracts.OutputArchiveCompleteTrailer) != "true" {
-		return "", size, errors.New("output archive lacks clean controller completion")
+		return "", 0, size, errors.New("output archive lacks clean controller completion")
 	}
-	return prefix, size, nil
+	return prefix, memoryVersion, size, nil
 }

@@ -15,37 +15,18 @@ import (
 // This read-only projection uses the original source, not current rendering or
 // setup. No claim, input checkpoint, provider observation or owner mutation is
 // needed to establish the immutable archive/publication binding.
-func (c *Controller) managedOutputArchiveOwner(ctx context.Context, action contracts.DownloadAction) (ManagedSession, string, error) {
+func (c *Controller) managedOutputArchiveOwner(ctx context.Context, action contracts.DownloadAction) (ManagedSession, kaggle.CPUSourceBinding, error) {
+	var empty kaggle.CPUSourceBinding
 	owner, err := c.managedLogOwner(ctx, action.OwnerID)
 	if err != nil {
-		return owner, "", err
+		return owner, empty, err
 	}
 	exact := owner.Execution
 	if owner.BundleID != action.BundleID || owner.BundleDigest != action.BundleDigest || owner.PreparedSource.Digest != action.PreparedSourceDigest || exact.Owner != action.ExecutionOwner || exact.Slug != action.ExecutionSlug || exact.Version != action.ExecutionVersion || exact.Private != action.ExecutionPrivate {
-		return owner, "", ErrManagedInvalid
+		return owner, empty, ErrManagedInvalid
 	}
-	plan, err := c.managedPlan(ctx, owner)
-	if err != nil {
-		return owner, "", err
-	}
-	source, err := c.loadManagedCPUSource(ctx, *owner.PreparedSource)
-	if err != nil {
-		return owner, "", err
-	}
-	profile, err := contracts.Digest(plan.Bundle.Bundle.KaggleCPU.Profile)
-	if err != nil {
-		return owner, "", err
-	}
-	input := kaggle.ProvisionedCPUInput{Ref: *owner.Input, BundleDigest: owner.BundleDigest, ProfileDigest: profile, Inventory: plan.Bundle.Bundle.Blobs}
-	binding, err := kaggle.CPUInputBinding(plan, input, owner.SubmissionKey)
-	if err != nil {
-		return owner, "", err
-	}
-	binding.PublicationPrefix = source.Binding.PublicationPrefix
-	if binding != source.Binding {
-		return owner, "", ErrManagedInvalid
-	}
-	return owner, binding.PublicationPrefix, nil
+	binding, err := c.managedCPUOriginalSourceBinding(ctx, owner)
+	return owner, binding, err
 }
 
 // Operator-only explicit retrieval. The existing frozen read-only CPU client
@@ -103,7 +84,7 @@ func (c *Controller) managedOutputArchiveRoute(w http.ResponseWriter, r *http.Re
 			<-interrupted
 		}
 	}()
-	owner, publication, err := c.managedOutputArchiveOwner(ctx, request.Action)
+	owner, binding, err := c.managedOutputArchiveOwner(ctx, request.Action)
 	if err != nil {
 		http.Error(w, "original output archive binding unavailable", http.StatusConflict)
 		return true
@@ -120,7 +101,10 @@ func (c *Controller) managedOutputArchiveRoute(w http.ResponseWriter, r *http.Re
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set(contracts.OutputArchivePrefixHeader, publication)
+	w.Header().Set(contracts.OutputArchivePrefixHeader, binding.PublicationPrefix)
+	if binding.MemoryDiagnosticsVersion == contracts.MemoryDiagnosticsVersion {
+		w.Header().Set(contracts.OutputArchiveMemoryVersionHeader, "1")
+	}
 	w.Header().Set("Trailer", contracts.OutputArchiveCompleteTrailer)
 	w.WriteHeader(http.StatusOK)
 	_, copyErr := io.CopyBuffer(w, body, make([]byte, 32<<10))

@@ -41,6 +41,9 @@ type TrustedBootstrapSpec struct {
 	MetadataDirectory     string
 	DeploymentBudgetBytes int64
 	MaxArtifactBytes      int64
+	// Explicit deployment approval for these exact agent bytes, never inferred
+	// from AgentVersion or an application/scientific bundle field.
+	MemoryDiagnosticsVersion int `json:"memory_diagnostics_version,omitempty"`
 }
 type notebookArtifact struct {
 	Path     string             `json:"path"`
@@ -75,6 +78,7 @@ type notebookConfiguration struct {
 	Host                  string               `json:"host"`
 	WorkersPerSession     int                  `json:"workers_per_session"`
 	MaxArtifactBytes      int64                `json:"max_artifact_bytes"`
+	MemoryDiagnosticsVersion int              `json:"memory_diagnostics_version,omitempty"`
 }
 
 func notebookAbsolute(value string) bool {
@@ -92,6 +96,9 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 	var empty PreparedSource
 	fail := func(reason string) (PreparedSource, error) {
 		return empty, fmt.Errorf("unsupported notebook bootstrap: %s", reason)
+	}
+	if spec.MemoryDiagnosticsVersion != 0 && spec.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return fail("unsupported memory diagnostics version")
 	}
 	if spec.SubmissionKey == "" || len(spec.SubmissionKey) > 256 || strings.ContainsAny(spec.SubmissionKey, "\x00\r\n") {
 		return fail("explicit trusted submission key required")
@@ -128,6 +135,7 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 			return fail("metadata directory must be separately baseline-provisioned")
 		}
 	}
+	binding.MemoryDiagnosticsVersion = spec.MemoryDiagnosticsVersion
 	binding.PublicationPrefix, err = CPUOutputPrefix(spec.SavedWorkingRoot, spec.PublicationRoot)
 	if err != nil {
 		return empty, err
@@ -136,6 +144,7 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 		return fail("deployment storage requires an explicit portion of the upfront baseline")
 	}
 	cfg := notebookConfiguration{Input: spec.Input.Ref, InputRoot: spec.InputRoot, AgentVersion: spec.AgentVersion, ProfileDigest: binding.ProfileDigest, InputManifestDigest: binding.InputManifestDigest, PrivateRoot: spec.PrivateRoot, SavedWorkingRoot: spec.SavedWorkingRoot, PublicationRoot: spec.PublicationRoot, MetadataDirectory: spec.MetadataDirectory, DeploymentBudgetBytes: spec.DeploymentBudgetBytes, Worker: b.WorkerID, Session: b.SessionID, Host: b.HostID, WorkersPerSession: plan.WorkersPerSession, MaxArtifactBytes: spec.MaxArtifactBytes}
+	cfg.MemoryDiagnosticsVersion = spec.MemoryDiagnosticsVersion
 	paths := map[string]contracts.Artifact{}
 	add := func(p string, a contracts.Artifact) error {
 		if err := a.Validate(); err != nil {
@@ -270,7 +279,13 @@ func GenerateNotebook(plan StagePlan, spec TrustedBootstrapSpec) (PreparedSource
 		return empty, err
 	}
 	// The shared binder still bounds complete stamped source, not decoded size.
-	return BindCPUPreparedSource(binding, notebookPrefix+base64.StdEncoding.EncodeToString(compact.Bytes())+notebookSuffix)
+	// Preserve every legacy source byte in mode zero, including the literal
+	// suffix. Only explicitly approved future v1 sources add the agent flag.
+	suffix := notebookSuffix
+	if spec.MemoryDiagnosticsVersion == contracts.MemoryDiagnosticsVersion {
+		suffix = strings.Replace(suffix, "# One finite batch only.", "command.extend([\"--memory-diagnostics-version\", str(CONFIG[\"memory_diagnostics_version\"])])\n# One finite batch only.", 1)
+	}
+	return BindCPUPreparedSource(binding, notebookPrefix+base64.StdEncoding.EncodeToString(compact.Bytes())+suffix)
 }
 
 // Shared literally with the bootstrap so directory behavior can be exercised

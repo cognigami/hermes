@@ -118,6 +118,10 @@ func archiveExtractGzip(t *testing.T, body []byte) []byte {
 }
 func archiveExtractRun(t *testing.T, ctx context.Context, body []byte, env contracts.FiniteBundleEnvelope, limits contracts.OutputArchiveLimits) (outputArchiveExtraction, string, error) {
 	t.Helper()
+	return archiveExtractRunMemory(t, ctx, body, env, limits, 0)
+}
+func archiveExtractRunMemory(t *testing.T, ctx context.Context, body []byte, env contracts.FiniteBundleEnvelope, limits contracts.OutputArchiveLimits, version int) (outputArchiveExtraction, string, error) {
+	t.Helper()
 	dir := t.TempDir()
 	rawPath := filepath.Join(dir, "archive")
 	if err := os.WriteFile(rawPath, body, 0600); err != nil {
@@ -137,7 +141,7 @@ func archiveExtractRun(t *testing.T, ctx context.Context, body []byte, env contr
 		t.Fatal(err)
 	}
 	defer stage.Close()
-	result, err := extractManagedOutputArchive(ctx, raw, env, "work/compact", limits, stage)
+	result, err := extractManagedOutputArchive(ctx, raw, env, "work/compact", version, limits, stage)
 	return result, stagePath, err
 }
 func TestOutputArchiveExtractorPreservesCanonicalBytesAndChargesIgnoredEntries(t *testing.T) {

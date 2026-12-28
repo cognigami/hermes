@@ -114,11 +114,18 @@ type kaggleFixedSession struct {
 	PublicationInode       uint64 `json:"publication_inode,omitempty"`
 	PublicationGuardDevice uint64 `json:"publication_guard_device,omitempty"`
 	PublicationGuardInode  uint64 `json:"publication_guard_inode,omitempty"`
+	MemoryDiagnosticsVersion int `json:"memory_diagnostics_version,omitempty"`
 }
 
 // This one local session/bundle binding prevents refill after archival. It is
 // neither a registry nor a distributed fence against copying a provisioned root.
 func kaggleFixedBinding(envelope contracts.FiniteBundleEnvelope, publication *finitePublication) (kaggleFixedSession, error) {
+	return kaggleFixedBindingWithMemoryVersion(envelope, publication, 0)
+}
+func kaggleFixedBindingWithMemoryVersion(envelope contracts.FiniteBundleEnvelope, publication *finitePublication, version int) (kaggleFixedSession, error) {
+	if version != 0 && version != contracts.MemoryDiagnosticsVersion {
+		return kaggleFixedSession{}, errors.New("unsupported memory diagnostics version")
+	}
 	session := envelope.Bundle.KaggleCPU
 	if session == nil {
 		return kaggleFixedSession{}, errors.New("missing fixed Kaggle session")
@@ -127,7 +134,7 @@ func kaggleFixedBinding(envelope contracts.FiniteBundleEnvelope, publication *fi
 	if e != nil {
 		return kaggleFixedSession{}, e
 	}
-	binding := kaggleFixedSession{SchemaVersion: 1, OwnerID: session.OwnerID, BundleID: envelope.Bundle.BundleID, BundleDigest: envelope.BundleDigest, ProfileDigest: digest}
+	binding := kaggleFixedSession{SchemaVersion: 1, OwnerID: session.OwnerID, BundleID: envelope.Bundle.BundleID, BundleDigest: envelope.BundleDigest, ProfileDigest: digest, MemoryDiagnosticsVersion: version}
 	if publication != nil {
 		binding.PublicationRoot = publication.path
 		binding.PublicationDevice = publication.device
@@ -145,7 +152,10 @@ func (h *host) bindKaggleFixedSession(envelope contracts.FiniteBundleEnvelope, p
 	if len(publications) > 0 {
 		publication = publications[0]
 	}
-	expected, e := kaggleFixedBinding(envelope, publication)
+	return h.bindKaggleFixedSessionWithMemoryVersion(envelope, publication, 0)
+}
+func (h *host) bindKaggleFixedSessionWithMemoryVersion(envelope contracts.FiniteBundleEnvelope, publication *finitePublication, version int) error {
+	expected, e := kaggleFixedBindingWithMemoryVersion(envelope, publication, version)
 	if e != nil {
 		return e
 	}

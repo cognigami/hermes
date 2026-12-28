@@ -94,6 +94,8 @@ func (c *Controller) CollectManagedOutputs(ctx context.Context, owner ManagedSes
 		}
 		err = nil
 		switch kind {
+		case "memory_diagnostic":
+			err = fmt.Errorf("%w: diagnostics require original fixed CPU source", ErrManagedInvalid)
 		case "blob": // Candidate metadata supplies the original member/output credit.
 		case "bundle":
 			var claimed contracts.FiniteBundleEnvelope
@@ -232,6 +234,9 @@ func managedOutputKind(name string) (string, error) {
 	}
 	if name == "bundle.json" {
 		return "bundle", nil
+	}
+	if name == contracts.MemoryDiagnosticsPath {
+		return "memory_diagnostic", nil
 	}
 	prefix, base, ok := strings.Cut(name, "/")
 	if ok && !strings.Contains(base, "/") {

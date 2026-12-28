@@ -191,6 +191,9 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			}()
 		}
 	}
+	// Registered before finalization: observe only after its owned Wait and
+	// journal save release r.mu. Diagnostics never become exit/enforcement proof.
+	defer func() { r.memoryExit(cmd.Process.Pid, waited && cmd.ProcessState != nil) }()
 	defer func() {
 		// No new grants while finalization owns the remaining observation window.
 		r.mu.Lock()
@@ -300,6 +303,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 			r.terminalPersisted = true
 		}
 	}()
+	r.memoryBoundary(cmd.Process.Pid, "start")
 	reader := contracts.MessageReader(stdout)
 	m, e := contracts.ReadMessage(reader)
 	if e != nil || m.Type != "ready" {
@@ -322,6 +326,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		if !granted {
 			break
 		}
+		r.memoryBoundary(cmd.Process.Pid, "grant")
 		if e = contracts.WriteMessage(stdin, contracts.Message{SchemaVersion: 1, Type: "execute_unit", UnitID: u.UnitID}); e != nil {
 			return applicationError(e)
 		}
@@ -332,6 +337,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		if m.Type != "unit_result" || m.UnitID != u.UnitID {
 			return applicationError(errors.New("unexpected unit result"))
 		}
+		r.memoryBoundary(cmd.Process.Pid, "result")
 		candidate, e := r.collect(bounded, output, m.ManifestPath, u)
 		if e != nil {
 			return e
@@ -359,6 +365,7 @@ func (r *runner) execute(ctx context.Context) (resultErr error) {
 		}
 		return applicationError(e)
 	}
+	r.memoryBoundary(cmd.Process.Pid, "result")
 	beginWait()
 	select {
 	case waitErr = <-exit:

@@ -72,6 +72,23 @@ not itself prohibit an approved handoff, but is never a qualification fixture. T
 owner performs exact-generation preparation closure/drain, closed replacement verification and
 explicit reopen; source/test authority alone permits none of those controls.
 
+### Optional worker memory diagnostics
+
+Memory diagnostics have bounded source/synthetic fixtures and compile prerequisites, not real
+Linux/Kaggle proc/cgroup qualification. Keep fixed-worker hard tree memory unknown; observations
+cannot qualify enforcement or increased resources. Boundary-only leader samples and shared
+cgroup counters can be partial/stale and are not per-unit OOM or guaranteed final peaks.
+
+Future v1 production requires a matching approved Linux agent artifact plus the new controller
+reader; include normal Linux-agent compile prerequisites in the coordinated build window. New
+binary/deployment copies and the two bounded diagnostic spool copies must fit existing approvals;
+no larger baseline/profile/budget is implied. Old issued sources/artifacts stay unchanged. Retain
+the exact old standing template as recovery-only and use a separately approved future template
+identity for v1. No new active-session/attempt/resource limits follow from adding an entry.
+Once v1 sources have been issued, pre-feature binaries are not a validated rollback: retain
+compatible readers and all original history even when optional diagnostic configuration is disabled. The operational owner verifies this
+configuration/source scope and performs the closed/drained same-root handoff and explicit reopen.
+
 ### Managed output download origins
 
 Origins match exactly, including explicit port. The observed output origin was `https://www.kaggleusercontent.com:443`; approving only its no-port spelling did not match. Each retrieval starts from a fresh authenticated exact-version RPC, then an unsigned cookie-free bounded GET. Protect the full redirected capability path/query even when queryless; unexpected origins are not permission to widen an issued attempt.

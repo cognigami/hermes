@@ -24,11 +24,15 @@ type cfrFixture struct {
 
 func cfrPrepare(t *testing.T, f *fcFixture, owner ManagedSession, envelope contracts.FiniteBundleEnvelope) *cfrFixture {
 	t.Helper()
+	return cfrPrepareWithMemoryVersion(t, f, owner, envelope, 0)
+}
+func cfrPrepareWithMemoryVersion(t *testing.T, f *fcFixture, owner ManagedSession, envelope contracts.FiniteBundleEnvelope, version int) *cfrFixture {
+	t.Helper()
 	ctx := context.Background()
 	plan := kaggle.StagePlan{Key: owner.StageKey, Bundle: envelope, WorkersPerSession: owner.WorkersPerSession}
 	profile, _ := contracts.Digest(envelope.Bundle.KaggleCPU.Profile)
 	input := kaggle.ProvisionedCPUInput{Ref: kaggle.Ref{Owner: "synthetic", Slug: "private-" + owner.ID, Version: 1, Private: true}, BundleDigest: envelope.BundleDigest, ProfileDigest: profile, Inventory: envelope.Bundle.Blobs}
-	source, err := kaggle.GenerateNotebook(plan, kaggle.TrustedBootstrapSpec{Input: input, SubmissionKey: owner.SubmissionKey, InputRoot: "/input", AgentPath: "/input/agent", AgentArtifact: f.runtime.Executable, AgentVersion: "inert-fixture", Runtimes: []agent.FiniteRuntimeBinding{{Reference: f.runtime, Argv: []string{"/input/runtime"}}}, PrivateRoot: "/private", SavedWorkingRoot: "/working", PublicationRoot: "/working/compact", MetadataDirectory: "/metadata", DeploymentBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20})
+	source, err := kaggle.GenerateNotebook(plan, kaggle.TrustedBootstrapSpec{Input: input, SubmissionKey: owner.SubmissionKey, InputRoot: "/input", AgentPath: "/input/agent", AgentArtifact: f.runtime.Executable, AgentVersion: "inert-fixture", MemoryDiagnosticsVersion: version, Runtimes: []agent.FiniteRuntimeBinding{{Reference: f.runtime, Argv: []string{"/input/runtime"}}}, PrivateRoot: "/private", SavedWorkingRoot: "/working", PublicationRoot: "/working/compact", MetadataDirectory: "/metadata", DeploymentBudgetBytes: 1 << 20, MaxArtifactBytes: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}

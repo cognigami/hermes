@@ -51,7 +51,7 @@ func validateManagedCollectionPage(page *managedCollectionPage, cursor string) e
 	}
 	for _, entry := range page.Pending {
 		kind, err := managedOutputKind(entry.Path)
-		if err != nil || kind != "blob" && entry.Size != nil && *entry.Size > contracts.MaxMetadataBytes {
+		if err != nil || kind != "blob" && kind != "memory_diagnostic" && entry.Size != nil && *entry.Size > contracts.MaxMetadataBytes {
 			return fmt.Errorf("%w: invalid collection page entry", ErrManagedInvalid)
 		}
 	}
@@ -161,6 +161,14 @@ func (c *Controller) collectManagedCollectionPage(ctx context.Context, owner Man
 		entry := page.Pending[index]
 		opensBefore := metered.opens
 		ack, err = c.collectManagedPageEntry(ctx, owner, metered, envelope, ack, entry)
+		var optional *managedMemoryEntryError
+		if errors.As(err, &optional) {
+			// Retain independent failure/backoff provenance, but optional
+			// diagnostics must not pin this page or block scientific siblings.
+			entryErrors = errors.Join(entryErrors, err)
+			progress.RetryAfter = max(progress.RetryAfter, managedCollectionRetryAfter(err))
+			err = nil
+		}
 		if err != nil {
 			page.Next = (index + 1) % len(page.Pending)
 			if managedCollectionYield(err) {
@@ -203,7 +211,7 @@ func (c *Controller) collectManagedPageEntry(ctx context.Context, owner ManagedS
 	if err != nil {
 		return ack, err
 	}
-	if kind != "blob" && entry.Size != nil && (*entry.Size < 0 || *entry.Size > contracts.MaxMetadataBytes) {
+	if kind != "blob" && kind != "memory_diagnostic" && entry.Size != nil && (*entry.Size < 0 || *entry.Size > contracts.MaxMetadataBytes) {
 		return ack, fmt.Errorf("%w: provider metadata size bound", ErrManagedInvalid)
 	}
 	known, err := c.managedPageEntryAcknowledged(ctx, owner, envelope, ack, entry.Path, kind)
@@ -211,6 +219,8 @@ func (c *Controller) collectManagedPageEntry(ctx context.Context, owner ManagedS
 		return ack, err
 	}
 	switch kind {
+	case "memory_diagnostic":
+		err = c.collectManagedMemoryEntry(ctx, owner, provider, envelope, entry)
 	case "bundle":
 		var claimed contracts.FiniteBundleEnvelope
 		err = managedOutputMetadata(ctx, provider, *owner.Execution, entry, &claimed)

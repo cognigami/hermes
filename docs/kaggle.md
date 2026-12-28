@@ -167,7 +167,7 @@ The **entire rendered UTF-8 notebook**, including stamp/base64/JSON, is at most 
 
 ### Compact output
 
-Fixed-Kaggle `finite-run --publication-root ABS_DIR` publishes directly to an existing real canonical dedicated empty root physically disjoint from the private root. Default remains `<hostRoot>/exchange/<bundle_id>/`. The compact root contains `bundle.json`, `blobs/`, `candidates/`, `finals/`, reserved `pending/` and `.hermes-publication.lock`; genuine `ack.json` may later appear. The held zero-length regular lock/root device/inode binding persists before payload writes. Recovery must explicitly supply the same bound root, never recreate its missing guard. It is exclusive local ownership, not copied-root/backup rollback forensics.
+Fixed-Kaggle `finite-run --publication-root ABS_DIR` publishes directly to an existing real canonical dedicated empty root physically disjoint from the private root. Default remains `<hostRoot>/exchange/<bundle_id>/`. The compact root contains `bundle.json`, `blobs/`, `candidates/`, `finals/`, reserved `pending/` and `.hermes-publication.lock`; genuine `ack.json` may later appear. Explicit v1 adds only the [bounded memory sidecar](#optional-worker-memory-diagnostics); legacy mode adds no directory. The held zero-length regular lock/root device/inode binding persists before payload writes. Recovery must explicitly supply the same bound root, never recreate its missing guard. It is exclusive local ownership, not copied-root/backup rollback forensics.
 
 All retained/output/pending physical copies are charged in the existing spool ledger, including transient copies and acknowledged bytes. Actual destination free disk also restricts writes. Missing/reinitialized/mismatched ledger/root/guard fails closed. External approved read-only sources remain deployment-storage responsibility; managed copies are not free.
 
@@ -259,6 +259,55 @@ Read these metadata views alongside application `status`:
 | `candidate_execution` without `execution` | Unverified exact hint; preserve source/IDs, never repush |
 | Positive `input` while `stage_intent` | Identity observation, not readiness; source must remain absent |
 | Unknown effect/HTTP429/unapproved origin/held cap | Preserve originals; no replacement effects or accounting reset |
+
+### Optional worker memory diagnostics
+
+Future notebooks can opt in with trusted bootstrap `"memory_diagnostics_version":1` and an
+explicitly approved matching agent artifact. Omitted/zero mode is legacy/off. The producer flag
+is Kaggle-only; the original source and fixed-session marker pin the mode. Do not edit/rerender
+already issued sources or flip an existing finite root. The one optional sidecar is
+`diagnostics/memory-v1.json`, bounded to 64KiB/64 original members and existing spool headroom.
+Read its last validated controller-cached prefix with:
+
+```sh
+dist/local/hermes [TLS flags] managed-memory-status MANAGED_OWNER_ID
+```
+
+The operator-only `GET /v1/managed-sessions/{id}/memory-status` reports `unsupported`,
+`not_prepared`, `disabled`, `not_collected` or `recorded`, with original terminal/execution and
+prepared-source identity. It makes no provider request. A recorded prefix is not necessarily a
+final snapshot: sampling is boundary-only and observation/collection can stop before the final
+update. Leader-only PID/start-bound RSS/observed process-lifetime VmHWM is **not** per-unit/tree
+peak or a required allocation. Shared-cgroup current/events can include others; unknown/partial,
+baseline intervals, migration and counter reset remain explicit. No hard memory enforcement,
+member-OOM proof, additional attempts/resources or automatic retry follows from these values.
+Raw proc paths/environment/argv/provider prose are not exposed.
+
+Optional bad/missing diagnostics do not block scientific page entries or create missing-result
+replacement evidence; actual independent read/Close/store failures and provider backoff remain
+real errors. Ordinary candidate/final/ACK bytes are unchanged. Explicit `download-output`
+negotiates only the original pinned v1 namespace, charges its bytes to the existing aggregate
+archive limits and preserves a bounded protected sidecar. Generic `finite-import` does not
+acknowledge/import that diagnostic; managed collection validates and records it separately.
+
+For a prospective template/agent change, keep the original standing entry's identity/template
+unchanged and set controller-local `"recovery_only":true`: existing owner observation/collection
+continues but no new ordinal/state/Issue operation is attempted. That switch alone is excluded
+from the standing template digest; mode/agent/template fields remain digest-bound. Use a
+separately approved new standing identity/template for future v1 notebooks, with existing
+resource/session/attempt limits. Recover-only is standing-only and is not permission to change
+old input/source bytes, reset capacity or drop original owners. Configuration is installed only
+through the released operator-owned same-root handoff, not an ad hoc live mutation.
+
+Before enrolling a future exact template scope, obtain its digest without starting/sealing:
+
+```sh
+dist/local/hermes-controller cpu-template-digest /protected/FUTURE_SERVICE.json
+```
+
+This prints only the digest using the daemon's strict typed parser/hash, reading only the named
+bounded regular config. It opens no root, credential contents or provider connection. It is not
+full startup/target qualification; ordinary configuration/artifact/approval checks still apply.
 
 Failed PUT logs have only static operation and numeric/boolean `http_response_received`, `http_status`, `source_bytes_read`, `source_bytes_expected`, `net_error_timeout`, cancellation/deadline context facts. Consumed source bytes are **not network delivery or server commitment**. Status0 is no observed response, not non-dispatch. Do not unwrap capability-bearing errors or diagnose timeout from generic unresolved failure.
 

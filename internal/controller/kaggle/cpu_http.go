@@ -44,6 +44,7 @@ type CPUSourceBinding struct {
 	InputManifestDigest string `json:"input_manifest_digest"`
 	Input               Ref    `json:"input"`
 	PublicationPrefix   string `json:"publication_prefix"`
+	MemoryDiagnosticsVersion int `json:"memory_diagnostics_version,omitempty"`
 }
 type PreparedSource struct {
 	Text    string
@@ -54,6 +55,9 @@ type PreparedSource struct {
 // BindCPUPreparedSource is the one source-stamp encoding shared by the pure
 // trusted renderer and protocol validation. It is not a remote code API.
 func BindCPUPreparedSource(binding CPUSourceBinding, body string) (PreparedSource, error) {
+	if binding.MemoryDiagnosticsVersion != 0 && binding.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return PreparedSource{}, errors.New("unsupported memory diagnostics version")
+	}
 	if !cpuCanonicalPrefix(binding.PublicationPrefix) {
 		return PreparedSource{}, errors.New("canonical nonempty compact publication prefix required")
 	}
@@ -139,6 +143,9 @@ func ParseCPUPreparedSource(text string) (PreparedSource, error) {
 	}
 	if !cpuCanonicalPrefix(binding.PublicationPrefix) {
 		return PreparedSource{}, errors.New("invalid retained publication prefix")
+	}
+	if binding.MemoryDiagnosticsVersion != 0 && binding.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return PreparedSource{}, errors.New("unsupported retained memory diagnostics version")
 	}
 	return PreparedSource{Text: text, SHA256: contracts.Hash([]byte(text)), Binding: binding}, nil
 }
@@ -297,6 +304,15 @@ func NewCPUHTTP(cfg CPUHTTPConfig) (*CPUHTTP, error) {
 	if cfg.Owner == "" || cfg.Slug == "" || strings.ContainsAny(cfg.Owner+cfg.Slug, "/\\?#\r\n") || len(cfg.Owner) > 256 || len(cfg.Slug) > 256 {
 		return nil, errors.New("invalid planned owner/slug")
 	}
+	if cfg.Source.Binding.MemoryDiagnosticsVersion != 0 && cfg.Source.Binding.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return nil, errors.New("unsupported memory diagnostics version")
+	}
+	if cfg.Source.Binding.MemoryDiagnosticsVersion != 0 {
+		stamped, err := ParseCPUPreparedSource(cfg.Source.Text)
+		if err != nil || stamped.Binding != cfg.Source.Binding {
+			return nil, errors.New("memory diagnostics require the original stamped source binding")
+		}
+	}
 	if cfg.Source.Text != "" && !cpuCanonicalPrefix(cfg.Source.Binding.PublicationPrefix) {
 		return nil, errors.New("missing bound compact output prefix")
 	}
@@ -368,6 +384,7 @@ func (p *CPUHTTP) source(intent SubmissionIntent) error {
 		return e
 	}
 	binding.PublicationPrefix = p.cfg.Source.Binding.PublicationPrefix
+	binding.MemoryDiagnosticsVersion = p.cfg.Source.Binding.MemoryDiagnosticsVersion
 	if !cpuCanonicalPrefix(binding.PublicationPrefix) || intent.Input != binding.Input || p.cfg.Source.Binding != binding {
 		return ErrAttachmentUnverified
 	}
@@ -633,7 +650,7 @@ func (p *CPUHTTP) ListOutputs(ctx context.Context, ref Ref, cursor string) (Outp
 		if cpuHousekeeping(logical, nil) {
 			continue
 		}
-		if seen[logical] || !cpuLogicalOutput(logical) {
+		if seen[logical] || !p.logicalOutput(logical) {
 			page.Cursor = cursor
 			return page, errors.Join(err, errors.New("unknown compact output path"))
 		}
@@ -651,7 +668,7 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 	if e := p.checkRef(ref); e != nil {
 		return nil, e
 	}
-	if !cpuLogicalOutput(path) || !cpuCanonicalPrefix(p.cfg.Source.Binding.PublicationPrefix) {
+	if !p.logicalOutput(path) || !cpuCanonicalPrefix(p.cfg.Source.Binding.PublicationPrefix) {
 		return nil, errors.New("invalid logical compact output path")
 	}
 	request := struct {
@@ -660,13 +677,28 @@ func (p *CPUHTTP) OpenOutput(ctx context.Context, ref Ref, path string) (io.Read
 		FilePath      string `json:"filePath"`
 		VersionNumber int64  `json:"versionNumber"`
 	}{ref.Owner, ref.Slug, p.cfg.Source.Binding.PublicationPrefix + "/" + path, ref.Version}
-	return p.openOutputDownload(ctx, request, p.cfg.MaxOutputBytes, false)
+	maximum := p.cfg.MaxOutputBytes
+	diagnostic := p.MemoryDiagnosticsVersion() == contracts.MemoryDiagnosticsVersion && path == contracts.MemoryDiagnosticsPath
+	if diagnostic {
+		maximum = min(maximum, int64(contracts.MaxMemoryDiagnosticsBytes))
+	}
+	return p.openOutputDownload(ctx, request, maximum, false, diagnostic)
+}
+
+// MemoryDiagnosticsVersion is authority from the original stamped source, not
+// mutable deployment configuration, agent version text or a listing hint.
+func (p *CPUHTTP) MemoryDiagnosticsVersion() int {
+	return p.cfg.Source.Binding.MemoryDiagnosticsVersion
+}
+
+func (p *CPUHTTP) logicalOutput(name string) bool {
+	return cpuLogicalOutput(name) || p.MemoryDiagnosticsVersion() == contracts.MemoryDiagnosticsVersion && name == contracts.MemoryDiagnosticsPath
 }
 
 // Both output forms use the same fixed RPC and one-hop, credential-free GET.
 // identityEncoding is required only for archive entity-byte accounting; ordinary
 // per-file output keeps its existing HTTP content-encoding behavior.
-func (p *CPUHTTP) openOutputDownload(ctx context.Context, request any, maximum int64, identityEncoding bool) (io.ReadCloser, error) {
+func (p *CPUHTTP) openOutputDownload(ctx context.Context, request any, maximum int64, identityEncoding, diagnostic bool) (io.ReadCloser, error) {
 	response, e := p.api(ctx, "DownloadKernelOutput", request)
 	if e != nil {
 		return nil, e
@@ -704,9 +736,13 @@ func (p *CPUHTTP) openOutputDownload(ctx context.Context, request any, maximum i
 		}
 	}
 	if stream.ContentLength > maximum {
-		return nil, errors.Join(errors.New("output stream bound exceeded"), cpuResponseCloseError(stream.Body.Close()))
+		var bound error = errors.New("output stream bound exceeded")
+		if diagnostic {
+			bound = &CPUDiagnosticSizeError{}
+		}
+		return nil, errors.Join(bound, cpuResponseCloseError(stream.Body.Close()))
 	}
-	closer := &cpuOutputReader{body: stream.Body, remaining: maximum, cancelDone: make(chan struct{})}
+	closer := &cpuOutputReader{body: stream.Body, remaining: maximum, diagnostic: diagnostic, cancelDone: make(chan struct{})}
 	closer.stop = context.AfterFunc(ctx, func() { defer close(closer.cancelDone); closer.closeBody() })
 	return closer, nil
 }
@@ -714,6 +750,7 @@ func (p *CPUHTTP) openOutputDownload(ctx context.Context, request any, maximum i
 type cpuOutputReader struct {
 	body           io.ReadCloser
 	remaining      int64
+	diagnostic     bool
 	stop           func() bool
 	cancelDone     chan struct{}
 	closeOnce      sync.Once
@@ -729,6 +766,15 @@ func (r *cpuOutputReader) Read(dst []byte) (int, error) {
 	n, e := r.body.Read(dst)
 	r.remaining -= int64(n)
 	if r.remaining < 0 {
+		if r.diagnostic {
+			// Exact EOF accompanying the last bytes is ordinary termination.
+			// Every other actual Read failure remains an independent remote
+			// response cause, never disguised as an optional size-only no-op.
+			if e == io.EOF {
+				e = nil
+			}
+			return n, errors.Join(&CPUDiagnosticSizeError{}, cpuResponseReadError(e))
+		}
 		return n, errors.New("output stream bound exceeded")
 	}
 	return n, cpuResponseReadError(e)

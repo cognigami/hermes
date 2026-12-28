@@ -46,6 +46,7 @@ func runFiniteCommand(command string, args []string) error {
 	publicationRoot := flags.String("publication-root", "", "Kaggle-only dedicated compact publication directory, separate from private --root")
 	approved := flags.String("approved-runtimes", "", "local deployment-approved runtime bindings JSON")
 	kaggleProfile := flags.String("approved-kaggle-cpu-profile", "", "upfront provisioned Kaggle CPU environment profile JSON (not inventory)")
+	memoryDiagnostics := flags.Int("memory-diagnostics-version", 0, "explicit fixed Kaggle memory sidecar version (0 disables)")
 	worker := flags.String("worker", "", "provisioned worker identity")
 	session := flags.String("session", "", "provisioned execution session")
 	host := flags.String("host-id", "", "approved host identity (defaults to worker)")
@@ -60,6 +61,12 @@ func runFiniteCommand(command string, args []string) error {
 	phase := flags.String("synthetic-stop-phase", "unit", "synthetic event phase prepare or unit")
 	if e := flags.Parse(args); e != nil {
 		return e
+	}
+	if *memoryDiagnostics != 0 && *memoryDiagnostics != contracts.MemoryDiagnosticsVersion {
+		return errors.New("unsupported memory diagnostics version")
+	}
+	if *memoryDiagnostics != 0 && command != "finite-run" {
+		return errors.New("memory diagnostics require finite-run")
 	}
 	if *maximum <= 0 || *maximum == 1<<63-1 {
 		return errors.New("max-artifact-bytes must be positive and leave room for overflow-safe length checking")
@@ -115,6 +122,9 @@ func runFiniteCommand(command string, args []string) error {
 	if envelope.Bundle.KaggleCPU == nil && (*bundleMetadata != "" || *publicationRoot != "") {
 		return errors.New("explicit compact publication/metadata paths require Kaggle CPU profile mode")
 	}
+	if *memoryDiagnostics != 0 && envelope.Bundle.KaggleCPU == nil {
+		return errors.New("memory diagnostics require fixed Kaggle mode")
+	}
 	var bindings []agent.FiniteRuntimeBinding
 	if e := decodeFiniteFile(*approved, &bindings); e != nil {
 		return e
@@ -126,5 +136,5 @@ func runFiniteCommand(command string, args []string) error {
 			return e
 		}
 	}
-	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings, KaggleCPUProfile: profile, PublicationRoot: *publicationRoot, BundleMetadataPath: *bundleMetadata}, envelope)
+	return agent.RunFinite(ctx, agent.FiniteConfig{Config: cfg, BundleDirectory: *bundle, Runtimes: bindings, KaggleCPUProfile: profile, PublicationRoot: *publicationRoot, BundleMetadataPath: *bundleMetadata, MemoryDiagnosticsVersion: *memoryDiagnostics}, envelope)
 }

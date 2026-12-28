@@ -371,9 +371,14 @@ func TestStandingCPUNormalCallerSuccessiveFiniteBatchesAndRestart(t *testing.T) 
 	if err = c.ConfigureKaggleCPUPlanning(ctx, profile, "controller", refs); err != nil {
 		t.Fatal(err)
 	}
-	entries, err = loadCPUManagedServices(ctx, c, []string{file}, &approval)
+	// A prospective rollout can keep this exact old template recovery-only.
+	// Its unchanged digest still binds original pins; no next ordinal is read
+	// or issued by this entry, and existing observation/collection continues.
+	service.RecoveryOnly = true
+	cmsWrite(t, file, service)
+	entries, err = loadCPUManagedServices(ctx, c, []string{file}, nil)
 	if err != nil {
-		t.Fatal("same-root standing restart failed", err)
+		t.Fatal("same-root recovery-only standing restart failed", err)
 	}
 	beforeB := provider.statusB.Load()
 	resumed := cpsRun(t, c, entries[0])

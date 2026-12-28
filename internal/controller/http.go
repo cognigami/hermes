@@ -41,6 +41,9 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 	} else if strings.HasSuffix(id, "/failure-status") {
 		view = "failure"
 		id = strings.TrimSuffix(id, "/failure-status")
+	} else if strings.HasSuffix(id, "/memory-status") {
+		view = "memory"
+		id = strings.TrimSuffix(id, "/memory-status")
 	}
 	if r.URL.Path == prefix || id == "" || len(id) > 256 || strings.ContainsAny(id, "/\x00\r\n") {
 		http.Error(w, "managed session ID required as one bounded path segment", http.StatusBadRequest)
@@ -63,6 +66,14 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 		json.NewEncoder(w).Encode(managedTerminalProjection(owner))
 	case "failure":
 		json.NewEncoder(w).Encode(managedFailureProjection(owner))
+	case "memory":
+		status, err := c.managedMemoryProjection(r.Context(), owner)
+		if err != nil {
+			log.Print("managed memory metadata read failed")
+			http.Error(w, "managed memory metadata unavailable", http.StatusInternalServerError)
+			return true
+		}
+		json.NewEncoder(w).Encode(status)
 	default:
 		json.NewEncoder(w).Encode(owner)
 	}

@@ -31,5 +31,5 @@ func (p *CPUHTTP) OpenOutputArchive(ctx context.Context, ref Ref, maxCompressedB
 		KernelSlug    string `json:"kernelSlug"`
 		VersionNumber int64  `json:"versionNumber"`
 	}{ref.Owner, ref.Slug, ref.Version}
-	return p.openOutputDownload(ctx, request, maxCompressedBytes, true)
+	return p.openOutputDownload(ctx, request, maxCompressedBytes, true, false)
 }

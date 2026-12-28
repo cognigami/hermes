@@ -76,7 +76,7 @@ func (r *runner) executionClocksOmitted() (bool, error) {
 	if !matched {
 		return false, deny
 	}
-	expected, err := kaggleFixedBinding(envelope, r.finiteOutput.publication)
+	expected, err := kaggleFixedBindingWithMemoryVersion(envelope, r.finiteOutput.publication, r.finiteOutput.memoryDiagnosticsVersion)
 	if err != nil {
 		return false, err
 	}

@@ -70,6 +70,9 @@ func readFixedSession(root *os.Root) (*kaggleFixedSession, error) {
 	if e = contracts.Decode(file, &marker); e != nil {
 		return nil, e
 	}
+	if marker.MemoryDiagnosticsVersion != 0 && marker.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return nil, errors.New("unsupported fixed memory diagnostics version")
+	}
 	return &marker, nil
 }
 func (h *host) requirePublicationLedger() error {
@@ -272,6 +275,10 @@ func (p *finitePublication) checkLedger(s *spool) error {
 	return nil
 }
 func (h *host) openRunPublication(envelope contracts.FiniteBundleEnvelope, requested string) (*finitePublication, error) {
+	return h.openRunPublicationWithMemoryVersion(envelope, requested, 0)
+}
+func (h *host) openRunPublicationWithMemoryVersion(envelope contracts.FiniteBundleEnvelope, requested string, version int) (*finitePublication, error) {
+	if version != 0 && version != contracts.MemoryDiagnosticsVersion { return nil, errors.New("unsupported memory diagnostics version") }
 	marker, e := readFixedSession(h.spool.fs)
 	if e != nil {
 		return nil, e
@@ -308,7 +315,7 @@ func (h *host) openRunPublication(envelope contracts.FiniteBundleEnvelope, reque
 	if e = publication.lock(marker == nil); e != nil {
 		return nil, e
 	}
-	expected, e := kaggleFixedBinding(envelope, publication)
+	expected, e := kaggleFixedBindingWithMemoryVersion(envelope, publication, version)
 	if e != nil {
 		return nil, e
 	}

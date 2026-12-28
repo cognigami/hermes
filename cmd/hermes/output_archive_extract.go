@@ -39,6 +39,7 @@ type outputArchiveExtractor struct {
 	ctx         context.Context
 	stage       *os.Root
 	prefix      string
+	memoryVersion int
 	limits      contracts.OutputArchiveLimits
 	result      outputArchiveExtraction
 	paths       map[string]outputArchivePath
@@ -121,9 +122,13 @@ func (x *outputArchiveExtractor) selected(name string, directory bool, size int6
 	}
 	relative := strings.TrimPrefix(name, x.prefix+"/")
 	if directory {
-		if relative != "blobs" && relative != "candidates" && relative != "finals" && relative != "pending" {
+		if relative != "blobs" && relative != "candidates" && relative != "finals" && relative != "pending" && !(relative == "diagnostics" && x.memoryVersion == contracts.MemoryDiagnosticsVersion) {
 			return "", errOutputArchive
 		}
+		return relative, nil
+	}
+	if relative == contracts.MemoryDiagnosticsPath && x.memoryVersion == contracts.MemoryDiagnosticsVersion {
+		if size > contracts.MaxMemoryDiagnosticsBytes { return "", errOutputArchive }
 		return relative, nil
 	}
 	if relative == "bundle.json" {
@@ -279,8 +284,9 @@ func (r outputArchiveCountReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func extractManagedOutputArchive(ctx context.Context, raw *os.File, expected contracts.FiniteBundleEnvelope, prefix string, limits contracts.OutputArchiveLimits, stage *os.Root) (outputArchiveExtraction, error) {
-	x := outputArchiveExtractor{ctx: ctx, stage: stage, prefix: prefix, limits: limits, paths: map[string]outputArchivePath{}, directories: map[string]bool{}}
+func extractManagedOutputArchive(ctx context.Context, raw *os.File, expected contracts.FiniteBundleEnvelope, prefix string, memoryVersion int, limits contracts.OutputArchiveLimits, stage *os.Root) (outputArchiveExtraction, error) {
+	x := outputArchiveExtractor{ctx: ctx, stage: stage, prefix: prefix, memoryVersion: memoryVersion, limits: limits, paths: map[string]outputArchivePath{}, directories: map[string]bool{}}
+	if memoryVersion != 0 && memoryVersion != contracts.MemoryDiagnosticsVersion { return x.result, errOutputArchive }
 	if err := limits.Validate(); err != nil {
 		return x.result, err
 	}

@@ -124,6 +124,12 @@ func (entry *cpuServiceEntry) runStanding(ctx context.Context, c *controller.Con
 }
 
 func (entry *cpuServiceEntry) issueStanding(ctx context.Context, c *controller.Controller) error {
+	if entry.prepared.cfg.RecoveryOnly {
+		// This controller-local rollout switch grants no new seal or ordinal.
+		// Existing standing workers still observe/collect their original owners.
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	standing := entry.prepared.cfg.StandingPlan
 	ticker := time.NewTicker(entry.prepared.interval)
 	defer ticker.Stop()
@@ -159,6 +165,9 @@ func (entry *cpuServiceEntry) issueStanding(ctx context.Context, c *controller.C
 func cpuStandingConfigurationDigest(cfg cpuServiceConfig) (string, error) {
 	// This contains protected-file PATHS, not their contents. It is a static
 	// configuration fingerprint, never a source/credential discovery mechanism.
+	// Recovery-only stops fresh issuance without changing any old template,
+	// source bytes, approval identity or original execution rights.
+	cfg.RecoveryOnly = false
 	return contracts.Digest(cfg)
 }
 

@@ -37,6 +37,10 @@ func managedCPUExpectedOrigin(err error, remoteRead bool) bool {
 	switch err.(type) {
 	case *kaggle.CPUResponseCloseError, *kaggle.CPUInputLocalError:
 		return false
+	case *kaggle.CPUDiagnosticSizeError:
+		// Optional diagnostic size rejection is operational only. Independent
+		// outer read/Close/store siblings still require their own provenance.
+		return true
 	case *kaggle.CPUInputPUTEOFError:
 		// The PUT owner qualifies full-source, source-clean EOF-only IO.
 		// Independent outer siblings are still checked individually above.

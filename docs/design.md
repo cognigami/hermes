@@ -819,6 +819,54 @@ a terminal bool or application outcomes backfills them. The separate operator-on
 JSON remain unchanged. This is notebook-level provider reporting: not a measured peak, member
 OOM, required allocation, typed resource-stop or authority to retry/escalate.
 
+### Optional fixed-worker memory observations
+
+Trusted bootstrap `memory_diagnostics_version:1` explicitly enables one evolving operational
+sidecar, `diagnostics/memory-v1.json` (at most 64KiB/64 original members). Zero/omitted mode
+preserves the legacy source/stamp/marker/publication shape. Mode is pinned in both prepared
+source and the fixed-session marker; unsupported modes or flipping an issued root fail closed.
+It requires an explicitly approved matching agent artifact and reader, never rewriting an old
+issued source or scientific bundle/candidate/final/ACK. The original source stamp, not today's
+configuration, enables the exact diagnostic path.
+
+Sampling is **boundary-only**: runtime initialization, owned process start, durable grant/result
+boundaries and synchronized owned completion. There is no periodic observer or delivery SLO.
+PID/start-tick checks bind numeric `/proc` samples to the owned leader only; no descendant scan,
+retained-PID adoption, wait4 attribution or process-tree total is claimed. `VmHWM` is the leader
+process-lifetime high-water actually observed at a boundary, not guaranteed final/max-ever or
+per-unit peak. Grant indices mean the last durable grant when sampled, not causal attribution.
+A long unit or whole-notebook death can leave only an earlier prefix.
+
+The memory-only cgroup-v2 observation reuses bounded mapping and physical-root/ancestry proof.
+Only established effective limits are known; hidden/delegated/v1/unsupported/missing controls
+remain unknown/partial rather than the approved profile. Current memory and OOM/event deltas
+are scoped shared-cgroup observations which may include siblings/unrelated processes, not
+member-OOM proof. Baseline time/identity, unavailable reads, migration and sticky counter reset
+are explicit; unavailable is never zero. No raw proc/cgroup paths, argv, environment or errors
+are exported. Fixed-worker admission and `HardTreeMemory:"unknown"` remain unchanged.
+
+Publication uses the existing guard, pending/atomic replacement/fsync and original spool ledger,
+prospectively admitting both bounded copies. Missing existing headroom disables only this
+optional writer; it grants no extra allocation, kills or retries. Real diagnostic infrastructure
+failures retain their independent causes under static wording and are deferred until ordinary
+scientific candidate/final publication completes. Restart preserves the validated sequence,
+observed peaks and baseline prefix, marking previous observations interrupted without adopting
+processes. A saved observation is neither a FINAL nor exit/ownership proof.
+
+The managed collector counts diagnostic opens in its normal quantum, validates original owner,
+bundle/export/member/grant identity and attaches the fenced original execution/source. One
+private latest record accepts exact sequence/byte replay, rejects conflicts/older/regressing
+peak documents and never creates a finite ACK. Bad/missing optional contents do not pin saved
+scientific pages; independent transport/Close/cancellation/SQL causes and real provider backoff
+remain visible, without inaccessible-member/overlap facts. The operator-only
+`/v1/managed-sessions/{id}/memory-status` exposes cached metadata, not a provider refresh or
+promise of a last snapshot before settlement. Legacy status views remain unchanged.
+Explicit archive export negotiates the exact v1 namespace in an authenticated response header;
+the strict extractor permits only that bounded file/directory. Its protected raw sidecar bytes
+are not diagnostic acceptance; generic finite import still imports only scientific records.
+
+### CPU protocol and immutable prepared source
+
 The CPU HTTP protocol client and deterministic notebook renderer are implemented managed dependencies. The supplied-input library service has passed one real Python/NumPy session with automatic submission, exact-version correlation, collection and ordinary domain acceptance. Earlier interrupted attempts also recovered their original source/execution without resubmission or deadline renewal. The normal compiled controller/operator commands separately passed artifact upload/submission, planning restart, service-only restart, automatic acceptance, graceful shutdown and offline local-quiescence inspection. This is foreground command proof, not installed cloud-service or broader physical-host qualification. The automatic-input normal-command path also passes one real supplied-synthetic example (§23); arbitrary applications and successive-session cloud turnover remain unqualified. The logical turnover/refusal paths described above have local synthetic evidence, not a real-account next-admission guarantee. Before submission, the CPU owner pins the exact prepared source in the existing charged, verified artifact catalog. Restart loads that immutable source and binding rather than rerendering old work with changed configuration. A separately retained, unverified exact-version candidate may survive an ambiguous submission; it is not verified execution, observed privacy, readiness or terminal evidence. Only ordinary exact source/version correlation promotes it. Missing candidates remain unknown without latest-version discovery or resubmission. Source preparation remains inside the existing managed-operation lifetime but outside the provider transfer-slot hold, so it uses normal artifact admission without consuming two simultaneous slots. Typed cursor expiry durably resets only the cursor before returning the recoverable error, preserving acknowledged data and partial progress. Genuine SDK finals reconcile member resources, not the external notebook slot; only the separately qualified exact-owned logical provider-terminal/refusal or proven-pre-intent-expiry policies release execution-slot accounting. An unbound raw status or listing EOF alone leaves it held. Supplied-input readiness requires explicit upfront qualified private-input authority. The automatic mode below uses explicit positive predicates with local fault tests and real example-path evidence. This establishes neither universal attachment/layout behavior nor a general immutable mounted-version guarantee. Submission is single-shot: missing or ambiguous correlation stays unknown, and resolution requires a durably known exact version rather than a latest-version guess or blind resubmission. Raw provider status and listing EOF establish neither environment termination nor output completeness. Credentials remain outside generated source, and signed downloads do not inherit API authorization. Pure source tests, local HTTPS fixtures and cross-compilation do not qualify Python/Linux/Kaggle execution, writable/unsaved layout or permissions.
 
 Automatic input staging is an explicit opt-in service mode, mutually exclusive with supplied input.

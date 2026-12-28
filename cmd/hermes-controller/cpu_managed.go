@@ -50,6 +50,7 @@ type cpuServiceBootstrap struct {
 	MetadataDirectory     string                       `json:"metadata_directory"`
 	DeploymentBudgetBytes int64                        `json:"deployment_budget_bytes"`
 	MaxArtifactBytes      int64                        `json:"max_artifact_bytes"`
+	MemoryDiagnosticsVersion int                      `json:"memory_diagnostics_version,omitempty"`
 }
 type cpuServiceInput struct {
 	Ref           kaggle.Ref           `json:"ref"`
@@ -101,6 +102,7 @@ type cpuServiceConfig struct {
 	Input          *cpuServiceInput                `json:"input"`
 	InputStaging   *cpuServiceInputStaging         `json:"input_staging"`
 	Bootstrap      *cpuServiceBootstrap            `json:"bootstrap"`
+	RecoveryOnly   bool                            `json:"recovery_only,omitempty"`
 }
 type cpuManagedService struct {
 	ownerID  string
@@ -175,7 +177,7 @@ func (input *cpuServiceInput) value() kaggle.ProvisionedCPUInput {
 }
 func cpuBootstrapSpec(cfg cpuServiceConfig, key string) kaggle.TrustedBootstrapSpec {
 	b := cfg.Bootstrap
-	return kaggle.TrustedBootstrapSpec{Input: cfg.Input.value(), SubmissionKey: key, InputRoot: b.InputRoot, AgentPath: b.AgentPath, AgentArtifact: b.AgentArtifact, AgentVersion: b.AgentVersion, Runtimes: b.Runtimes, PrivateRoot: b.PrivateRoot, SavedWorkingRoot: b.SavedWorkingRoot, PublicationRoot: b.PublicationRoot, MetadataDirectory: b.MetadataDirectory, DeploymentBudgetBytes: b.DeploymentBudgetBytes, MaxArtifactBytes: b.MaxArtifactBytes}
+	return kaggle.TrustedBootstrapSpec{Input: cfg.Input.value(), SubmissionKey: key, InputRoot: b.InputRoot, AgentPath: b.AgentPath, AgentArtifact: b.AgentArtifact, AgentVersion: b.AgentVersion, Runtimes: b.Runtimes, PrivateRoot: b.PrivateRoot, SavedWorkingRoot: b.SavedWorkingRoot, PublicationRoot: b.PublicationRoot, MetadataDirectory: b.MetadataDirectory, DeploymentBudgetBytes: b.DeploymentBudgetBytes, MaxArtifactBytes: b.MaxArtifactBytes, MemoryDiagnosticsVersion: b.MemoryDiagnosticsVersion}
 }
 
 type cpuPreparedService struct {
@@ -210,6 +212,12 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 	}
 	if cfg.SchemaVersion != 1 || modes != 1 || len(cfg.OwnerID) > 256 || cfg.HTTP == nil || cfg.HTTP.Internet == nil || (cfg.Input == nil) == (cfg.InputStaging == nil) || cfg.Bootstrap == nil {
 		return nil, errors.New("exactly one CPU owner, finite request or standing approval required")
+	}
+	if cfg.RecoveryOnly && cfg.StandingPlan == nil {
+		return nil, errors.New("recovery_only requires a standing CPU entry")
+	}
+	if cfg.Bootstrap.MemoryDiagnosticsVersion != 0 && cfg.Bootstrap.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return nil, errors.New("unsupported memory diagnostics version")
 	}
 	original := cfg
 	standingDigest := ""
@@ -347,6 +355,7 @@ func (prepared *cpuPreparedService) bind(ctx context.Context, c *controller.Cont
 			return nil, err
 		}
 		expected.PublicationPrefix = prefix
+		expected.MemoryDiagnosticsVersion = cfg.Bootstrap.MemoryDiagnosticsVersion
 		if owner.PreparedSource == nil {
 			base.Source, err = kaggle.GenerateNotebook(plan, cpuBootstrapSpec(cfg, owner.SubmissionKey))
 			if err != nil {
@@ -401,6 +410,7 @@ func (prepared *cpuPreparedService) bind(ctx context.Context, c *controller.Cont
 				return kaggle.CPUHTTPConfig{}, err
 			}
 			binding.PublicationPrefix = prefix
+			binding.MemoryDiagnosticsVersion = cfg.Bootstrap.MemoryDiagnosticsVersion
 		} else {
 			input = cfg.Input.value()
 			result.QualifiedInput = &input
@@ -509,6 +519,11 @@ func loadCPUManagedServices(ctx context.Context, c *controller.Controller, files
 	for _, entry := range entries {
 		cfg := entry.prepared.cfg
 		if cfg.StandingPlan != nil {
+			// Recovery-only entries retain the exact old template and workers,
+			// but do not even inspect the next ordinal or preflight new seals.
+			if cfg.RecoveryOnly {
+				continue
+			}
 			if planning == nil {
 				return entries, errors.New("standing CPU service requires explicit planning configuration")
 			}

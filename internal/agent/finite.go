@@ -36,6 +36,8 @@ type FiniteConfig struct {
 	// Actual envelope source for managed-byte accounting, not a new blob root
 	// or authority. Empty preserves BundleDirectory/bundle.json.
 	BundleMetadataPath string
+	// Explicit future producer/controller agreement; zero preserves legacy output.
+	MemoryDiagnosticsVersion int
 }
 type finiteJournal struct {
 	BundleID        string   `json:"bundle_id"`
@@ -97,7 +99,13 @@ func RegisterFiniteHost(ctx context.Context, cfg Config) (contracts.HostBudget, 
 	}
 	return h.admission.budget, nil
 }
-func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteBundleEnvelope) error {
+func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteBundleEnvelope) (resultErr error) {
+	if cfg.MemoryDiagnosticsVersion != 0 && cfg.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return errors.New("unsupported memory diagnostics version")
+	}
+	if cfg.MemoryDiagnosticsVersion != 0 && envelope.Bundle.KaggleCPU == nil {
+		return errors.New("memory diagnostics require fixed Kaggle mode")
+	}
 	if cfg.Config.Root == "" || cfg.BundleDirectory == "" {
 		return errors.New("finite host/input root required")
 	}
@@ -218,14 +226,14 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 	if b.KaggleCPU != nil {
 		profile := b.KaggleCPU.Profile
 		h.admission.kaggleCPU = &profile
-		publication, e = h.openRunPublication(envelope, cfg.PublicationRoot)
+		publication, e = h.openRunPublicationWithMemoryVersion(envelope, cfg.PublicationRoot, cfg.MemoryDiagnosticsVersion)
 		if e != nil {
 			return e
 		}
 		if publication != nil {
 			defer publication.Close()
 		}
-		if e = h.bindKaggleFixedSession(envelope, publication); e != nil {
+		if e = h.bindKaggleFixedSessionWithMemoryVersion(envelope, publication, cfg.MemoryDiagnosticsVersion); e != nil {
 			return e
 		}
 	}
@@ -311,11 +319,16 @@ func RunFinite(ctx context.Context, cfg FiniteConfig, envelope contracts.FiniteB
 		return e
 	}
 	defer output.Close()
+	output.memoryDiagnosticsVersion = cfg.MemoryDiagnosticsVersion
 	for _, r := range runners {
 		r.finiteOutput = output
 	}
 	if e = output.bundle(runners[0]); e != nil {
 		return e
+	}
+	if cfg.MemoryDiagnosticsVersion != 0 {
+		output.memory = newFiniteMemoryDiagnostics(output, runners[0])
+		defer func() { resultErr = errors.Join(resultErr, output.memory.finish()) }()
 	}
 	source, e := os.OpenRoot(cfg.BundleDirectory)
 	if e != nil {

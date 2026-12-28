@@ -33,6 +33,9 @@ func appendValidatorArgument(arguments *[]string, value string) error {
 	return nil
 }
 func run() (resultErr error) {
+	if handled, err := runCPUTemplateDigestCommand(os.Args[1:], os.Stdout); handled {
+		return err
+	}
 	if handled, err := runPreparationCommand(context.Background(), os.Args[1:], os.Stdout); handled {
 		return err
 	}

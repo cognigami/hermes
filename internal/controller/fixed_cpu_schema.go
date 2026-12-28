@@ -81,7 +81,7 @@ CREATE INDEX IF NOT EXISTS managed_standing_observe_due ON managed_sessions(stan
 CREATE INDEX IF NOT EXISTS managed_kind_due ON managed_sessions(provider_kind,active_instance,next_due,id) WHERE phase!='closed';
 CREATE INDEX IF NOT EXISTS managed_kind_active ON managed_sessions(provider_kind,active_instance,id) WHERE active_instance!='';
 CREATE INDEX IF NOT EXISTS managed_kind_slots ON managed_sessions(provider_kind,slot_held);
-CREATE TABLE IF NOT EXISTS fixed_cpu_config(id INTEGER PRIMARY KEY CHECK(id=1),instance TEXT NOT NULL,profile BLOB NOT NULL,template_host TEXT NOT NULL,runtimes BLOB NOT NULL);`)
+CREATE TABLE IF NOT EXISTS fixed_cpu_config(id INTEGER PRIMARY KEY CHECK(id=1),instance TEXT NOT NULL,profile BLOB NOT NULL,template_host TEXT NOT NULL,runtimes BLOB NOT NULL);` + managedMemorySchema)
 	if e != nil {
 		return e
 	}
