@@ -32,12 +32,70 @@ Controller `--kaggle-cpu-planning-config FILE` reads strict bounded local JSON:
 | `approved_runtimes` | `FiniteRuntimeRef` records for the approved Linux target, already verified in the catalog |
 | `managed` | Explicit `max_sessions` and `workers_per_session`, each 1–64; distinct session and process-concurrency limits |
 | Optional `max_units_per_assignment` | Integer 1–64; absent means 64 for **new fixed-CPU assignments** |
+| Optional `ordinary_interrupted_retry` | Startup-only standing retry approval below; absent/disabled preserves existing interruption blockers |
 
 The unit cap is not `member_limit` (assignment/process members), a clock, a request/profile/SDK field or additional budget. For example, four members may each receive one unit with cap1. It affects only fresh fixed-CPU selection, not existing packets/replay, connected-native or registered-finite work. Unselected tails remain eligible. It is not part of the frozen standing configuration digest; tightening it can govern the next fresh standing seal without changing old owners.
 
 Configuration is applied once before HTTP serving. No hot reload, source upload, argv or remote approval endpoint is provided. Bootstrap missing artifact bytes without planning, publish with adequate approved ingress/storage, then restart with verified references. No file means no future planning approval on a new instance; existing bundle GET/import/ACK/status and original request replay remain available.
 
 `KaggleCPUPlanRequest` supplies `schema_version`, stable `request_id`, safe `bundle_id`, `member_limit` (1–64), and its coherent clock form. It cannot select profile/runtime/argv/worker/session/host/policy/capacity. Owner ID is `managed-` plus lowercase SHA256 of exact bundle-ID bytes; worker/session/host derive from that owner, not notebook/dataset slug. Selection is global: there is no run/workflow filter. Accepted work, retained candidates and unresolved owners are not new remainder.
+
+### Ordinary interrupted retries under standing policy
+
+Routine positively finalized interrupted units need no per-unit operator prompt when this explicit
+server-local approval covers them. It applies only to fresh **standing** fixed-CPU reservations;
+manual/direct plans, uncertain execution, retained/rejected/accepted candidates, exhausted
+allowance and ordinary resource-stop/overlap recovery retain their separate contracts.
+
+Example fragment in the planning approval (replace placeholders with exact approved identities):
+
+```json
+"ordinary_interrupted_retry": {
+  "enabled": true,
+  "scopes": [{
+    "service_id": "ORIGINAL_FAILED_STANDING_SERVICE",
+    "configuration_digest": "EXACT_ORIGINAL_TEMPLATE_DIGEST",
+    "run_ids": ["OPTIONAL_EXACT_RUN"],
+    "max_total_attempts": 2
+  }],
+  "memory_isolation": {
+    "profile_ids": ["ALREADY_APPROVED_EXCLUSIVE_PROFILE"],
+    "max_isolated_seals_per_unit": 1,
+    "unknown_classification": "isolate"
+  }
+}
+```
+
+The absolute TOTAL-attempt cap only restricts each unit's current effective allowance and any
+known stricter first-base pin plus existing explicit grants; it adds no attempt, resets no counter
+and does not claim historical binary proof for legacy rows. The example permits at most a second
+charged execution after the first. Genuine original FINAL.Interrupted/released ownership and
+**no** retained candidate remain mandatory, with unchanged unit/spec and normal approved
+placement. Source service/digest scope is exact; optional nonempty `run_ids` narrows it. Scope,
+run/profile lists and positive caps are bounded; required/approval-bearing nulls and unknown
+fields fail strict decoding. A disabled policy may carry nil scopes, which grant no approval.
+
+`memory_isolation` is optional. With it, safe notebook-reported memory selects an already approved
+fitting exclusive profile, one unit in one member of a **new** notebook. It neither measures
+per-member demand nor manufactures typed resource evidence. Missing/unspecified ERROR
+classification defaults to `hold`; explicit `isolate` conservatively covers that uncertainty, not
+unknown original execution. Known COMPLETE/cancellation and policy without memory isolation
+use ordinary eligible placement. No-fit or consumed isolation cap never falls back to shared.
+
+The isolated-seal cap is per run/unit, **not** a global concurrency cap. It counts committed seals
+even after genuine no-start/refusal/pre-submit refunds; those restore the interruption blocker,
+including after disabling policy. Normal global `managed.max_sessions` counts **all** fixed-CPU
+slot-held owners across original/recovery-only/future identities and uncertain phases: adding a
+second entry grants no second session allowance. `workers_per_session` remains its frozen upper
+bound, not changed to implement isolation. Existing monotone floors/immutable requirements win.
+
+An old source can retry into a different already approved future standing template. Include both
+original and future source identities/digests if later future interruptions should be covered;
+there is no inherited scope enlargement. Use the [pure template digest preview](#optional-worker-memory-diagnostics)
+before startup, never seal merely to discover a digest. Admission/no-fit/cap/unknown-classification
+blockers remain visible through ordinary unit status while independent work continues. Restart
+re-evaluates original metadata; no asynchronous clear/requeue or new request IDs mimic human repair.
+Disable approval only for future C reservations; retain compatible code/history for old receipts.
 
 ### Manual plan and input transport
 
@@ -294,8 +352,9 @@ For a prospective template/agent change, keep the original standing entry's iden
 unchanged and set controller-local `"recovery_only":true`: existing owner observation/collection
 continues but no new ordinal/state/Issue operation is attempted. That switch alone is excluded
 from the standing template digest; mode/agent/template fields remain digest-bound. Use a
-separately approved new standing identity/template for future v1 notebooks, with existing
-resource/session/attempt limits. Recover-only is standing-only and is not permission to change
+separately approved new standing identity/template for future v1 notebooks, with distinct
+notebook/dataset slug templates and existing resource/session/attempt limits. A new service ID
+alone does not change upstream slugs; never collide with old namespaces or reuse them as a retry. Recover-only is standing-only and is not permission to change
 old input/source bytes, reset capacity or drop original owners. Configuration is installed only
 through the released operator-owned same-root handoff, not an ad hoc live mutation.
 

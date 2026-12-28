@@ -34,10 +34,25 @@ The bounded task below is the only selected implementation scope.
 | Owner and interfaces | Hermes coordinator owns integration/contracts/docs; disjoint implementation authors and independent read-only reviews. R1 coordinator owns every live/configuration/provider/handoff operation |
 | A status | Recorded safe code/static-summary projection; focused controller/CLI/provider and adjacent compatibility/schema controls pass. Independent source review clear |
 | B status | Boundary-only producer/reader/private cached projection and exact opt-in archive support implemented; focused synthetic contracts/platform/agent/provider/controller/CLI controls pass. Independent whole-source review clear after correcting optional transport-limit handling; Linux runtime observations remain unqualified |
-| C status | Separate pending source slice authored and focused-tested; independent source review clear after correcting Unspecified ERROR policy handling. Release uses an explicit restrictive cap of 2 TOTAL and each unit's current allowance, preserving known stricter evidence; legacy missing base pins do not fabricate historical binary proof or force per-unit prompts |
+| C status | Separate source slice implemented and focused-tested; independent source review clear after correcting Unspecified ERROR policy handling. Release uses an explicit restrictive cap of 2 TOTAL and each unit's current allowance, preserving known stricter evidence; legacy missing base pins do not fabricate historical binary proof or force per-unit prompts |
 | Exclusions | No scientific changes, new attempt/resource rights, uncertain execution replay, existing issued-payload rewrite, engineering live/state/provider/study access or engineering activation/controller control |
 | Verification | Separate focused synthetic gates and independent reviews per slice; prior scheduling/collection review is clear. Serial Go and explicitly owned local scratch only; compilation/synthetic evidence is not live memory qualification |
-| Gate/window | Full uncached canonical suite, vet and release builds require a coordinated low-contention resource window with R1 owner; no inferred host-budget expansion. Target active R1 only after validation and the operator-owned exact-generation managed-preparation handoff |
+| Gate/window | Full gates/build/deploy are operator-authorized once resource-safe, not another approval gate. Await R1 owner's positive evidence of actual released headroom; scheduled drain time alone is insufficient. No Go/test/vet/build chain while the current offer cannot fit it. Then scoped canonical format/vet, uncached serial full suite, and canonical in-place native/Linux compile at controlled operator handoff timing; no retained/frozen binary copies or host-budget expansion |
+
+### Pending R1 configuration/release proposal
+
+No values below have been applied by engineering. The R1 operational owner owns exact files,
+artifact publication and the same-root closed/drained handoff/reopen after successful gates.
+
+| Item | Required released scope |
+|---|---|
+| Existing capacity | Preserve global `managed.max_sessions:5` across old/future identities and original worker/resource bounds; no 5+5 allowance or new global isolation throttle |
+| Original recovery | Keep `r1-d2-95d4213c-clock-omission-20261210` and its exact old template/source/issued payloads; only controller-local recovery-only disables its future issuance |
+| Future instrumentation | New approved standing identity, distinct notebook/dataset slug templates, v1 source mode and matching normally built/catalogued Linux agent; never reuse old upstream namespaces or replace bytes behind old digests |
+| Retry scopes | Exact old source digest plus exact future source identity/digest from pure `cpu-template-digest`; future failures are not implicitly covered by the old source scope |
+| Attempt bound | Explicit cap2 TOTAL, no greater than current allowance/known stricter evidence, grant0/no reset; no candidate/owner/FINAL guard relaxation or historical binary-proof claim |
+| Isolation | Existing policy9 exclusive `r1-high-12g`/`r1-high-24g` only when normal unit/profile/capacity fit; per-run/unit isolated-seal cap1; proposed explicit unknown-classification isolate conservatively covers legacy/unclassified notebook reason, never missing original FINAL/unknown execution |
+| Residual evidence | Boundary-only observations, not hard memory enforcement/per-member OOM/final-peak or actual-image qualification; old notebooks remain uninstrumented; old compatible payload/result/ownership history retained |
 
 ## Delivered implementation
 

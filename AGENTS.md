@@ -7,6 +7,7 @@
 - Update the authoritative subject guide with the change. Remove completed task narratives instead of copying them into another ledger; source control owns ordinary history. Keep significant investigations/trial observations/design provenance in `docs/distributed-execution-discovery.md`, and historical Perry failure analysis in `docs/wp05d-distributed-compute-lessons.md`.
 - Before coordinating implementation or launching workers/reviewers, read `docs/COORDINATION.md`. Delegate substantial independent work with disjoint write scopes; retain context, decisions, interfaces and integration in the coordinator. Reviewers are read-only by default.
 - Use documented workflows through provided development/VC tools. Optional reuse is not an adoption requirement; preserve licensing obligations if incorporating third-party code/tests.
+- `dist/local` is the normal operator-configured command path. Coordinate canonical in-place replacement with the operational owner; do not move/copy it or `dist/checks` into retained/frozen binary copies or invent a parallel release process. Keep old issued scientific/agent artifact digests immutable; source tests/vet do not require replacing operational binaries.
 
 ## Authority and evidence
 

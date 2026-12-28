@@ -256,6 +256,10 @@ func (c *Controller) CreateKaggleCPUSession(ctx context.Context, cfg ManagedConf
 // Shared finite sealing transaction. Callers own request-cache identity and the
 // single transaction; this helper performs no provider or payload IO.
 func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time) (ManagedSession, error) {
+	return c.createStandingKaggleCPUSessionTx(tx, cfg, request, now, ordinaryRetryStandingContext{})
+}
+
+func (c *Controller) createStandingKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, request KaggleCPUPlanRequest, now time.Time, standing ordinaryRetryStandingContext) (ManagedSession, error) {
 	// Both direct and standing callers hold managedMu through COMMIT.
 	if c.managedClosed {
 		return ManagedSession{}, ErrManagedUnavailable
@@ -295,7 +299,7 @@ func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, req
 		return ManagedSession{}, e
 	}
 	budget := contracts.HostBudget{SchemaVersion: contracts.Version, PolicyRevision: policy.Revision, Approval: h, Profiles: policy.Profiles}
-	admission := &fixedCPUAdmission{Session: session, Budget: budget, MaxUnitsPerAssignment: cfg.MaxUnitsPerAssignment}
+	admission := &fixedCPUAdmission{Session: session, Budget: budget, MaxUnitsPerAssignment: cfg.MaxUnitsPerAssignment, Standing: standing}
 	inserted, e := tx.Exec("INSERT INTO finite_exports(bundle_id,worker_id,session_id,admission_key,admission_kind,manifest) VALUES(?,?,?,?,?,?)", r.BundleID, r.WorkerID, r.SessionID, id, fixedCPUKind, []byte("{}"))
 	if e != nil {
 		return ManagedSession{}, e
@@ -332,6 +336,10 @@ func (c *Controller) createKaggleCPUSessionTx(tx *sql.Tx, cfg ManagedConfig, req
 			return ManagedSession{}, e
 		}
 		bundle.Members = append(bundle.Members, contracts.FiniteMember{Work: work, AssignmentDigest: digest})
+		admission.MembersReserved = len(bundle.Members)
+		if admission.SealedIsolated {
+			break
+		}
 	}
 	if len(bundle.Members) == 0 {
 		return ManagedSession{}, ErrFiniteUnavailable

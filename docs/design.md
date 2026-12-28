@@ -298,6 +298,61 @@ Qualified same-attempt resource-stop evidence retains its explicit retry policy 
 
 Do not repeat a resource-stop retry under the same inadequate allocation. Retry limits and backoff are recorded metadata; do not loop indefinitely. If no approved placement currently fits, leave that unit waiting for suitable capacity and continue independent eligible work. If its retry budget is exhausted or no approved profile can satisfy it, record a specific unresolved resource failure without pausing unrelated work. Operator action is needed to change approved resource limits or retry policy, not to select each ordinary retry placement.
 
+### Standing ordinary interrupted retry
+
+The optional server-local CPU planning `ordinary_interrupted_retry` approval enables unattended
+ordinary retries during **fresh standing fixed-CPU reservation**, not a provider PUT/Start retry
+or worker rerun. Absent/disabled configuration preserves the ordinary interruption blocker.
+Approval is an owned once-per-instance startup snapshot, outside old request/template digests;
+requests/application payloads cannot supply or enlarge it. Scope matches the exact original
+failed standing service/configuration digest, optionally exact runs. A separately approved
+future target may differ; later failures in that target need their own explicitly covered source
+scope, not inherited widening.
+
+Eligibility rechecks in the same reservation transaction: latest non-refunded original charged
+member and genuine stored FINAL containing this unit in `Interrupted`; released **all** owners;
+no acceptance and no retained candidate of **any** state (including rejected); unchanged original
+unit/spec/runtime/validation/placement; and remaining approved allowance. Provider terminal,
+quiescence-only reconciliation, stale older failures, absent charge/FINAL or raw reason text is
+insufficient. Typed resource-stop, overlap, native/direct finite planning and explicit manual
+repair retain their existing separate contracts. Selection never reads scientific payloads.
+
+The scope's positive `max_total_attempts` is an absolute restrictive TOTAL cap, not added retries
+or proof of historical binary defaults. It is bounded by current effective allowance and any
+known stricter original-base pin plus existing explicit grants. First-ever finite issuance may
+record an original base only with no prior member/charge/attempt history; zero after refund is
+not first-issuance proof. Legacy missing pins can use an explicitly approved scope/current cap
+without inventing history. C never increments extra grants, resets counters or refunds executed
+work. For a two-total cap, a charged first attempt leaves at most one further execution attempt.
+
+No eager clear/requeue gap exists: the private decision passes through normal approved profile,
+capability, resource/backoff/spool and host admission; only successful atomic reservation clears
+the blocker and writes owner/charge/receipt. No-fit leaves it blocked and independent work can
+continue. Original FINAL, request/cache replay, source/bundle bytes, clocks, unit/result identity
+and accepted/retained results remain unchanged. Restart or later configured approval naturally
+re-evaluates original metadata; no ephemeral retry queue or one-shot callback is required.
+
+Optional memory isolation is explicit policy over already approved **exclusive profile IDs**,
+not typed per-member OOM, measured demand or a new allocation. Only the safe notebook-level
+reported-memory code selects known-memory isolation. Unspecified ERROR, missing/unqualified
+classification follows `unknown_classification`: default `hold`, or explicitly conservative
+`isolate`; no implicit shared fallback. Known COMPLETE/cancellation follows ordinary placement.
+Without memory-isolation configuration the approved ordinary path remains available. B memory
+observations grant no retry/escalation authority.
+
+An isolated retry seals one unit in one member of a new notebook without changing the frozen
+`workers_per_session` upper bound. Existing immutable requirements and monotone operational
+floors still apply. `max_isolated_seals_per_unit` counts committed isolated seals per run/unit,
+including later genuine no-start/refusal/pre-submit refunds; it is **not** a global concurrency
+limit. The normal shared fixed-CPU held-session ceiling remains global across old/future service
+identities and all slot-held phases, including uncertain submissions. No-fit or isolation-cap
+exhaustion cannot fall back to shared placement. A destination receipt is atomic with successful
+reservation; normal request/owner/charge guarantees provide replay/concurrency idempotency.
+Exact refunds/launch-no-start restore the relevant interruption blocker even when policy is now
+disabled, so a refund neither re-arms isolation nor leaks permission into ordinary shared work.
+Disabling policy prevents future C reservations, not old sealed execution/collection/replay;
+compatible receipt/refund-aware code and history must be retained after issuance.
+
 ### Public control surface
 
 Expose the same logical operations through CLI and versioned API: publish artifact; submit/seal a fixed run graph with its units and packages; inspect run/unit/assignment; revise policy; drain worker/run; resume run/worker eligibility; export assignment/import results; and explicitly resolve uncertain ownership or a result conflict. Mutating requests carry a client request ID persisted with their outcome, so retrying a lost response cannot create a second export or control action. Requests pin the run and relevant revision; reject stale conflicting changes rather than silently applying them. Agent registration, assignment polling, inventory reporting and artifact transfer are separate worker-authorized operations.

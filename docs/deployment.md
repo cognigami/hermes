@@ -85,9 +85,29 @@ binary/deployment copies and the two bounded diagnostic spool copies must fit ex
 no larger baseline/profile/budget is implied. Old issued sources/artifacts stay unchanged. Retain
 the exact old standing template as recovery-only and use a separately approved future template
 identity for v1. No new active-session/attempt/resource limits follow from adding an entry.
-Once v1 sources have been issued, pre-feature binaries are not a validated rollback: retain
-compatible readers and all original history even when optional diagnostic configuration is disabled. The operational owner verifies this
+Once v1 sources or ordinary-retry receipts have been issued, pre-feature binaries are not a
+validated rollback: keep compatible readers/refund guards and all original history even when
+optional diagnostic/retry configuration is disabled. The operational owner verifies this
 configuration/source scope and performs the closed/drained same-root handoff and explicit reopen.
+
+### Standing interrupted-retry release
+
+Ordinary retry eligibility/transactions, per-unit isolation bounds, no-start/refusal refunds,
+restart/idempotency and exact scope/candidate/allowance guards have local synthetic evidence;
+this is not a study/provider qualification fixture or a new resource grant. Release config must
+name exact original/future source scopes, a restrictive TOTAL-attempt cap and already approved
+compatible exclusive profile IDs when isolation is selected. Legacy historical binary uncertainty
+is retained, not inferred away from current limits. Missing FINAL, outstanding owners or retained/accepted results, exhausted allowance, and no-fit
+remain genuine blockers. Routine eligible units need no per-unit operator approval.
+
+Both old recovery-only and future issuing entries must use the same existing global planning
+session ceiling. Slot-held uncertain originals remain counted across identities; the per-unit
+isolated-seal count is not another concurrency cap. New artifact/deployment/diagnostic copies must
+fit existing approvals. Never replace bytes behind an old issued agent/scientific digest.
+Use the normal operator-configured binary paths and canonical in-place build at controlled
+handoff timing; do not introduce retained/frozen binary copies or a parallel release process.
+Full gates/build require actual released host headroom, not a scheduled drain time or soft GC
+memory target as hard resource proof. Engineering does not perform controller/provider controls.
 
 ### Managed output download origins
 

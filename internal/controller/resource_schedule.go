@@ -43,6 +43,10 @@ func resourceRetryAfter(tx *sql.Tx, run, unit string) (*time.Time, error) {
 }
 
 func (c *Controller) resourceReady(tx *sql.Tx, run, unit string) (bool, error) {
+	return c.resourceReadyWithOrdinaryInterruptedRetry(tx, run, unit, false)
+}
+
+func (c *Controller) resourceReadyWithOrdinaryInterruptedRetry(tx *sql.Tx, run, unit string, ordinaryRetry bool) (bool, error) {
 	var attempts int
 	var reason string
 	e := tx.QueryRow("SELECT attempts,reason FROM unit_attempts WHERE run_id=? AND unit_id=?", run, unit).Scan(&attempts, &reason)
@@ -53,7 +57,7 @@ func (c *Controller) resourceReady(tx *sql.Tx, run, unit string) (bool, error) {
 	if e != nil {
 		return false, e
 	}
-	if attempts >= limit || (reason != "" && !isResourceWait(reason)) {
+	if attempts >= limit || (reason != "" && !isResourceWait(reason) && !(ordinaryRetry && reason == ordinaryInterruptedReason)) {
 		return false, nil
 	}
 	var rejected int

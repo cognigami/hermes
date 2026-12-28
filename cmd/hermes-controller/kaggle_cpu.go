@@ -19,6 +19,7 @@ type kaggleCPUPlanningConfig struct {
 	templateHost string
 	runtimes     []contracts.FiniteRuntimeRef
 	managed      controller.ManagedConfig
+	retryPolicy  *controller.OrdinaryInterruptedRetryPolicy
 }
 
 // The file is a local, upfront deployment approval, not a plan request. The
@@ -31,6 +32,7 @@ func loadKaggleCPUPlanningConfig(source io.Reader) (kaggleCPUPlanningConfig, err
 		PolicyHostTemplateID  string                        `json:"policy_host_template_id"`
 		ApprovedRuntimes      *[]contracts.FiniteRuntimeRef `json:"approved_runtimes"`
 		MaxUnitsPerAssignment json.RawMessage               `json:"max_units_per_assignment,omitempty"`
+		OrdinaryInterruptedRetry json.RawMessage           `json:"ordinary_interrupted_retry,omitempty"`
 		Managed               *struct {
 			MaxSessions       int `json:"max_sessions"`
 			WorkersPerSession int `json:"workers_per_session"`
@@ -53,6 +55,13 @@ func loadKaggleCPUPlanningConfig(source io.Reader) (kaggleCPUPlanningConfig, err
 	}
 	if err := result.managed.Validate(); err != nil {
 		return kaggleCPUPlanningConfig{}, err
+	}
+	if len(envelope.OrdinaryInterruptedRetry) != 0 {
+		var policy controller.OrdinaryInterruptedRetryPolicy
+		if err := contracts.Decode(bytes.NewReader(envelope.OrdinaryInterruptedRetry), &policy); err != nil {
+			return kaggleCPUPlanningConfig{}, err
+		}
+		result.retryPolicy = &policy
 	}
 	result.profile = *envelope.Profile
 	result.templateHost = envelope.PolicyHostTemplateID
@@ -82,6 +91,9 @@ func configureKaggleCPUPlanning(ctx context.Context, c *controller.Controller, p
 		return nil, err
 	}
 	if err = c.ConfigureKaggleCPUPlanning(ctx, cfg.profile, cfg.templateHost, cfg.runtimes); err != nil {
+		return nil, err
+	}
+	if err = c.ConfigureOrdinaryInterruptedRetryPolicy(ctx, cfg.retryPolicy); err != nil {
 		return nil, err
 	}
 	// Return an owned scalar snapshot, not a reference into a caller/file object.

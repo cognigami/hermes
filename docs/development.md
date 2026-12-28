@@ -17,6 +17,28 @@ Use Pi's provided tools:
 
 The same recipes are available as `just build`, `just lint [paths…]` and `just test [paths…]`. For code changes, run build, lint, then test. With concurrent writers, restrict formatting to owned paths; vet remains read-only and repository-wide. Documentation-only changes need link, anchor and content review, not binary replacement or a cloud exercise.
 
+### Operationally configured build paths
+
+`just build` invokes `go build -trimpath -o dist/local/ ./cmd/...`; it replaces the normal
+command paths, not a separate staged/frozen release. Do not move/copy those paths into retained
+binary directories to invent another deployment process. If a running operational process uses
+these paths, coordinate the canonical in-place build with its owner; source tests/format/vet can
+run first after actual resource headroom is established, and build waits for controlled handoff.
+Do not infer drain from a scheduled clock time or treat `GOMEMLIMIT` as an RSS/host quota.
+
+Pinned Go1.25.5 installs each linked command with `moveOrCopyFile`: a fresh same-filesystem
+non-cache output may rename, but cache sources and fallback cases copy. Copy can unlink an
+existing regular output before creating/writing the new file. Therefore neither an individual
+path nor the multi-command recipe is guaranteed an atomic release; a failed build can leave
+mixed/missing/incomplete outputs. Do not run commands from those paths during replacement or
+infer running generation from the updated pathname. The operational owner keeps the handoff
+closed until the complete build and normal verification succeed. This is source-inspected Go
+behavior, not a live running-binary replacement trial. See pinned
+[install action](https://github.com/golang/go/blob/go1.25.5/src/cmd/go/internal/work/exec.go)
+and [move/copy implementation](https://github.com/golang/go/blob/go1.25.5/src/cmd/go/internal/work/shell.go).
+Old issued agent/scientific artifact digests remain immutable; a new future producer is published
+through normal approved artifact/catalog handling, never by replacing bytes behind an old digest.
+
 For fast uncached controller feedback, use the documented test-name filter:
 
 ```sh

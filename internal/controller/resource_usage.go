@@ -395,6 +395,10 @@ func (c *Controller) profileForInventory(tx *sql.Tx, worker, session string, ret
 	return c.profileForEnvironment(tx, p, h, admissionTarget{r.GOOS, r.GOARCH, r.Observed.HardTreeMemory}, spool, nil, run, refs)
 }
 func (c *Controller) profileForEnvironment(tx *sql.Tx, p contracts.ResourcePolicy, h contracts.HostApproval, target admissionTarget, spool int64, capacity *contracts.ResourceVector, run string, refs []contracts.UnitRef) (contracts.ResourceProfile, int64, error) {
+	return c.profileForEnvironmentWithOrdinaryRetry(tx, p, h, target, spool, capacity, run, refs, nil)
+}
+
+func (c *Controller) profileForEnvironmentWithOrdinaryRetry(tx *sql.Tx, p contracts.ResourcePolicy, h contracts.HostApproval, target admissionTarget, spool int64, capacity *contracts.ResourceVector, run string, refs []contracts.UnitRef, retry *ordinaryInterruptedRetryDecision) (contracts.ResourceProfile, int64, error) {
 	var none contracts.ResourceProfile
 	used, limit, e := c.hostUsageForCapacity(tx, p, h, spool, capacity)
 	if errors.Is(e, errUnknownHostResources) {
@@ -434,6 +438,9 @@ func (c *Controller) profileForEnvironment(tx *sql.Tx, p contracts.ResourcePolic
 		return none, 0, e
 	}
 	for _, profile := range p.Profiles {
+		if !retry.permitsProfile(profile) {
+			continue
+		}
 		if knownSpool > profile.Allocation.Resources.SpoolBytes {
 			continue
 		}

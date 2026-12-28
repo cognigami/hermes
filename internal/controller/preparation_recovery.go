@@ -112,6 +112,8 @@ func preparationSchema(ctx context.Context, tx *sql.Tx) error {
 		{"managed_sessions", []string{"id:TEXT:0:1", "bundle_digest:TEXT:1:0", "phase:TEXT:1:0", "next_due:INTEGER:1:0", "slot_held:INTEGER:1:0", "active_instance:TEXT:1:0", "operation_revision:INTEGER:1:0", "manifest:BLOB:1:0", "provider_kind:TEXT:1:0", "input_stage:BLOB:0:0", "standing_service:TEXT:1:0", "standing_ordinal:INTEGER:1:0", "standing_config_digest:TEXT:1:0", "standing_approval_digest:TEXT:1:0", "capacity_refused:INTEGER:1:0", "terminal_status:TEXT:1:0", "terminal_observed_at:INTEGER:1:0", "collection_page:BLOB:0:0", "notebook_failure_reason:TEXT:1:0"}},
 		{"finite_exports", []string{"revision:INTEGER:0:1", "bundle_id:TEXT:1:0", "worker_id:TEXT:1:0", "session_id:TEXT:1:0", "admission_key:TEXT:1:0", "digest:TEXT:0:0", "manifest:BLOB:1:0", "admission_kind:TEXT:1:0"}},
 		{"assignment_unit_charges", []string{"assignment_id:TEXT:1:1", "run_id:TEXT:1:0", "unit_id:TEXT:1:2", "used_at_issue:INTEGER:1:0", "refunded:INTEGER:1:0"}},
+		{"ordinary_retry_original_bases", []string{"run_id:TEXT:1:1", "unit_id:TEXT:1:2", "original_base:INTEGER:1:0"}},
+		{"ordinary_interrupted_retry_seals", []string{"destination_assignment:TEXT:1:1", "run_id:TEXT:1:0", "unit_id:TEXT:1:2", "source_assignment:TEXT:1:0", "policy_digest:TEXT:1:0", "attempt_limit:INTEGER:1:0", "isolated:INTEGER:1:0", "target_service:TEXT:1:0", "target_configuration_digest:TEXT:1:0"}},
 		{"requests", []string{"principal:TEXT:1:1", "id:TEXT:1:2", "body_digest:TEXT:1:0", "outcome:BLOB:1:0"}},
 	} {
 		if err := inspectionColumns(ctx, tx, s.name, s.columns); err != nil {
@@ -122,15 +124,15 @@ func preparationSchema(ctx context.Context, tx *sql.Tx) error {
 	for _, query := range []string{
 		"SELECT id,manifest,receipt,final FROM assignments LIMIT 0",
 		"SELECT assignment_id,run_id,unit_id FROM owners LIMIT 0",
-		"SELECT assignment_id,run_id,unit_id FROM members LIMIT 0",
+		"SELECT assignment_id,run_id,unit_id,rowid FROM members LIMIT 0",
 		"SELECT assignment_id,export_revision,assignment_digest FROM finite_members LIMIT 0",
 		"SELECT assignment_id FROM execution_reports LIMIT 0",
-		"SELECT assignment_id FROM resource_failures LIMIT 0",
+		"SELECT assignment_id,unit_id FROM resource_failures LIMIT 0",
 		"SELECT assignment_id FROM candidates LIMIT 0",
 		"SELECT assignment_id,manifest,reconciled FROM terminal_evidence LIMIT 0",
 		"SELECT assignment_id,last_grant FROM assignment_controls LIMIT 0",
 		"SELECT assignment_id,reconciliation_revision,final_digest,resource_stop_ack FROM finite_member_ack LIMIT 0",
-		"SELECT attempts,run_id,unit_id FROM unit_attempts LIMIT 0",
+		"SELECT attempts,reason,run_id,unit_id FROM unit_attempts LIMIT 0",
 		"SELECT assignment_id,host_id,worker_id,cpu,memory,spool,exclusive,unknown FROM allocation_reservations LIMIT 0",
 		"SELECT digest,size FROM artifacts LIMIT 0",
 	} {

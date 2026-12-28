@@ -165,7 +165,7 @@ func (c *Controller) IssueStandingKaggleCPU(ctx context.Context, cfg ManagedConf
 		if err := request.Validate(); err != nil {
 			return nil, err
 		}
-		owner, err := c.createKaggleCPUSessionTx(tx, cfg, request, now)
+		owner, err := c.createStandingKaggleCPUSessionTx(tx, cfg, request, now, ordinaryRetryStandingContext{r.ServiceID, r.ConfigurationDigest})
 		if err != nil {
 			return nil, err
 		}

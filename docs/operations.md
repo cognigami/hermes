@@ -108,6 +108,18 @@ Ordinary automatic resource recovery needs no manual nudge when a qualified path
 
 Run `hermes [TLS flags] unit-repair REQUEST.json`. `grant_attempts` is explicitly 0 or 1, not a counter reset. Optional `minimum` is a resource vector (`cpu_milli`, `memory_bytes`, `spool_bytes`) that cannot lower the current minimum. `require_exclusive:true` requires a fitting approved exclusive profile; it supplies no extra capacity or change to immutable placement. Update unapproved profiles first through ordinary revision-checked `resource-policy POLICY_REQUEST.json`, not database edits.
 
+For routine standing fixed-CPU interruptions, an explicitly configured
+[ordinary interrupted retry policy](kaggle.md#ordinary-interrupted-retries-under-standing-policy)
+automatically reserves eligible work after genuine original FINAL and released ownership, with
+no retained/accepted candidate, unchanged meaning and remaining capped **existing** allowance.
+It does not need a fresh human `unit-repair` per unit and does not submit a fake operator repair.
+Its absolute total cap cannot increase current rights; missing historic base pins are not claims
+about original binary bytes. Optional bounded exclusive placement is configured over already
+approved profiles; notebook memory reporting is not typed per-member OOM or additional budget.
+Unknown execution remains blocked. Preserve original FINAL/ACKs/charges/candidates and history;
+no SQL clearing, attempt resets, replacement roots or replayed provider effects. Explicit manual
+repair remains the separate revision/token-checked operation above when actually needed.
+
 New policy revisions require positive `validator_reservation.cpu_milli`; validators and continuation adapters share helper reservations/thread hints. Historical zero-CPU metadata remains readable but cannot admit new helpers. An unchanged historical startup policy honors a newer persisted head; do not edit historical revisions.
 
 Ordinary repair rejects accepted work, unresolved owners, retained candidates and domain rejection. It preserves history and clears only recognized operational scheduling reasons. Stale inspection fails atomically: re-inspect, understand the change and use a new request ID. A lost response replays the **same body and ID**, never a second grant.

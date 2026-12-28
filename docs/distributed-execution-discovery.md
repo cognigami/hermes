@@ -1184,6 +1184,31 @@ Upload status/cancellation semantics used in the coordinator diagnosis came from
 They establish neither Kaggle create idempotency nor an automatic resume/replacement policy.
 No capability URL, path, token, query value, credential or raw error is included in these records.
 
+## 24. Historical attempt-ceiling source evidence — December 28
+
+A read-only source investigation read both complete production `cmd/hermes-controller/main.go`
+and `internal/controller/controller.go` at every one of the 38 linear snapshots from
+`qktkkxuz` through `upwzolmo`. Every constructor omitted `Config.MaxAttempts` and an attempt
+flag; every `Open` used the unchanged zero-default-to-2/positive-value guard. Key intermediate
+snapshots include `qzktnwvm`, `zzvxwpvv`, `okokzzvp`, `pmwtonns`, `rnzxznku` and `pyplpktu`.
+Historical retry/reservation source also establishes **two TOTAL charged attempts**, not two
+retries after the first; genuine refunds and separately explicit extra grants remain distinct.
+
+Transcript anchors date the December 10 source and December 22 investigation/baseline, not every
+production binary. The earliest reported R1 binary mapped to `qktkkxuz` with `vcs.modified=true`
+and an uncaptured dirty delta. Thus all committed source consistently supports base2 but cannot
+prove that binary's exact effective default or every historical deployment. The R1 operational
+owner separately reported original launch receipts without an attempt flag and individual limit2
+observations; these corroborate, but do not erase, that provenance limit. No live state, operating
+receipt files, binaries or provider were opened in the source investigation.
+
+The standing release decision therefore uses an explicitly restrictive absolute cap of 2 TOTAL,
+no greater than current unit allowance and any established stricter evidence, with grant0/no
+counter reset. It does not claim original byte-level proof or invent a historical base for legacy
+rows. Known new first-issuance pins further restrict future policy; missing legacy provenance
+alone is not a per-unit human-approval requirement. Behavioral authority remains in
+[design](design.md#standing-ordinary-interrupted-retry), not this investigation record.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.

@@ -252,7 +252,25 @@ func (c *Controller) unitSchedulingFacts(tx *sql.Tx, run, unit string) (contract
 	if s.AttemptsUsed >= s.AttemptLimit {
 		s.Blockers = append(s.Blockers, "attempt budget exhausted")
 	}
-	if s.OperationalReason != "" && !isResourceWait(s.OperationalReason) && s.OperationalReason != "attempt budget exhausted" {
+	if s.OperationalReason == ordinaryInterruptedReason {
+		retry, blocker, err := c.ordinaryInterruptedRetry(tx, run, contracts.UnitRef{UnitID: unit, SpecDigest: s.SpecDigest})
+		if err != nil {
+			return s, err
+		}
+		if blocker != "" {
+			s.Blockers = append(s.Blockers, blocker)
+		} else if retry != nil {
+			fits, err := c.ordinaryRetryPlanningFit(tx, s.ApprovedProfiles, retry)
+			if err != nil {
+				return s, err
+			}
+			if !fits {
+				s.Blockers = append(s.Blockers, "ordinary interrupted retry: no approved retry profile fits")
+			} else {
+				s.Blockers = append(s.Blockers, "ordinary interrupted retry: waiting approved placement/admission")
+			}
+		}
+	} else if s.OperationalReason != "" && !isResourceWait(s.OperationalReason) && s.OperationalReason != "attempt budget exhausted" {
 		s.Blockers = append(s.Blockers, s.OperationalReason)
 	}
 	if rejected > 0 {

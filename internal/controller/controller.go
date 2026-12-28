@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,6 +49,7 @@ type Controller struct {
 	transferSlots      chan struct{}
 	readyCursor        map[string]int64
 	validatorCursor    int64
+	ordinaryRetryApproval atomic.Pointer[ordinaryInterruptedRetryApproval]
 	transferMu         sync.Mutex
 	transferWG         sync.WaitGroup
 	closing            bool
@@ -221,6 +223,10 @@ func Open(cfg Config) (*Controller, error) {
 		return nil, err
 	}
 	if err = installDemandRecovery(tx); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	if _, err = tx.Exec(ordinaryInterruptedRetrySchema); err != nil {
 		tx.Rollback()
 		return nil, err
 	}
@@ -674,6 +680,11 @@ func (c *Controller) final(tx *sql.Tx, r contracts.FinalReport) (any, error) {
 	}
 	if e = c.reconcileResourceAssignment(tx, a.AssignmentID); e != nil {
 		return nil, e
+	}
+	if previous == nil {
+		if e = restoreOrdinaryInterruptedRetryBlocker(tx, a, r); e != nil {
+			return nil, e
+		}
 	}
 	return contracts.Acknowledgment{SchemaVersion: 1, Quiescent: true}, nil
 }

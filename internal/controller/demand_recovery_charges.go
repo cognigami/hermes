@@ -72,6 +72,8 @@ func refundAssignmentUnitCharge(tx *sql.Tx, assignment, run, unit string) error 
 	if err != nil || n == 0 {
 		return err
 	}
-	_, err = tx.Exec("UPDATE unit_attempts SET attempts=max(attempts-1,0) WHERE run_id=? AND unit_id=?", run, unit)
-	return err
+	if _, err = tx.Exec("UPDATE unit_attempts SET attempts=max(attempts-1,0) WHERE run_id=? AND unit_id=?", run, unit); err != nil {
+		return err
+	}
+	return restoreOrdinaryInterruptedRetryUnitBlocker(tx, assignment, run, unit)
 }

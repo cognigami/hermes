@@ -74,6 +74,8 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 	c.readyCursor[request.Worker] = x.Cursor
 	var selected []contracts.UnitRef
 	replacements := map[string][]byte{}
+	ordinaryRetries := map[string]*ordinaryInterruptedRetryDecision{}
+	isolatedRetry := false
 	var profile contracts.ResourceProfile
 	var revision int64
 	unitLimit := 64
@@ -81,7 +83,17 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		unitLimit = request.Fixed.MaxUnitsPerAssignment
 	}
 	for _, ref := range x.Ready {
-		eligible, e := c.resourceReady(tx, x.RunID, ref.UnitID)
+		var retry *ordinaryInterruptedRetryDecision
+		if request.Fixed != nil && request.Fixed.Standing.ServiceID != "" {
+			retry, _, e = c.ordinaryInterruptedRetry(tx, x.RunID, ref)
+			if e != nil {
+				return empty, e
+			}
+		}
+		if retry != nil && retry.Isolated && (len(selected) != 0 || request.Fixed.MembersReserved != 0) {
+			continue
+		}
+		eligible, e := c.resourceReadyWithOrdinaryInterruptedRetry(tx, x.RunID, ref.UnitID, retry != nil)
 		if e != nil {
 			return empty, e
 		}
@@ -106,7 +118,7 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		var rev int64
 		prospective := append(selected, ref)
 		if request.Fixed != nil {
-			chosen, rev, e = c.profileForEnvironment(tx, policy, host, request.Fixed.target(), 0, &request.Fixed.Session.Profile.Capacity, x.RunID, prospective)
+			chosen, rev, e = c.profileForEnvironmentWithOrdinaryRetry(tx, policy, host, request.Fixed.target(), 0, &request.Fixed.Session.Profile.Capacity, x.RunID, prospective, retry)
 		} else {
 			chosen, rev, e = c.profileForInventory(tx, request.Worker, request.Session, request.RetainedSpoolBytes, request.Covered, x.RunID, prospective)
 		}
@@ -119,7 +131,9 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		profile = chosen
 		revision = rev
 		selected = prospective
-		if len(selected) == unitLimit {
+		ordinaryRetries[ref.UnitID] = retry
+		isolatedRetry = retry != nil && retry.Isolated
+		if len(selected) == unitLimit || isolatedRetry {
 			break
 		}
 	}
@@ -163,6 +177,9 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		if e = freezeOutstandingUnitCharges(tx, a.RunID, ref.UnitID); e != nil {
 			return empty, e
 		}
+		if e = c.recordOrdinaryRetryOriginalBase(tx, a.RunID, ref.UnitID); e != nil {
+			return empty, e
+		}
 		if _, e = tx.Exec("INSERT INTO unit_attempts VALUES(?,?,1,'',0) ON CONFLICT(run_id,unit_id) DO UPDATE SET attempts=attempts+1,reason=''", a.RunID, ref.UnitID); e != nil {
 			return empty, e
 		}
@@ -175,6 +192,11 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		if _, e = tx.Exec("INSERT INTO owners VALUES(?,?,?)", a.RunID, ref.UnitID, a.AssignmentID); e != nil {
 			return empty, e
 		}
+		if retry := ordinaryRetries[ref.UnitID]; retry != nil {
+			if e = recordOrdinaryInterruptedRetrySeal(tx, a, ref.UnitID, retry, request.Fixed.Standing); e != nil {
+				return empty, e
+			}
+		}
 		if witness := replacements[ref.UnitID]; len(witness) > 0 {
 			if _, e = tx.Exec("INSERT INTO demand_replacements VALUES(?,?,?,?)", a.AssignmentID, a.RunID, ref.UnitID, witness); e != nil {
 				return empty, e
@@ -182,6 +204,7 @@ func (c *Controller) reserveReadyAssignment(tx *sql.Tx, request reservationInven
 		}
 	}
 	if request.Fixed != nil {
+		request.Fixed.SealedIsolated = isolatedRetry
 		return c.workWithBudget(tx, a, &request.Fixed.Budget)
 	}
 	return c.work(tx, a)
