@@ -9,6 +9,7 @@ Start with the [Python example](../examples/python-study/README.md). Use [operat
 - [Metadata and immutable identity](#metadata-and-immutable-identity)
 - [Application stdin/stdout](#application-stdinstdout)
 - [Validation](#validation)
+- [Completion and recovery planning](#completion-and-recovery-planning)
 - [Logs and progress](#logs-and-progress)
 - [Continuation adapters](#continuation-adapters)
 
@@ -65,6 +66,50 @@ The controller snapshots the original candidate-bound assignment in the same met
 
 A validator using clock-dependent predicates must match original candidate assignment/attempt and unit/spec first. The complete original clock triplet selects legacy checks; coherent complete omission selects only the explicitly supported new form. Do not infer this from result text, global configuration or an absent sidecar. Standalone legacy fixtures may remain bounded-only; missing context never licenses omitted-clock results.
 
+## Completion and recovery planning
+
+Design study status around separate evidence boundaries, bound to the original unit/spec and
+assignment/attempt—not one “done” flag:
+
+| Observation | What it establishes |
+|---|---|
+| Original calculation finished | Application computation ended; candidate files may not yet be closed/published |
+| Candidate closed / agent `published` | Closed application output / verified durable local publication, respectively; not controller receipt |
+| Imported RAW | Controller retained the candidate; validation and canonical acceptance are separate |
+| Canonical acceptance | Pinned validation passed and first-valid acceptance committed; preserve that result |
+| Genuine member FINAL | Original execution reconciliation and final unit partition; not notebook termination or numerical acceptance |
+| Exact-correlated provider terminal | Notebook-level terminal evidence; not complete retrieval or every member's FINAL |
+
+Report actual process exit/signal/protocol failure and notebook failure separately. Missing exit,
+publication, delivery or FINAL evidence stays **unknown**, not presumed failed or complete. Keep
+original identities, bytes/candidates, source pins, clocks and recovery history; do not clear
+owners, reset counters or replay uncertain provider effects to obtain a cleaner status. Read
+application status alongside the [managed metadata views](kaggle.md#managed-status-and-input-recovery).
+
+Count first executions and charged attempts separately from sealed reservations, proven
+no-start/refunds, accounted overlaps and validator attempts. A cap of two total attempts is not
+two retries. A second-attempt acceptance does not identify what happened to the first calculation:
+publication, delivery or drain may have intervened. A small selected check cannot establish
+population failure rates or historical causation.
+
+Notebook-reported OOM does not identify a culpable member, measured peak or sufficient replacement
+RAM. Optional memory diagnostics are boundary-only owned-leader observations and shared-cgroup
+evidence, not per-unit/tree peaks; retain unknown/partial values rather than substituting zero.
+Profile budgets describe approved capacity/allowance, not measured available memory or proof of
+hard enforcement. Exclusive one-unit placement removes Hermes neighbours, but remains a
+**fit hypothesis**, not proof that the
+allocation/environment is sufficient. See [diagnostic limits](kaggle.md#optional-worker-memory-diagnostics)
+and [qualification](deployment.md#optional-worker-memory-diagnostics).
+
+Agree automatic bounded recovery with the operator **at study setup**, rather than seeking
+per-unit approval for routine eligible retries. The [standing retry policy](kaggle.md#ordinary-interrupted-retries-under-standing-policy)
+requires genuine original Interrupted FINAL, all owners released, no retained candidate of any
+state or canonical acceptance, unchanged unit/spec, remaining capped allowance and approved
+compatible capacity. Configure exact source scopes and any bounded exclusive/unknown-classification
+policy explicitly; it grants no new attempts/resources. Pending candidates need delivery/validation, not recomputation; uncertain
+execution, exhausted allowance and no-fit remain honest blockers. Operational diagnosis never
+licenses inspecting held-out data, changing unit meaning or weakening scientific guards.
+
 ## Logs and progress
 
 Write useful coarse preparation, phase, unit-start/completion and failure messages to stderr and flush promptly. Do not print secrets or per-record noise. No Hermes-specific logging API or percentage schema is required:
@@ -76,6 +121,12 @@ print("phase=prepare state=start", file=sys.stderr, flush=True)
 # Perform the application's existing preparation.
 print("phase=prepare state=complete", file=sys.stderr, flush=True)
 ```
+
+Label the boundary actually reached—for example `calculation_finished` versus `candidate_closed`,
+not `accepted` without canonical evidence. Bounded elapsed-time/phase/failure milestones help
+locate the gap between computation, publication and delivery. Exclude raw study/result values,
+held-out observations, credentials, signed URLs and private paths; flush coarse milestones rather
+than per-record traces.
 
 These are illustrative messages, not required field names. Hermes relays application text; it does not synthesize preparation/ready/publication/success progress from stdout. A quiet healthy application stays quiet. Qualify the application's emitted messages together with the relay before promising visibility.
 
