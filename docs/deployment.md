@@ -34,6 +34,14 @@ not startup/reopen or live qualification; the dry-run alone did not establish it
 owner verifies the same-root replacement remains closed and its exact configuration before explicit
 resume. No extra Mac-agent or notebook-worker turnover was performed by engineering.
 
+The operational owner reports activating this build through one standard same-root closed launch,
+positively binding the mapped controller to its listener/authority lock, verifying exact policy/config,
+original held-owner/source pins, the same current Mac agent worker/session and retained reservations,
+then explicitly reopening. That includes preserving two numerical workers under one resident agent,
+not two agents. Original owner revisions advancing after reopen show normal managed progression,
+not throughput or scientific acceptance. Engineering did not inspect live state, operate the launch
+or independently qualify those owner-reported observations; general runtime/provider limits remain.
+
 ## Package and execution boundary
 
 Persistent-service packages target `darwin/amd64` (`GOAMD64=v1`) and `darwin/arm64` (`GOARM64=v8.0`), with cgo-free infrastructure binaries. Controller and agent packages are separate. [Explicit build recipes](development.md#explicit-darwin-packages) include the executable, `install.sh`, `uninstall.sh`, `lifecycle.sh`, `service.plist`, `service.sh`, `build-info.txt`, `SHA256SUMS`. Controller builds copy the common `deploy/agent/darwin/service.sh`. The plist is an installer-completed escaped scalar/argv template, not directly loadable.
