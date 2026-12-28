@@ -76,8 +76,9 @@ explicit reopen; source/test authority alone permits none of those controls.
 
 The reviewed observation/collection, safe failure visibility, memory diagnostics and standing
 ordinary-retry source passed canonical repository vet, the unfiltered uncached full synthetic
-suite and Linux-agent/platform compile-only prerequisites. Native operator-path replacement
-still requires its controlled handoff build. This is not real Linux/Kaggle proc/cgroup qualification. Keep fixed-worker hard tree memory unknown; observations
+suite and Linux-agent/platform compile-only prerequisites. The canonical native in-place build
+also passed at the operational owner's closed/drained, exit-confirmed handoff point. Build
+success does not perform or qualify startup/reopen, and is not real Linux/Kaggle proc/cgroup qualification. Keep fixed-worker hard tree memory unknown; observations
 cannot qualify enforcement or increased resources. Boundary-only leader samples and shared
 cgroup counters can be partial/stale and are not per-unit OOM or guaranteed final peaks.
 
