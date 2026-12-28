@@ -597,7 +597,7 @@ The finite Go agent consumes this bundle without controller connectivity, applie
 
 ### Registered-host exchange
 
-The registered-host finite exchange path is restricted to actually registered native Darwin hosts; unknown required platform capabilities remain ineligible. Sealing requires the exact current worker/session/host observation, an explicit total retained-spool snapshot (including terminal but unretired data), and no unresolved assignment ownership. Legacy registrations without that total remain usable online but cannot authorize finite export. Cold-host reservation before actual inventory is not authorized by this path.
+The registered-host finite exchange path is restricted to actually registered native Darwin hosts; unknown required platform capabilities remain ineligible. Sealing requires the exact current worker/session/host observation, an explicit total retained-spool snapshot (including terminal but unretired data), and no unresolved assignment ownership. Fresh worker registration requires that full-ledger total; explicit zero is valid for an empty ledger, but omission/null is not observed zero. Historical registrations without it remain readable for original work but cannot authorize fresh connected allocation or finite export; an actual current registration restores eligibility. Exact cached registration/poll outcomes still replay before fresh admission checks, without changing their original body/digest or reapplying old observations. Cold-host reservation before actual inventory is not authorized by this path.
 
 Finite sealing reuses ordinary indexed selection, resource reservations, attempt limits and drain/pause barriers. One transaction fixes every member, allocation, original deadline and sealed start authority before filesystem emission. Retries recover the same bundle and assignments; the export revision identifies immutable intent, not a renewed lease. Offline execution does not fabricate online receipts or control acknowledgments, refill members, or extend their bounds.
 
@@ -880,6 +880,11 @@ Trusted bootstrap `memory_diagnostics_version:1` explicitly enables one evolving
 sidecar, `diagnostics/memory-v1.json` (at most 64KiB/64 original members). Zero/omitted mode
 preserves the legacy source/stamp/marker/publication shape. Mode is pinned in both prepared
 source and the fixed-session marker; unsupported modes or flipping an issued root fail closed.
+Diagnostics mode is not an agent-version floor: current approved software can render mode0.
+Fresh unpinned owners use the current notebook renderer and approved agent artifact; source reuse
+is restricted to that exact original owner's verified pin. Retained pins may still need lawful
+original staging/submission recovery as well as collection/archive access. Recovery-only standing
+configuration prevents new issuance by an old service without altering those original rights.
 It requires an explicitly approved matching agent artifact and reader, never rewriting an old
 issued source or scientific bundle/candidate/final/ACK. The original source stamp, not today's
 configuration, enables the exact diagnostic path.

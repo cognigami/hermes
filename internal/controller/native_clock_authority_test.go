@@ -21,7 +21,7 @@ func nativeAuthorityWork(t *testing.T, bounded bool) (*fixture, contracts.Reconc
 	if err != nil {
 		t.Fatal(err)
 	}
-	registration := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "native-register", WorkerID: "local", SessionID: "native-session", HostID: "local", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Observed: observed}
+	registration := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "native-register", WorkerID: "local", SessionID: "native-session", HostID: "local", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, TotalSpoolBytes: new(int64), Observed: observed}
 	var budget contracts.HostBudget
 	if err := f.worker.Do(context.Background(), "POST", "/v1/register", registration, &budget); err != nil {
 		t.Fatal(err)

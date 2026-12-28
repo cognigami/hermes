@@ -26,6 +26,15 @@ these paths, coordinate the canonical in-place build with its owner; source test
 run first after actual resource headroom is established, and build waits for controlled handoff.
 Do not infer drain from a scheduled clock time or treat `GOMEMLIMIT` as an RSS/host quota.
 
+For an explicitly authorized **controller-only** native replacement, use
+`just build-controller-local`. It uses the same pinned toolchain, `CGO_ENABLED=0` and `-trimpath`,
+writing only `dist/local/hermes-controller`; agent, operator-client and Linux outputs remain
+untouched. `just --dry-run build-controller-local` checks recipe expansion without replacing
+outputs; compilation exercised inside synthetic tests is not execution of this output build.
+Invoke the real target only at the operational owner's current-generation managed closed/drained,
+positive-owned-exit handoff. The same-root replacement stays closed until configuration verification
+and explicit resume. Do not use the full `build` recipe while an agent/client path must be preserved.
+
 Pinned Go1.25.5 installs each linked command with `moveOrCopyFile`: a fresh same-filesystem
 non-cache output may rename, but cache sources and fallback cases copy. Copy can unlink an
 existing regular output before creating/writing the new file. Therefore neither an individual

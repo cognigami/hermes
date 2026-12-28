@@ -388,6 +388,11 @@ func (c *Controller) profileForInventory(tx *sql.Tx, worker, session string, ret
 	if e != nil {
 		return none, 0, e
 	}
+	// Historical observations remain readable for original work, but a worker
+	// must refresh its full-ledger registration before any fresh allocation.
+	if r.TotalSpoolBytes == nil {
+		return none, 0, nil
+	}
 	spool, e := c.reportedSpoolForSession(tx, h, session, retained, covered)
 	if e != nil {
 		return none, 0, e

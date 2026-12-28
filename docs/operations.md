@@ -66,6 +66,20 @@ Use one agent authority and one approved aggregate budget per physical host, inc
 
 Worker/session identities persist in the spool. Retained cache, work, output copies and pending write intents remain charged, even after raw ACK. There is no automatic garbage collector. Do not hide old work behind another root/identity or count digest-equal physical copies only once. Native capacity/containment and Linux observation limits are described in [design](design.md#agent-host-and-build-contract) and [deployment](deployment.md).
 
+Fresh worker registration requires `total_spool_bytes`, the full retained-ledger snapshot,
+including terminal but unretired data. Explicit zero is valid for an empty ledger; omission/null
+is rejected. An older stored observation without this total cannot admit new connected work or
+finite export. Upgrade/re-register the real original host; do not fabricate zero, clear spool or
+replace identities. Original cached registration/poll outcomes and retained-owner recovery remain
+supported. A retained poll nonce alone proves neither an unresolved outcome nor an empty one:
+`refreshEmptyPoll` can reuse a confirmed-empty request while inventory is unchanged. There is no
+read-only operator request-cache lookup; normal same-root poll replay can return original work.
+
+This is a fresh-admission boundary, not removal of all Kaggle compatibility. Diagnostics mode0
+remains a current default-off option. Fresh notebook software is selected by the approved agent
+artifact/template, while exact old source pins, original preparation/submission rights, collection,
+ACKs and archives remain supported. Notebook rollover does not authorize deleting that history.
+
 ## Logs and progress
 
 Read the existing protected controller log/service log. Native `job_log` records carry controller-bound run/assignment/worker/session/package attribution, agent capture time, controller receipt time and JSON-quoted stderr text. Shared process preparation is assignment-scoped; Hermes does not guess unit identity from text. Applications must [emit useful stderr](application-contracts.md#logs-and-progress).

@@ -5,6 +5,11 @@ build:
     mkdir -p dist/local
     CGO_ENABLED=0 go build -trimpath -o dist/local/ ./cmd/...
 
+# Coordinated controller-only native replacement; preserve other normal outputs.
+build-controller-local:
+    mkdir -p dist/local
+    CGO_ENABLED=0 go build -trimpath -o dist/local/hermes-controller ./cmd/hermes-controller
+
 # Current Darwin arm64 compilation only; never runs foreign binaries or replaces packages.
 check-darwin-arm64:
     mkdir -p dist/local/checks/darwin-arm64

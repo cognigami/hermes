@@ -31,7 +31,7 @@ func seedFixtureInventory(t *testing.T, c *Controller) {
 	}
 	defer tx.Rollback()
 	for _, worker := range c.cfg.Workers {
-		r := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "fixture-register-" + worker, WorkerID: worker, SessionID: "fixture-inventory", HostID: worker, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Observed: contracts.HostObservation{Resources: contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 512 << 20, SpoolBytes: 64 << 20}, AvailableSpoolBytes: 64 << 20, HardTreeMemory: "unknown", Source: "synthetic_test"}}
+		r := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "fixture-register-" + worker, WorkerID: worker, SessionID: "fixture-inventory", HostID: worker, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, TotalSpoolBytes: new(int64), Observed: contracts.HostObservation{Resources: contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 512 << 20, SpoolBytes: 64 << 20}, AvailableSpoolBytes: 64 << 20, HardTreeMemory: "unknown", Source: "synthetic_test"}}
 		if _, e = c.registerHost(tx, r); e != nil {
 			t.Fatal(e)
 		}

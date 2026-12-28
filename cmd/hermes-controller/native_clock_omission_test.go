@@ -81,7 +81,7 @@ func TestNativeClockOmissionMainIssuesNoImplicitClocks(t *testing.T) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	registration := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "native-omission-register", WorkerID: "worker", SessionID: "native-omission-session", HostID: "worker", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+	registration := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "native-omission-register", WorkerID: "worker", SessionID: "native-omission-session", HostID: "worker", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, TotalSpoolBytes: new(int64),
 		Observed: contracts.HostObservation{Resources: vector, AvailableSpoolBytes: vector.SpoolBytes, HardTreeMemory: "unknown", Source: "synthetic_test"}}
 	var budget contracts.HostBudget
 	if err := worker.Do(ctx, "POST", "/v1/register", registration, &budget); err != nil {

@@ -15,6 +15,24 @@ This guide owns package installation/lifecycle and the evidence boundary for tar
 
 Earlier intermittent command-shutdown failures have not been assigned a proven root cause; later passing gates are not a diagnosis. Cross-compilation, synthetic integration, upstream diagnostics and actual target operation must not be reported interchangeably.
 
+## Full-ledger admission replacement readiness
+
+The obsolete nil-total fresh connected-registration/admission allowance is retired in source.
+Focused synthetic wire/replay/historical-observation controls, scoped canonical formatting and
+repository vet passed; independent assembled correctness/engineering review is clear. One fresh,
+unfiltered, uncached canonical full suite passed all12 tested packages under serial owned-scratch
+bounds. These checks preserve original cached requests and retained-owner recovery; they are not
+live rollout or general old-client version negotiation. Current diagnostics-off and exact original
+Kaggle source/provenance/preparation/result/ACK/checkpoint readers remain supported.
+
+`just --dry-run build-controller-local` verified the parsed recipe's sole binary output is
+`dist/local/hermes-controller`, with the canonical toolchain/CGO/trimpath settings. The actual
+normal-path native output build for this delta is **deferred**, not executed or deployment-qualified
+by that dry-run. Existing agent/client/Linux outputs remain unchanged. Invoke the real controller-only
+build only on the operational owner's explicit current-generation managed close/drain and positive
+owned-controller-exit release. The same-root replacement must remain closed for exact configuration
+verification before explicit resume; no extra Mac-agent or notebook-worker turnover is implied.
+
 ## Package and execution boundary
 
 Persistent-service packages target `darwin/amd64` (`GOAMD64=v1`) and `darwin/arm64` (`GOARM64=v8.0`), with cgo-free infrastructure binaries. Controller and agent packages are separate. [Explicit build recipes](development.md#explicit-darwin-packages) include the executable, `install.sh`, `uninstall.sh`, `lifecycle.sh`, `service.plist`, `service.sh`, `build-info.txt`, `SHA256SUMS`. Controller builds copy the common `deploy/agent/darwin/service.sh`. The plist is an installer-completed escaped scalar/argv template, not directly loadable.

@@ -39,7 +39,7 @@ func perryInputController(t *testing.T, spools ...int64) *Controller {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	r := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "perry-input-register", WorkerID: "local", SessionID: "perry-input-session", HostID: "local", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Observed: contracts.HostObservation{Resources: contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 512 << 20, SpoolBytes: 1 << 30}, AvailableSpoolBytes: 1 << 30, HardTreeMemory: "unknown", Source: "synthetic_test"}}
+	r := contracts.WorkerRegistration{SchemaVersion: 1, RequestID: "perry-input-register", WorkerID: "local", SessionID: "perry-input-session", HostID: "local", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, TotalSpoolBytes: new(int64), Observed: contracts.HostObservation{Resources: contracts.ResourceVector{CPUMilli: 1000, MemoryBytes: 512 << 20, SpoolBytes: 1 << 30}, AvailableSpoolBytes: 1 << 30, HardTreeMemory: "unknown", Source: "synthetic_test"}}
 	if _, err = c.registerHost(tx, r); err != nil {
 		t.Fatal(err)
 	}

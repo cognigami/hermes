@@ -206,8 +206,13 @@ func TestFiniteRegistrationTotalsGuardAndLegacyBoundary(t *testing.T) {
 	legacy.RequestID = "legacy-native"
 	legacy.TotalSpoolBytes = nil
 	var legacyBudget contracts.HostBudget
-	if e := f.worker.Do(context.Background(), "POST", "/v1/register", legacy, &legacyBudget); e != nil {
-		t.Fatal("legacy online registration rejected", e)
+	if e := f.worker.Do(context.Background(), "POST", "/v1/register", legacy, &legacyBudget); e == nil {
+		t.Fatal("fresh registration without full total accepted")
+	}
+	// Retained pre-upgrade observations stay readable, but cannot authorize
+	// a new finite export. This is private synthetic historical state only.
+	if _, e := f.c.db.Exec("UPDATE host_observations SET manifest=? WHERE host_id='controller'", encoded(legacy)); e != nil {
+		t.Fatal(e)
 	}
 	if _, e := f.c.ExportFinite(context.Background(), f.request); !errors.Is(e, ErrFiniteUnavailable) {
 		t.Fatal("nil full total admitted", e)
