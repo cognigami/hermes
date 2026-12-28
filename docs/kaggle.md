@@ -233,7 +233,21 @@ queue-priority change. `status_known:true` accompanies the first freshly exact-c
 have `execution_terminal:true` but `status_known:false`. The response contains no raw provider
 failure message. ERROR/OOM text, a released slot or remaining attempt allowance alone does not
 permit replacement, resource escalation or clearing member ownership. The observation time is
-not a new execution deadline. Read both views alongside application `status`:
+not a new execution deadline. For a safely classified notebook failure, use the additional
+operator-only view:
+
+```sh
+dist/local/hermes [TLS flags] managed-failure-status MANAGED_OWNER_ID
+```
+
+`GET /v1/managed-sessions/{id}/failure-status` embeds the original terminal identity, a
+`reason_recorded` flag, optional allowlisted code and static summary. Qualified ERROR reasons
+are either `provider_reported_memory_exhaustion` (one exact bounded provider sentence) or
+`provider_error_unspecified`; raw reason text is discarded. Legacy/no-reason owners report
+unavailable rather than inventing evidence. The memory code is notebook-level reporting,
+**not** a measured member OOM, required allocation or retry/resource approval. No extra provider
+request or mutation is made, and existing managed-status and terminal-status JSON stay unchanged.
+Read these metadata views alongside application `status`:
 
 | Observation | Meaning |
 |---|---|

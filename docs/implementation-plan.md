@@ -11,13 +11,14 @@ history archive. [Design](design.md) owns architecture and behavioral contracts;
 [deployment](deployment.md) owns installation and qualification boundaries.
 [Coordination](COORDINATION.md) owns delegation and integration practice.
 
-**Selected source/synthetic task (implementation and focused review complete; broad gates pending):**
-fair notebook observation and retained-output collection, safe resumable collection turns,
-and durable qualified terminal status distinguishing ERROR.
-The operator approved this scope through R1 coordination; no new retry/resource policy,
-live-state/data/provider access, configuration change or deployment is authorized. Activation
-waits until R1 completes unless separately reviewed and released. Historical permissions,
-budgets and session-specific instructions are not standing grants.
+**Selected release:** reviewed fair observation/resumable collection and qualified terminal
+status, plus separately reviewable A safe notebook failure visibility, B truthful bounded worker
+memory observations and C explicitly configured ordinary interrupted retries within original
+rights. The operator targets active R1 deployment after validation, not study completion. The
+Hermes engineering coordinator owns source/synthetic qualification and the release proposal;
+the R1 operational owner alone owns live configuration and exact-generation closed/drained
+same-root handoff/reopen. No live/state/provider/study access is delegated to engineering.
+Historical permissions, budgets and session-specific instructions are not standing grants.
 
 The implemented scope is a Go controller, agent and CLI, one transactional local SQLite
 authority, immutable artifacts, native macOS workers and managed finite Kaggle CPU sessions.
@@ -29,12 +30,14 @@ The bounded task below is the only selected implementation scope.
 
 | Field | Scope |
 |---|---|
-| Objective | Fair opportunities for exact status observation and retained-output collection; durable progress across safe yields without repeated acknowledged-prefix reads; qualified ERROR/COMPLETE terminal visibility |
-| Owner and interfaces | Hermes coordinator owns integration, schema/client contracts and docs; bounded collection design and independent correctness review are read-only unless a disjoint write scope is explicitly assigned |
-| Affected modules | Standing CPU dispatch, managed collection/checkpoints, qualified provider observation, managed metadata/status and opt-in CLI projection |
-| Exclusions | No new retry/escalation/overlap authority, scientific changes, live state/provider/account access, controller control/configuration, activation or dist/local build |
-| Verification | Focused affected controller, CLI and provider suites pass with isolated fairness/resume/restart/correlation/legacy-client/error-provenance fixtures; serial bounded local scratch only. Independent read-only correctness/engineering review is clear |
-| Gate/window | Await an appropriate separately agreed window for uncached full suite, canonical vet and release build. No activation release; no production study is a fixture |
+| Objective | Release the previously reviewed scheduling/collection feature with A safe notebook-level reason visibility, B bounded truthful memory diagnostics and C unattended policy-driven interrupted retry without additional attempts/resources or duplicate execution |
+| Owner and interfaces | Hermes coordinator owns integration/contracts/docs; disjoint implementation authors and independent read-only reviews. R1 coordinator owns every live/configuration/provider/handoff operation |
+| A status | Safe code/static-summary projection implemented; focused controller/CLI/provider and adjacent compatibility/schema controls pass. Independent review pending |
+| B status | Read-only design complete; smallest useful boundary-only observations, original identity binding, unknown/partial evidence and future opt-in producer/reader compatibility selected. Implementation pending |
+| C status | Read-only design complete; transaction-scoped fresh-reservation eligibility under server standing policy, positive original FINAL/released owner, no retained candidate and original allowance/profile guards. Historical default evidence and legacy-ceiling scope require independent source/receipt corroboration |
+| Exclusions | No scientific changes, new attempt/resource rights, uncertain execution replay, existing issued-payload rewrite, engineering live/state/provider/study access or engineering activation/controller control |
+| Verification | Separate focused synthetic gates and independent reviews per slice; prior scheduling/collection review is clear. Serial Go and explicitly owned local scratch only; compilation/synthetic evidence is not live memory qualification |
+| Gate/window | Full uncached canonical suite, vet and release builds require a coordinated low-contention resource window with R1 owner; no inferred host-budget expansion. Target active R1 only after validation and the operator-owned exact-generation managed-preparation handoff |
 
 ## Delivered implementation
 

@@ -78,6 +78,7 @@ type ManagedSession struct {
 	// Private row metadata is deliberately excluded from the legacy manifest
 	// and GET response. Strict existing clients must see unchanged JSON.
 	terminalStatus     kaggle.TerminalStatus
+	failureReason      kaggle.NotebookFailureReason
 	terminalObservedAt time.Time
 	collectionPage     *managedCollectionPage
 }
@@ -163,19 +164,20 @@ func managedInsert(tx *sql.Tx, owner ManagedSession) error {
 func managedLoad(tx *sql.Tx, id string) (ManagedSession, error) {
 	var owner ManagedSession
 	var body, page []byte
-	var status string
+	var status, reason string
 	var observed int64
-	if e := tx.QueryRow("SELECT manifest,terminal_status,terminal_observed_at,collection_page FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page); e != nil {
+	if e := tx.QueryRow("SELECT manifest,terminal_status,terminal_observed_at,collection_page,notebook_failure_reason FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page, &reason); e != nil {
 		return owner, e
 	}
-	return decodeManagedSession(body, status, observed, page)
+	return decodeManagedSession(body, status, observed, page, reason)
 }
 
-func decodeManagedSession(body []byte, status string, observed int64, page []byte) (owner ManagedSession, err error) {
+func decodeManagedSession(body []byte, status string, observed int64, page []byte, reason string) (owner ManagedSession, err error) {
 	if err = contracts.Decode(bytes.NewReader(body), &owner); err != nil {
 		return owner, err
 	}
 	owner.terminalStatus = kaggle.TerminalStatus(status)
+	owner.failureReason = kaggle.NotebookFailureReason(reason)
 	if observed != 0 {
 		owner.terminalObservedAt = time.UnixMilli(observed).UTC()
 	}
@@ -193,6 +195,9 @@ func decodeManagedSession(body []byte, status string, observed int64, page []byt
 }
 
 func managedPrivateMetadata(owner ManagedSession) ([]byte, error) {
+	if owner.failureReason != "" && (owner.terminalStatus != kaggle.TerminalError || !owner.failureReason.Valid()) {
+		return nil, fmt.Errorf("%w: unqualified notebook failure reason", ErrManagedInvalid)
+	}
 	if owner.terminalStatus == "" {
 		if !owner.terminalObservedAt.IsZero() {
 			return nil, fmt.Errorf("%w: terminal time without qualified status", ErrManagedInvalid)
@@ -222,7 +227,7 @@ func managedSave(tx *sql.Tx, owner ManagedSession) error {
 	if !owner.terminalObservedAt.IsZero() {
 		observed = owner.terminalObservedAt.UnixMilli()
 	}
-	_, e = tx.Exec("UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=?,terminal_status=?,terminal_observed_at=?,collection_page=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.terminalStatus, observed, page, owner.ID)
+	_, e = tx.Exec("UPDATE managed_sessions SET phase=?,next_due=?,slot_held=?,active_instance=?,operation_revision=?,manifest=?,terminal_status=?,terminal_observed_at=?,collection_page=?,notebook_failure_reason=? WHERE id=?", owner.Phase, owner.NextDue.UnixMilli(), owner.SlotHeld, owner.ActiveInstance, owner.OperationRevision, encoded(owner), owner.terminalStatus, observed, page, owner.failureReason, owner.ID)
 	return e
 }
 func (c *Controller) ManagedSession(ctx context.Context, id string) (ManagedSession, error) {
@@ -301,12 +306,12 @@ func (c *Controller) SaveManagedCollectionProgress(ctx context.Context, id strin
 		c.testManagedCollectionTx(tx)
 	}
 	var body, page []byte
-	var status string
+	var status, reason string
 	var observed int64
-	if e = tx.QueryRowContext(ctx, "SELECT manifest,terminal_status,terminal_observed_at,collection_page FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page); e != nil {
+	if e = tx.QueryRowContext(ctx, "SELECT manifest,terminal_status,terminal_observed_at,collection_page,notebook_failure_reason FROM managed_sessions WHERE id=?", id).Scan(&body, &status, &observed, &page, &reason); e != nil {
 		return owner, e
 	}
-	if owner, e = decodeManagedSession(body, status, observed, page); e != nil {
+	if owner, e = decodeManagedSession(body, status, observed, page, reason); e != nil {
 		return owner, e
 	}
 	if owner.ActiveInstance != c.instance || owner.OperationRevision != revision || owner.Phase != ManagedCollecting {

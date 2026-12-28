@@ -34,9 +34,13 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 		return true
 	}
 	id := strings.TrimPrefix(r.URL.Path, prefix+"/")
-	terminalView := strings.HasSuffix(id, "/terminal-status")
-	if terminalView {
+	view := ""
+	if strings.HasSuffix(id, "/terminal-status") {
+		view = "terminal"
 		id = strings.TrimSuffix(id, "/terminal-status")
+	} else if strings.HasSuffix(id, "/failure-status") {
+		view = "failure"
+		id = strings.TrimSuffix(id, "/failure-status")
 	}
 	if r.URL.Path == prefix || id == "" || len(id) > 256 || strings.ContainsAny(id, "/\x00\r\n") {
 		http.Error(w, "managed session ID required as one bounded path segment", http.StatusBadRequest)
@@ -54,9 +58,12 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 		return true
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if terminalView {
+	switch view {
+	case "terminal":
 		json.NewEncoder(w).Encode(managedTerminalProjection(owner))
-	} else {
+	case "failure":
+		json.NewEncoder(w).Encode(managedFailureProjection(owner))
+	default:
 		json.NewEncoder(w).Encode(owner)
 	}
 	return true

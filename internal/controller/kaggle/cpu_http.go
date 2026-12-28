@@ -570,6 +570,9 @@ func (p *CPUHTTP) Status(ctx context.Context, ref Ref) (CPUStatus, error) {
 		result.Observation.Terminal = e == nil
 		if e == nil {
 			result.Observation.TerminalStatus = cpuTerminalStatus(result.RawStatus)
+			if result.Observation.TerminalStatus == TerminalError {
+				result.Observation.FailureReason = cpuNotebookFailureReason(result.FailureMessage)
+			}
 		}
 	}
 	result.Observation.RetryAfter = cpuRemoteRetryAfter(e)

@@ -176,6 +176,7 @@ type Observation struct {
 	BundleDigest   string
 	Terminal       bool           // external execution-slot bookkeeping ONLY; never child proof
 	TerminalStatus TerminalStatus // empty for legacy/fake observations with no qualified kind
+	FailureReason  NotebookFailureReason // allowlisted notebook-level report, never arbitrary provider text
 	RetryAfter     time.Duration
 }
 
@@ -185,6 +186,9 @@ func (o Observation) Validate(ref Ref, key, digest string) error {
 	}
 	if o.Execution != ref || o.SubmissionKey != key || o.BundleDigest != digest || o.RetryAfter < 0 || o.TerminalStatus != "" && (!o.Terminal || !o.TerminalStatus.Valid()) {
 		return errors.New("observation does not address original exact execution")
+	}
+	if o.FailureReason != "" && (!o.Terminal || o.TerminalStatus != TerminalError || !o.FailureReason.Valid()) {
+		return errors.New("observation has an unqualified notebook failure reason")
 	}
 	return nil
 }

@@ -63,8 +63,14 @@ no new retry or resource escalation policy is implied. A collection work quantum
 stream/metadata deadline or a real-account latency SLO. Exact provider archive/output availability
 and missing-final recovery remain independently uncertain. Legacy managed-status JSON is retained;
 terminal kind/time use an opt-in projection, and existing terminal bools do not invent a kind.
-Deployment is deferred until R1 completes unless a compelling reason and controlled same-root
-handoff are separately reviewed and explicitly released. No running study is a qualification fixture.
+Safe notebook-failure visibility uses a separate opt-in projection with bounded allowlisted
+codes/static wording; it is not measured member OOM or retry/resource authority. Old owners
+without a captured code remain unavailable, and legacy status clients retain their existing shape.
+Release requires independent review, the full canonical suite/vet/build in a coordinated bounded
+resource window, and an explicitly released controlled same-root handoff. An active study does
+not itself prohibit an approved handoff, but is never a qualification fixture. The live operational
+owner performs exact-generation preparation closure/drain, closed replacement verification and
+explicit reopen; source/test authority alone permits none of those controls.
 
 ### Managed output download origins
 

@@ -53,6 +53,7 @@ func (c *Controller) initFixedCPUSchema() error {
 		{"terminal_status", "TEXT NOT NULL DEFAULT ''"},
 		{"terminal_observed_at", "INTEGER NOT NULL DEFAULT 0"},
 		{"collection_page", "BLOB"},
+		{"notebook_failure_reason", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		if !columns[column.name] {
 			if _, e = tx.Exec("ALTER TABLE managed_sessions ADD COLUMN " + column.name + " " + column.declaration); e != nil {

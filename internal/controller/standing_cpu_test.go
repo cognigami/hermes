@@ -295,7 +295,7 @@ func TestStandingCPULegacySchemaAndOrdinaryOwnerStayUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Recreate the exact pre-feature column set in this owned test root only.
-	for _, statement := range []string{"DROP INDEX managed_standing_due", "DROP INDEX managed_standing_observe_due", "DROP INDEX managed_standing_ordinal", "ALTER TABLE managed_sessions DROP COLUMN terminal_status", "ALTER TABLE managed_sessions DROP COLUMN terminal_observed_at", "ALTER TABLE managed_sessions DROP COLUMN collection_page", "ALTER TABLE managed_sessions DROP COLUMN standing_service", "ALTER TABLE managed_sessions DROP COLUMN standing_ordinal", "ALTER TABLE managed_sessions DROP COLUMN standing_config_digest", "ALTER TABLE managed_sessions DROP COLUMN standing_approval_digest"} {
+	for _, statement := range []string{"DROP INDEX managed_standing_due", "DROP INDEX managed_standing_observe_due", "DROP INDEX managed_standing_ordinal", "ALTER TABLE managed_sessions DROP COLUMN terminal_status", "ALTER TABLE managed_sessions DROP COLUMN terminal_observed_at", "ALTER TABLE managed_sessions DROP COLUMN collection_page", "ALTER TABLE managed_sessions DROP COLUMN notebook_failure_reason", "ALTER TABLE managed_sessions DROP COLUMN standing_service", "ALTER TABLE managed_sessions DROP COLUMN standing_ordinal", "ALTER TABLE managed_sessions DROP COLUMN standing_config_digest", "ALTER TABLE managed_sessions DROP COLUMN standing_approval_digest"} {
 		if _, err = database.Exec(statement); err != nil {
 			database.Close()
 			t.Fatal(err)

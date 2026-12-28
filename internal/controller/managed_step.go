@@ -477,6 +477,7 @@ func (c *Controller) advanceManagedOwnerWithClaimOutcome(ctx context.Context, ki
 			current.ExecutionTerminal = current.ExecutionTerminal || result.Terminal
 			if result.TerminalStatus != "" && current.terminalStatus == "" {
 				current.terminalStatus = result.TerminalStatus
+				current.failureReason = result.FailureReason
 				current.terminalObservedAt = time.Now().UTC().Truncate(time.Millisecond)
 			}
 			if current.ExecutionTerminal {
