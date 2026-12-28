@@ -39,18 +39,18 @@ type cpuServiceHTTP struct {
 	CapacityRefusalCooldownMillis int64    `json:"capacity_refusal_cooldown_millis,omitempty"`
 }
 type cpuServiceBootstrap struct {
-	InputRoot             string                       `json:"input_root"`
-	AgentPath             string                       `json:"agent_path"`
-	AgentArtifact         contracts.Artifact           `json:"agent_artifact"`
-	AgentVersion          string                       `json:"agent_version"`
-	Runtimes              []agent.FiniteRuntimeBinding `json:"runtimes"`
-	PrivateRoot           string                       `json:"private_root"`
-	SavedWorkingRoot      string                       `json:"saved_working_root"`
-	PublicationRoot       string                       `json:"publication_root"`
-	MetadataDirectory     string                       `json:"metadata_directory"`
-	DeploymentBudgetBytes int64                        `json:"deployment_budget_bytes"`
-	MaxArtifactBytes      int64                        `json:"max_artifact_bytes"`
-	MemoryDiagnosticsVersion int                      `json:"memory_diagnostics_version,omitempty"`
+	InputRoot                string                       `json:"input_root"`
+	AgentPath                string                       `json:"agent_path"`
+	AgentArtifact            contracts.Artifact           `json:"agent_artifact"`
+	AgentVersion             string                       `json:"agent_version"`
+	Runtimes                 []agent.FiniteRuntimeBinding `json:"runtimes"`
+	PrivateRoot              string                       `json:"private_root"`
+	SavedWorkingRoot         string                       `json:"saved_working_root"`
+	PublicationRoot          string                       `json:"publication_root"`
+	MetadataDirectory        string                       `json:"metadata_directory"`
+	DeploymentBudgetBytes    int64                        `json:"deployment_budget_bytes"`
+	MaxArtifactBytes         int64                        `json:"max_artifact_bytes"`
+	MemoryDiagnosticsVersion int                          `json:"memory_diagnostics_version,omitempty"`
 }
 type cpuServiceInput struct {
 	Ref           kaggle.Ref           `json:"ref"`

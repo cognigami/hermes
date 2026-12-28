@@ -39,20 +39,20 @@ type Config struct {
 	testArtifactOpen func(digest string)
 }
 type Controller struct {
-	cfg                Config
-	db                 *sql.DB
-	store              *artifacts.Store
-	lock               *os.File
-	policyCache        map[int64]contracts.ResourcePolicy
-	instance           string
-	controllerObserved contracts.HostObservation
-	transferSlots      chan struct{}
-	readyCursor        map[string]int64
-	validatorCursor    int64
+	cfg                   Config
+	db                    *sql.DB
+	store                 *artifacts.Store
+	lock                  *os.File
+	policyCache           map[int64]contracts.ResourcePolicy
+	instance              string
+	controllerObserved    contracts.HostObservation
+	transferSlots         chan struct{}
+	readyCursor           map[string]int64
+	validatorCursor       int64
 	ordinaryRetryApproval atomic.Pointer[ordinaryInterruptedRetryApproval]
-	transferMu         sync.Mutex
-	transferWG         sync.WaitGroup
-	closing            bool
+	transferMu            sync.Mutex
+	transferWG            sync.WaitGroup
+	closing               bool
 	// Admission mutex precedes SQL for fresh seals/claims/target retirement.
 	// Owned managed operations release SQL before decrementing their count.
 	managedMu       sync.Mutex

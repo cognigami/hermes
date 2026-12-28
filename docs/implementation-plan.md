@@ -36,7 +36,7 @@ The bounded task below is the only selected implementation scope.
 | B status | Boundary-only producer/reader/private cached projection and exact opt-in archive support implemented; focused synthetic contracts/platform/agent/provider/controller/CLI controls pass. Independent whole-source review clear after correcting optional transport-limit handling; Linux runtime observations remain unqualified |
 | C status | Separate source slice implemented and focused-tested; independent source review clear after correcting Unspecified ERROR policy handling. Release uses an explicit restrictive cap of 2 TOTAL and each unit's current allowance, preserving known stricter evidence; legacy missing base pins do not fabricate historical binary proof or force per-unit prompts |
 | Exclusions | No scientific changes, new attempt/resource rights, uncertain execution replay, existing issued-payload rewrite, engineering live/state/provider/study access or engineering activation/controller control |
-| Verification | Separate focused synthetic gates and independent reviews per slice; prior scheduling/collection review is clear. Serial Go and explicitly owned local scratch only; compilation/synthetic evidence is not live memory qualification |
+| Verification | Slice/source and formatting reviews clear; first uncached full gate failed three fixture-contract assertions. Bounded isolated evidence supports test-only corrections for retained sibling errors, stable no-submit closure and joined owned cancellation; focused controls pass. Focused fix re-reviews and scoped canonical format/vet pass; a fresh full gate remains pending. No production timing/rights changes; source/synthetic evidence is not live memory qualification |
 | Gate/window | Full gates/build/deploy are operator-authorized once resource-safe, not another approval gate. Await R1 owner's positive evidence of actual released headroom; scheduled drain time alone is insufficient. No Go/test/vet/build chain while the current offer cannot fit it. Then scoped canonical format/vet, uncached serial full suite, and canonical in-place native/Linux compile at controlled operator handoff timing; no retained/frozen binary copies or host-budget expansion |
 
 ### Pending R1 configuration/release proposal
@@ -53,6 +53,28 @@ artifact publication and the same-root closed/drained handoff/reopen after succe
 | Attempt bound | Explicit cap2 TOTAL, no greater than current allowance/known stricter evidence, grant0/no reset; no candidate/owner/FINAL guard relaxation or historical binary-proof claim |
 | Isolation | Existing policy9 exclusive `r1-high-12g`/`r1-high-24g` only when normal unit/profile/capacity fit; per-run/unit isolated-seal cap1; proposed explicit unknown-classification isolate conservatively covers legacy/unclassified notebook reason, never missing original FINAL/unknown execution |
 | Residual evidence | Boundary-only observations, not hard memory enforcement/per-member OOM/final-peak or actual-image qualification; old notebooks remain uninstrumented; old compatible payload/result/ownership history retained |
+
+### Bounded gate and in-place build order
+
+Engineering waits for the operational owner's **actual** released headroom, not the queued drain
+clock. All commands are one chain at a time with `GOMAXPROCS=1`, `GOMEMLIMIT=1GiB` (soft GC target,
+not RSS quota), explicit owned `.local-trials/kaggle-abc-d2ba09b8-e6fd-4402-99c8-9aa47b888ea5`
+for `TMPDIR`/`GOTMPDIR`/outer and inner `just --tempdir`, and the outage-fixture temp override.
+Per-process/Go-test concurrency bounds are not a hard aggregate host CPU enforcement claim.
+
+1. Canonical `just lint` on owned changed Go paths, `GOFLAGS=-p=1`: gofmt then repository vet.
+2. Uncached canonical `just test`, no test filter, `GOFLAGS='-p=1 -parallel=1 -count=1 -timeout=20m'`.
+   Both steps leave `dist/local` untouched; test binary builds use owned temporary directories.
+3. At coordinated build timing, `just check-linux-agent` with `GOFLAGS=-p=1`, normal output paths,
+   compile-only. The operational owner publishes the new approved agent digest via the ordinary
+   artifact API while the original controller/client are still available. No old CAS bytes change.
+4. Operational owner performs exact-generation preparation closure/drain and then stop. Engineering
+   runs canonical `just build` **in place** at the owner's controlled build point, no moved/copied
+   retained binaries. Go replacement is not a transactional/atomic multi-command release.
+5. Operational owner obtains the exact future digest with `cpu-template-digest`, installs exact
+   old recovery-only/new v1/retry scopes, starts the same-root replacement **closed**, verifies
+   original identities/configuration/shared capacity and explicitly reopens. Engineering performs
+   no lifecycle/provider/study controls. Failed gates/build stop the sequence; no inferred resume.
 
 ## Delivered implementation
 

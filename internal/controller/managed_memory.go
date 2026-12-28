@@ -136,15 +136,24 @@ func (c *Controller) managedMemoryProjection(ctx context.Context, owner ManagedS
 // transport/Close/cancellation/store provenance in the aggregate. They are NOT
 // collectionFailure facts and can never establish inaccessible scientific data.
 type managedMemoryEntryError struct{ cause error }
+
 func (e *managedMemoryEntryError) Error() string { return "optional memory diagnostic unavailable" }
 func (e *managedMemoryEntryError) Unwrap() error { return e.cause }
 
 var errMemoryDiagnosticLocal = errors.New("memory diagnostic independent local failure")
+
 type memoryDiagnosticLocalError struct{ cause error }
-func (e *memoryDiagnosticLocalError) Error() string { return "memory diagnostic local operation failed" }
-func (e *memoryDiagnosticLocalError) Unwrap() []error { return []error{e.cause, errMemoryDiagnosticLocal} }
+
+func (e *memoryDiagnosticLocalError) Error() string {
+	return "memory diagnostic local operation failed"
+}
+func (e *memoryDiagnosticLocalError) Unwrap() []error {
+	return []error{e.cause, errMemoryDiagnosticLocal}
+}
 func memoryDiagnosticLocal(err error) error {
-	if err == nil { return nil }
+	if err == nil {
+		return nil
+	}
 	return &memoryDiagnosticLocalError{cause: err}
 }
 
@@ -161,12 +170,16 @@ func (c *Controller) collectManagedMemoryEntry(ctx context.Context, owner Manage
 		return nil
 	}
 	source, err := provider.OpenOutput(ctx, *owner.Execution, entry.Path)
-	if kaggle.IsCleanCPUDiagnosticSizeError(err) { return nil }
+	if kaggle.IsCleanCPUDiagnosticSizeError(err) {
+		return nil
+	}
 	if managedCollectionYield(err) {
 		return err
 	}
 	optional := func(err error) error {
-		if err == nil { return nil }
+		if err == nil {
+			return nil
+		}
 		return &managedMemoryEntryError{cause: err}
 	}
 	if err != nil {
@@ -179,11 +192,19 @@ func (c *Controller) collectManagedMemoryEntry(ctx context.Context, owner Manage
 	var closeErr error
 	stop := context.AfterFunc(ctx, func() { defer close(closed); closeErr = source.Close() })
 	body, readErr := io.ReadAll(io.LimitReader(source, contracts.MaxMemoryDiagnosticsBytes+1))
-	if !stop() { <-closed } else { closeErr = source.Close() }
+	if !stop() {
+		<-closed
+	} else {
+		closeErr = source.Close()
+	}
 	closeErr = memoryDiagnosticLocal(closeErr)
-	if kaggle.IsCleanCPUDiagnosticSizeError(errors.Join(readErr, closeErr, ctx.Err())) { return nil }
+	if kaggle.IsCleanCPUDiagnosticSizeError(errors.Join(readErr, closeErr, ctx.Err())) {
+		return nil
+	}
 	var remoteRead *kaggle.CPUResponseReadError
-	if readErr != nil && ctx.Err() == nil && !errors.As(readErr, &remoteRead) { readErr = memoryDiagnosticLocal(readErr) }
+	if readErr != nil && ctx.Err() == nil && !errors.As(readErr, &remoteRead) {
+		readErr = memoryDiagnosticLocal(readErr)
+	}
 	if err = errors.Join(readErr, closeErr, ctx.Err()); err != nil {
 		return optional(err)
 	}
@@ -191,19 +212,31 @@ func (c *Controller) collectManagedMemoryEntry(ctx context.Context, owner Manage
 		return nil
 	}
 	_, err = c.saveManagedMemoryDiagnostics(ctx, owner, envelope, body)
-	if err != nil && ctx.Err() == nil { err = memoryDiagnosticLocal(err) }
+	if err != nil && ctx.Err() == nil {
+		err = memoryDiagnosticLocal(err)
+	}
 	return optional(err)
 }
 
 func memoryDiagnosticsPreservePeaks(before, after contracts.MemoryDiagnostics) bool {
 	current := make(map[string]contracts.MemoryMemberDiagnostics, len(after.Members))
-	for _, member := range after.Members { current[member.AssignmentDigest] = member }
+	for _, member := range after.Members {
+		current[member.AssignmentDigest] = member
+	}
 	for _, old := range before.Members {
-		if old.LifetimePeak.State != "known" && old.SampledPeak == nil { continue }
+		if old.LifetimePeak.State != "known" && old.SampledPeak == nil {
+			continue
+		}
 		next, ok := current[old.AssignmentDigest]
-		if !ok || old.PID != next.PID || old.StartTicks != next.StartTicks { return false }
-		if old.LifetimePeak.State == "known" && (next.LifetimePeak.State != "known" || *next.LifetimePeak.Bytes < *old.LifetimePeak.Bytes) { return false }
-		if old.SampledPeak != nil && (next.SampledPeak == nil || *next.SampledPeak.RSS.Bytes < *old.SampledPeak.RSS.Bytes) { return false }
+		if !ok || old.PID != next.PID || old.StartTicks != next.StartTicks {
+			return false
+		}
+		if old.LifetimePeak.State == "known" && (next.LifetimePeak.State != "known" || *next.LifetimePeak.Bytes < *old.LifetimePeak.Bytes) {
+			return false
+		}
+		if old.SampledPeak != nil && (next.SampledPeak == nil || *next.SampledPeak.RSS.Bytes < *old.SampledPeak.RSS.Bytes) {
+			return false
+		}
 	}
 	return true
 }
@@ -216,21 +249,33 @@ func (c *Controller) saveManagedMemoryDiagnostics(ctx context.Context, owner Man
 		return false, nil
 	}
 	binding, err := c.managedCPUOriginalSourceBinding(ctx, owner)
-	if err != nil { return false, err }
-	if binding.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion { return false, ErrManagedInvalid }
+	if err != nil {
+		return false, err
+	}
+	if binding.MemoryDiagnosticsVersion != contracts.MemoryDiagnosticsVersion {
+		return false, ErrManagedInvalid
+	}
 	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	defer tx.Rollback()
-	if err = collectionFactFence(tx, c, owner); err != nil { return false, err }
+	if err = collectionFactFence(tx, c, owner); err != nil {
+		return false, err
+	}
 	current, err := managedLoad(tx, owner.ID)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	if current.PreparedSource == nil || owner.PreparedSource == nil || *current.PreparedSource != *owner.PreparedSource || current.BundleID != envelope.Bundle.BundleID || current.BundleDigest != envelope.BundleDigest {
 		return false, ErrManagedInvalid
 	}
 	var oldSource string
 	var oldExecution, oldBody []byte
 	err = tx.QueryRow("SELECT source_digest,execution,CASE WHEN length(document)<=65536 THEN document END FROM managed_memory_diagnostics WHERE owner_id=?", owner.ID).Scan(&oldSource, &oldExecution, &oldBody)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) { return false, err }
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
 	if err == nil {
 		var old contracts.MemoryDiagnostics
 		if oldSource != owner.PreparedSource.Digest || !bytes.Equal(oldExecution, encoded(*owner.Execution)) || len(oldBody) == 0 || contracts.Decode(bytes.NewReader(oldBody), &old) != nil || old.ValidateForEnvelope(envelope) != nil {
@@ -239,10 +284,16 @@ func (c *Controller) saveManagedMemoryDiagnostics(ctx context.Context, owner Man
 		if document.Sequence <= old.Sequence {
 			return document.Sequence == old.Sequence && bytes.Equal(body, oldBody), nil
 		}
-		if !memoryDiagnosticsPreservePeaks(old, document) { return false, nil }
+		if !memoryDiagnosticsPreservePeaks(old, document) {
+			return false, nil
+		}
 	}
 	_, err = tx.Exec("INSERT INTO managed_memory_diagnostics(owner_id,source_digest,execution,document) VALUES(?,?,?,?) ON CONFLICT(owner_id) DO UPDATE SET source_digest=excluded.source_digest,execution=excluded.execution,document=excluded.document", owner.ID, owner.PreparedSource.Digest, encoded(*owner.Execution), body)
-	if err != nil { return false, err }
-	if err = tx.Commit(); err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
+	if err = tx.Commit(); err != nil {
+		return false, err
+	}
 	return true, nil
 }

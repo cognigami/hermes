@@ -18,7 +18,7 @@ const ordinaryInterruptedReason = "interrupted: explicit retry policy required"
 // An absent policy disables new ordinary interrupted retries.
 type OrdinaryInterruptedRetryPolicy struct {
 	Enabled         bool                               `json:"enabled"`
-	Scopes          []OrdinaryInterruptedRetryScope     `json:"scopes,omitempty"`
+	Scopes          []OrdinaryInterruptedRetryScope    `json:"scopes,omitempty"`
 	MemoryIsolation *OrdinaryInterruptedRetryIsolation `json:"memory_isolation,omitempty"`
 }
 
@@ -31,7 +31,7 @@ type OrdinaryInterruptedRetryScope struct {
 }
 
 type OrdinaryInterruptedRetryIsolation struct {
-	ProfileIDs             []string `json:"profile_ids"`
+	ProfileIDs              []string `json:"profile_ids"`
 	MaxIsolatedSealsPerUnit int      `json:"max_isolated_seals_per_unit"`
 	// Empty means hold. Isolate conservatively also covers unknown notebook
 	// classification, NEVER unknown member execution or an absent genuine FINAL.

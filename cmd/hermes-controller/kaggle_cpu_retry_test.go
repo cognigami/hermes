@@ -15,8 +15,8 @@ func TestKaggleCPUPlanningOrdinaryInterruptedRetryIsLocalAndDefaultDisabled(t *t
 		t.Fatal("old planning configuration silently enabled retry policy", err)
 	}
 	valid := map[string]any{
-		"enabled": true,
-		"scopes": []any{map[string]any{"service_id": "original-failed-service", "configuration_digest": contracts.Hash([]byte("original-template")), "run_ids": []string{"original-run"}, "max_total_attempts": 2}},
+		"enabled":          true,
+		"scopes":           []any{map[string]any{"service_id": "original-failed-service", "configuration_digest": contracts.Hash([]byte("original-template")), "run_ids": []string{"original-run"}, "max_total_attempts": 2}},
 		"memory_isolation": map[string]any{"profile_ids": []string{"already-approved-exclusive"}, "max_isolated_seals_per_unit": 1, "unknown_classification": "isolate"},
 	}
 	body := kpcBytes(t, cfg, func(value map[string]any) { value["ordinary_interrupted_retry"] = valid })

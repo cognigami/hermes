@@ -15,11 +15,11 @@ const notebookReasonUnavailable = "No classified provider failure reason is avai
 // validated enum and static wording cross this boundary, never provider prose.
 // The reason is notebook-level and cannot grant retries/resources/member blame.
 type ManagedFailureStatus struct {
-	SchemaVersion  int                         `json:"schema_version"`
-	Terminal       ManagedTerminalStatus       `json:"terminal"`
-	ReasonRecorded bool                        `json:"reason_recorded"`
+	SchemaVersion  int                          `json:"schema_version"`
+	Terminal       ManagedTerminalStatus        `json:"terminal"`
+	ReasonRecorded bool                         `json:"reason_recorded"`
 	Reason         kaggle.NotebookFailureReason `json:"reason,omitempty"`
-	Summary        string                      `json:"summary"`
+	Summary        string                       `json:"summary"`
 }
 
 func (s ManagedFailureStatus) Validate(ownerID string) error {

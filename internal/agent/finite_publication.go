@@ -278,7 +278,9 @@ func (h *host) openRunPublication(envelope contracts.FiniteBundleEnvelope, reque
 	return h.openRunPublicationWithMemoryVersion(envelope, requested, 0)
 }
 func (h *host) openRunPublicationWithMemoryVersion(envelope contracts.FiniteBundleEnvelope, requested string, version int) (*finitePublication, error) {
-	if version != 0 && version != contracts.MemoryDiagnosticsVersion { return nil, errors.New("unsupported memory diagnostics version") }
+	if version != 0 && version != contracts.MemoryDiagnosticsVersion {
+		return nil, errors.New("unsupported memory diagnostics version")
+	}
 	marker, e := readFixedSession(h.spool.fs)
 	if e != nil {
 		return nil, e

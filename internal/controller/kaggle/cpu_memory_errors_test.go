@@ -17,9 +17,9 @@ type diagnosticSizeTransport func(*http.Request) (*http.Response, error)
 func (f diagnosticSizeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type diagnosticSizeBody struct {
-	data             []byte
+	data              []byte
 	readErr, closeErr error
-	reads, closes    int
+	reads, closes     int
 }
 
 func (b *diagnosticSizeBody) Read(dst []byte) (int, error) {

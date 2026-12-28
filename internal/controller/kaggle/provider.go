@@ -174,8 +174,8 @@ type Observation struct {
 	Execution      Ref
 	SubmissionKey  string
 	BundleDigest   string
-	Terminal       bool           // external execution-slot bookkeeping ONLY; never child proof
-	TerminalStatus TerminalStatus // empty for legacy/fake observations with no qualified kind
+	Terminal       bool                  // external execution-slot bookkeeping ONLY; never child proof
+	TerminalStatus TerminalStatus        // empty for legacy/fake observations with no qualified kind
 	FailureReason  NotebookFailureReason // allowlisted notebook-level report, never arbitrary provider text
 	RetryAfter     time.Duration
 }

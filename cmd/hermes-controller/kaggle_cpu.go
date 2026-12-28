@@ -27,13 +27,13 @@ type kaggleCPUPlanningConfig struct {
 func loadKaggleCPUPlanningConfig(source io.Reader) (kaggleCPUPlanningConfig, error) {
 	var result kaggleCPUPlanningConfig
 	var envelope struct {
-		SchemaVersion         int                           `json:"schema_version"`
-		Profile               *contracts.KaggleCPUProfile   `json:"profile"`
-		PolicyHostTemplateID  string                        `json:"policy_host_template_id"`
-		ApprovedRuntimes      *[]contracts.FiniteRuntimeRef `json:"approved_runtimes"`
-		MaxUnitsPerAssignment json.RawMessage               `json:"max_units_per_assignment,omitempty"`
-		OrdinaryInterruptedRetry json.RawMessage           `json:"ordinary_interrupted_retry,omitempty"`
-		Managed               *struct {
+		SchemaVersion            int                           `json:"schema_version"`
+		Profile                  *contracts.KaggleCPUProfile   `json:"profile"`
+		PolicyHostTemplateID     string                        `json:"policy_host_template_id"`
+		ApprovedRuntimes         *[]contracts.FiniteRuntimeRef `json:"approved_runtimes"`
+		MaxUnitsPerAssignment    json.RawMessage               `json:"max_units_per_assignment,omitempty"`
+		OrdinaryInterruptedRetry json.RawMessage               `json:"ordinary_interrupted_retry,omitempty"`
+		Managed                  *struct {
 			MaxSessions       int `json:"max_sessions"`
 			WorkersPerSession int `json:"workers_per_session"`
 		} `json:"managed"`

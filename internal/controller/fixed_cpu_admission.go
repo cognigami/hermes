@@ -17,9 +17,9 @@ type fixedCPUAdmission struct {
 	MaxUnitsPerAssignment int
 	// Only a fresh approved standing seal supplies target context. Source
 	// approval is checked separately, and may name a different old service.
-	Standing              ordinaryRetryStandingContext
-	MembersReserved       int
-	SealedIsolated        bool
+	Standing        ordinaryRetryStandingContext
+	MembersReserved int
+	SealedIsolated  bool
 }
 
 func (a *fixedCPUAdmission) target() admissionTarget {

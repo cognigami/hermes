@@ -282,27 +282,41 @@ func TestCPUPlanServiceCachedIssuedPastCutoffDoesNotRebase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sealedBefore, err := f.c.FiniteBundle(context.Background(), request.BundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalBundle := encodedKPC(t, sealedBefore)
 	entries, err := loadCPUManagedServices(context.Background(), f.c, []string{cpsFile(t, cpsConfig(t, f, request))}, &cpsApproval)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cpsClose(entries)
+	defer func() {
+		if t.Failed() {
+			owner, readErr := f.c.ManagedSession(context.Background(), original.ID)
+			t.Logf("supplied fixture owner after failure: phase=%s closure=%s active=%t slot_held=%t execution=%t terminal=%t collection_complete=%t revision=%d metadata_error_type=%T", owner.Phase, owner.ClosureReason, owner.ActiveInstance != "", owner.SlotHeld, owner.Execution != nil, owner.ExecutionTerminal, owner.CollectionComplete, owner.OperationRevision, readErr)
+		}
+	}()
 	timer := time.NewTimer(time.Until(request.StopNewUnitsAt))
 	defer timer.Stop()
 	<-timer.C
 	op := cpsRun(t, f.c, entries[0])
 	cpsWait(t, op, func() bool {
 		owner, err := f.c.ManagedSession(context.Background(), original.ID)
-		return err == nil && owner.Phase == controller.ManagedStaging
+		// Staging is only the committed claim-to-finish interval. An expired
+		// cached owner must reach durable proven-no-submit retirement, not
+		// remain in that transient phase or be mistaken for an unissued idle.
+		return err == nil && owner.Phase == controller.ManagedClosed && owner.ClosureReason == "cpu_unsubmitted_start_expired" && owner.ActiveInstance == ""
 	})
 	op.stop(t)
 	owner, err := f.c.ManagedSession(context.Background(), original.ID)
-	if err != nil || owner.BundleDigest != original.BundleDigest {
-		t.Fatal("cached issued request changed original bundle", err)
+	if err != nil || owner.BundleDigest != original.BundleDigest || owner.Phase != controller.ManagedClosed || owner.ClosureReason != "cpu_unsubmitted_start_expired" || owner.ActiveInstance != "" || owner.SlotHeld || owner.Execution != nil || owner.ExecutionTerminal || owner.CollectionComplete {
+		t.Fatal("cached issued request lost original identity or proven-no-submit retirement", err)
 	}
 	bundle, err := f.c.FiniteBundle(context.Background(), request.BundleID)
-	if err != nil || !bundle.Bundle.Members[0].Work.Assignment.StopNewUnitsAt.Equal(request.StopNewUnitsAt) || f.starts.Load() != 0 {
-		t.Fatal("past-cutoff replay renewed authority or uploaded", err)
+	if err != nil || !bytes.Equal(encodedKPC(t, bundle), originalBundle) || !bundle.Bundle.Members[0].Work.Assignment.StopNewUnitsAt.Equal(request.StopNewUnitsAt) || f.starts.Load()+f.creates.Load()+f.metadata.Load()+f.saves.Load() != 0 {
+		t.Fatal("past-cutoff replay changed sealed clocks/bytes or dispatched provider work", err)
 	}
 }
 

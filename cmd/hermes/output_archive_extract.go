@@ -36,15 +36,15 @@ type outputArchivePath struct {
 	directory, explicit bool
 }
 type outputArchiveExtractor struct {
-	ctx         context.Context
-	stage       *os.Root
-	prefix      string
+	ctx           context.Context
+	stage         *os.Root
+	prefix        string
 	memoryVersion int
-	limits      contracts.OutputArchiveLimits
-	result      outputArchiveExtraction
-	paths       map[string]outputArchivePath
-	directories map[string]bool
-	bundle      bool
+	limits        contracts.OutputArchiveLimits
+	result        outputArchiveExtraction
+	paths         map[string]outputArchivePath
+	directories   map[string]bool
+	bundle        bool
 }
 
 // No archive path is normalized into another identity. Directory trailing '/'
@@ -128,7 +128,9 @@ func (x *outputArchiveExtractor) selected(name string, directory bool, size int6
 		return relative, nil
 	}
 	if relative == contracts.MemoryDiagnosticsPath && x.memoryVersion == contracts.MemoryDiagnosticsVersion {
-		if size > contracts.MaxMemoryDiagnosticsBytes { return "", errOutputArchive }
+		if size > contracts.MaxMemoryDiagnosticsBytes {
+			return "", errOutputArchive
+		}
 		return relative, nil
 	}
 	if relative == "bundle.json" {
@@ -286,7 +288,9 @@ func (r outputArchiveCountReader) Read(p []byte) (int, error) {
 
 func extractManagedOutputArchive(ctx context.Context, raw *os.File, expected contracts.FiniteBundleEnvelope, prefix string, memoryVersion int, limits contracts.OutputArchiveLimits, stage *os.Root) (outputArchiveExtraction, error) {
 	x := outputArchiveExtractor{ctx: ctx, stage: stage, prefix: prefix, memoryVersion: memoryVersion, limits: limits, paths: map[string]outputArchivePath{}, directories: map[string]bool{}}
-	if memoryVersion != 0 && memoryVersion != contracts.MemoryDiagnosticsVersion { return x.result, errOutputArchive }
+	if memoryVersion != 0 && memoryVersion != contracts.MemoryDiagnosticsVersion {
+		return x.result, errOutputArchive
+	}
 	if err := limits.Validate(); err != nil {
 		return x.result, err
 	}

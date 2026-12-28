@@ -38,13 +38,13 @@ type ProvisionedCPUInput struct {
 	Inventory     []contracts.Artifact
 }
 type CPUSourceBinding struct {
-	SubmissionKey       string `json:"submission_key"`
-	BundleDigest        string `json:"bundle_digest"`
-	ProfileDigest       string `json:"profile_digest"`
-	InputManifestDigest string `json:"input_manifest_digest"`
-	Input               Ref    `json:"input"`
-	PublicationPrefix   string `json:"publication_prefix"`
-	MemoryDiagnosticsVersion int `json:"memory_diagnostics_version,omitempty"`
+	SubmissionKey            string `json:"submission_key"`
+	BundleDigest             string `json:"bundle_digest"`
+	ProfileDigest            string `json:"profile_digest"`
+	InputManifestDigest      string `json:"input_manifest_digest"`
+	Input                    Ref    `json:"input"`
+	PublicationPrefix        string `json:"publication_prefix"`
+	MemoryDiagnosticsVersion int    `json:"memory_diagnostics_version,omitempty"`
 }
 type PreparedSource struct {
 	Text    string

@@ -3,15 +3,25 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/platform"
+	"net/http"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 )
 
 func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *testing.T) {
-	for _, phase := range []string{"prepare", "unit"} {
-		t.Run(phase, func(t *testing.T) {
+	for _, scenario := range []struct {
+		name, phase  string
+		closeFailure bool
+	}{{"prepare", "prepare", false}, {"unit", "unit", false}, {"unit-close", "unit", true}} {
+		t.Run(scenario.name, func(t *testing.T) {
+			phase := scenario.phase
+			closeFailure := errors.New("independent synthetic FINAL response close failure")
 			f := setup(t)
 			ctx := context.Background()
 			s := oneSubmission("resource-" + phase)
@@ -19,19 +29,80 @@ func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *test
 				t.Fatal(e)
 			}
 			running, cancel := context.WithCancel(ctx)
+			worker := *f.worker
+			finalResponseHeld := make(chan struct{})
+			var finalResponseOnce sync.Once
+			if phase == "unit" {
+				// Force the legal controller-FINAL-commit/local-ACK gap. The
+				// controller may already be quiescent while this runner still
+				// owns response consumption; cancel only in fixture teardown.
+				client := *worker.HTTP
+				transport := client.Transport
+				client.Transport = ciRoundTrip(func(r *http.Request) (*http.Response, error) {
+					completedFinal := false
+					if strings.HasSuffix(r.URL.Path, "/v1/final") && r.GetBody != nil {
+						body, err := r.GetBody()
+						if err != nil {
+							return nil, err
+						}
+						var report contracts.FinalReport
+						decodeErr := json.NewDecoder(body).Decode(&report)
+						if err = errors.Join(decodeErr, body.Close()); err != nil {
+							return nil, err
+						}
+						completedFinal = len(report.Completed) == 1
+					}
+					response, err := transport.RoundTrip(r)
+					if err == nil && completedFinal && response.StatusCode == http.StatusOK {
+						finalResponseOnce.Do(func() { close(finalResponseHeld) })
+						<-r.Context().Done()
+						closeErr := response.Body.Close()
+						if scenario.closeFailure {
+							closeErr = errors.Join(closeErr, closeFailure)
+						}
+						if closeErr != nil {
+							// The test transport owns this close, outside Client.send's
+							// protected close wrapper. Prevent retry from replacing an
+							// independent cleanup failure with wait(ctx)'s cancellation.
+							return nil, errors.Join(agent.ErrProtocol, r.Context().Err(), closeErr)
+						}
+						return nil, r.Context().Err()
+					}
+					return response, err
+				})
+				worker.HTTP = &client
+			}
 			done := make(chan error, 1)
 			go func() {
-				done <- agent.Run(running, agent.Config{Root: filepath.Join(t.TempDir(), "agent"), WorkerID: "local", SessionID: "resource-session", Runtime: "synthetic-v1", Profile: "synthetic-local", RuntimeArgv: []string{f.app}, Client: f.worker, MaxArtifactBytes: 1 << 20, SyntheticBackend: true, SyntheticMemoryBytes: 256 << 20, SyntheticPhase: phase})
+				done <- agent.Run(running, agent.Config{Root: filepath.Join(t.TempDir(), "agent"), WorkerID: "local", SessionID: "resource-session", Runtime: "synthetic-v1", Profile: "synthetic-local", RuntimeArgv: []string{f.app}, Client: &worker, MaxArtifactBytes: 1 << 20, SyntheticBackend: true, SyntheticMemoryBytes: 256 << 20, SyntheticPhase: phase})
 			}()
 			defer func() {
 				cancel()
-				if e := <-done; e != nil && e != context.Canceled {
-					t.Error(e)
+				// Run joins polling and outstanding assignment completion. Our
+				// own cancellation can therefore return several canceled leaves;
+				// a mixed independent failure must still fail this fixture.
+				completion := <-done
+				if scenario.closeFailure {
+					if !errors.Is(completion, closeFailure) || !errors.Is(completion, agent.ErrProtocol) || platform.IsPureCancellation(completion) {
+						t.Errorf("synthetic barrier lost independent close failure: %T", completion)
+					}
+				} else if completion != nil && !platform.IsPureCancellation(completion) {
+					t.Error(completion)
 				}
 			}()
 			await(t, func() bool {
 				status, e := f.c.Status(ctx, s.RunID)
-				return e == nil && status.Accepted == 1 && status.Quiescent
+				if e != nil || status.Accepted != 1 || !status.Quiescent {
+					return false
+				}
+				if phase == "unit" {
+					select {
+					case <-finalResponseHeld:
+					default:
+						return false
+					}
+				}
+				return true
 			})
 			rows, e := f.c.db.Query("SELECT manifest FROM assignments ORDER BY rowid")
 			if e != nil {

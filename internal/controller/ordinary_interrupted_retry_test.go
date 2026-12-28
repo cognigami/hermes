@@ -104,7 +104,9 @@ func (f *ordinaryRetryFixture) observe(t *testing.T, status kaggle.TerminalStatu
 	owner.terminalStatus, owner.failureReason = status, reason
 	owner.ExecutionTerminal, owner.SlotHeld = status != "", status == ""
 	owner.terminalObservedAt = time.Time{}
-	if status != "" { owner.terminalObservedAt = time.Now().UTC().Truncate(time.Millisecond) }
+	if status != "" {
+		owner.terminalObservedAt = time.Now().UTC().Truncate(time.Millisecond)
+	}
 	if err = managedSave(tx, owner); err != nil {
 		t.Fatal(err)
 	}

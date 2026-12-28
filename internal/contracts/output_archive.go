@@ -7,6 +7,7 @@ import (
 )
 
 const OutputArchivePrefixHeader = "X-Hermes-Publication-Prefix"
+
 // Present only for an original pinned source that explicitly enabled v1.
 const OutputArchiveMemoryVersionHeader = "X-Hermes-Memory-Diagnostics-Version"
 const OutputArchiveCompleteTrailer = "X-Hermes-Archive-Complete"

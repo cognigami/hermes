@@ -104,17 +104,17 @@ func (r *runner) checkKaggleCPUEnvironment(ctx context.Context) error {
 }
 
 type kaggleFixedSession struct {
-	SchemaVersion          int    `json:"schema_version"`
-	OwnerID                string `json:"owner_id"`
-	BundleID               string `json:"bundle_id"`
-	BundleDigest           string `json:"bundle_digest"`
-	ProfileDigest          string `json:"profile_digest"`
-	PublicationRoot        string `json:"publication_root,omitempty"`
-	PublicationDevice      uint64 `json:"publication_device,omitempty"`
-	PublicationInode       uint64 `json:"publication_inode,omitempty"`
-	PublicationGuardDevice uint64 `json:"publication_guard_device,omitempty"`
-	PublicationGuardInode  uint64 `json:"publication_guard_inode,omitempty"`
-	MemoryDiagnosticsVersion int `json:"memory_diagnostics_version,omitempty"`
+	SchemaVersion            int    `json:"schema_version"`
+	OwnerID                  string `json:"owner_id"`
+	BundleID                 string `json:"bundle_id"`
+	BundleDigest             string `json:"bundle_digest"`
+	ProfileDigest            string `json:"profile_digest"`
+	PublicationRoot          string `json:"publication_root,omitempty"`
+	PublicationDevice        uint64 `json:"publication_device,omitempty"`
+	PublicationInode         uint64 `json:"publication_inode,omitempty"`
+	PublicationGuardDevice   uint64 `json:"publication_guard_device,omitempty"`
+	PublicationGuardInode    uint64 `json:"publication_guard_inode,omitempty"`
+	MemoryDiagnosticsVersion int    `json:"memory_diagnostics_version,omitempty"`
 }
 
 // This one local session/bundle binding prevents refill after archival. It is

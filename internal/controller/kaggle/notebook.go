@@ -59,26 +59,26 @@ type notebookMetadata struct {
 	Body string `json:"body"`
 }
 type notebookConfiguration struct {
-	Input                 Ref                  `json:"input"`
-	InputRoot             string               `json:"input_root"`
-	AgentPath             string               `json:"agent_path"`
-	AgentVersion          string               `json:"agent_version"`
-	ProfileDigest         string               `json:"profile_digest"`
-	InputManifestDigest   string               `json:"input_manifest_digest"`
-	Artifacts             []notebookArtifact   `json:"artifacts"`
-	PrivateRoot           string               `json:"private_root"`
-	SavedWorkingRoot      string               `json:"saved_working_root"`
-	PublicationRoot       string               `json:"publication_root"`
-	MetadataDirectory     string               `json:"metadata_directory"`
-	DeploymentBudgetBytes int64                `json:"deployment_budget_bytes"`
-	Executables           []notebookExecutable `json:"executables"`
-	Metadata              []notebookMetadata   `json:"metadata"`
-	Worker                string               `json:"worker"`
-	Session               string               `json:"session"`
-	Host                  string               `json:"host"`
-	WorkersPerSession     int                  `json:"workers_per_session"`
-	MaxArtifactBytes      int64                `json:"max_artifact_bytes"`
-	MemoryDiagnosticsVersion int              `json:"memory_diagnostics_version,omitempty"`
+	Input                    Ref                  `json:"input"`
+	InputRoot                string               `json:"input_root"`
+	AgentPath                string               `json:"agent_path"`
+	AgentVersion             string               `json:"agent_version"`
+	ProfileDigest            string               `json:"profile_digest"`
+	InputManifestDigest      string               `json:"input_manifest_digest"`
+	Artifacts                []notebookArtifact   `json:"artifacts"`
+	PrivateRoot              string               `json:"private_root"`
+	SavedWorkingRoot         string               `json:"saved_working_root"`
+	PublicationRoot          string               `json:"publication_root"`
+	MetadataDirectory        string               `json:"metadata_directory"`
+	DeploymentBudgetBytes    int64                `json:"deployment_budget_bytes"`
+	Executables              []notebookExecutable `json:"executables"`
+	Metadata                 []notebookMetadata   `json:"metadata"`
+	Worker                   string               `json:"worker"`
+	Session                  string               `json:"session"`
+	Host                     string               `json:"host"`
+	WorkersPerSession        int                  `json:"workers_per_session"`
+	MaxArtifactBytes         int64                `json:"max_artifact_bytes"`
+	MemoryDiagnosticsVersion int                  `json:"memory_diagnostics_version,omitempty"`
 }
 
 func notebookAbsolute(value string) bool {

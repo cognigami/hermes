@@ -21,15 +21,15 @@ import (
 // the session-bound publication directory. Original verified blobs remain in
 // the same private store; both physical copies share its retained-byte ledger.
 type finiteOutput struct {
-	ctx         context.Context
-	h           *host
-	envelope    contracts.FiniteBundleEnvelope
-	fs          *os.Root
-	relative    string
-	publication *finitePublication
-	mu          sync.Mutex
+	ctx                      context.Context
+	h                        *host
+	envelope                 contracts.FiniteBundleEnvelope
+	fs                       *os.Root
+	relative                 string
+	publication              *finitePublication
+	mu                       sync.Mutex
 	memoryDiagnosticsVersion int
-	memory *finiteMemoryDiagnostics
+	memory                   *finiteMemoryDiagnostics
 }
 
 func newFiniteOutput(ctx context.Context, h *host, e contracts.FiniteBundleEnvelope, publications ...*finitePublication) (*finiteOutput, error) {

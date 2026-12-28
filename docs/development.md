@@ -60,6 +60,16 @@ just test-controller '^TestController(RepresentativeMetadataHasNoPayloadOpens|Me
 
 It measures metadata-only payload-open attempts separately from concurrent transfer/validation responsiveness. Its synthetic bounds are not production latency SLOs.
 
+Fixture assertions use durable contract barriers, not transient scheduler phases: a past-cutoff
+cached owner may briefly claim staging before proven-no-submit closure, and a retained collection
+page must continue its original failed siblings even when a fresh listing changes. Assert exact
+remaining failure scopes and independent successful progress rather than demanding aggregate
+success after only one dependency recovers. Controller acceptance/quiescence can precede an
+agent's consumption of its FINAL response; owner teardown can legitimately join several canceled
+completions. Use the existing pure-cancellation-tree contract, not direct error equality or a broad
+`errors.Is` check that would hide mixed failures. A synthetic post-commit response barrier can
+force this interleaving without altering production timers, clocks or failure handling.
+
 Infrastructure builds are cgo-free. Controller SQLite uses `modernc.org/sqlite v1.44.3` (exercised SQLite 3.51.2); controller SQL/durability belongs beside controller operations. The agent's private spool ledger is separate bookkeeping. Do not introduce a repository abstraction or second authority for hypothetical storage backends. No copied Dagu source or dependency is used.
 
 ## Repository map
