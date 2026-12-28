@@ -324,7 +324,11 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var policy contracts.PolicyRequest
 		if e = contracts.Decode(r.Body, &policy); e == nil {
-			result, e = c.mutate(r.Context(), principal, policy.RequestID, policy, func(tx *sql.Tx) (any, error) { return c.updateResourcePolicy(tx, policy) })
+			var acknowledgment contracts.Acknowledgment
+			acknowledgment, e = c.UpdateResourcePolicy(r.Context(), policy)
+			if e == nil {
+				result = encoded(acknowledgment)
+			}
 		}
 	case "/v1/resource-stop":
 		if !worker {

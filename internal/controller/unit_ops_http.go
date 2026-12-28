@@ -60,12 +60,7 @@ func (c *Controller) unitOpsHTTP(w http.ResponseWriter, r *http.Request, operato
 			result, err = c.RetryValidation(r.Context(), request)
 		}
 	case "/v1/resource-policy":
-		var tx *sql.Tx
-		tx, err = c.db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
-		if err == nil {
-			defer tx.Rollback()
-			result, err = c.policy(tx)
-		}
+		result, err = c.ResourcePolicy(r.Context())
 	}
 	if err != nil {
 		status := http.StatusBadRequest

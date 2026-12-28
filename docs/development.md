@@ -103,6 +103,13 @@ Infrastructure builds are cgo-free. Controller SQLite uses `modernc.org/sqlite v
 
 Tests generally live beside the owning package. Keep SQL close to the operation that owns its transaction, provider details in the Kaggle adapter, and application calculation/selection outside Hermes. Agent-backed finite mode reuses the agent's execution/result contracts rather than maintaining another runner. Build outputs and retained qualification material under `dist/` are not source documentation or disposable cleanup targets.
 
+Resource-policy adapters call `Controller.ResourcePolicy` and `Controller.UpdateResourcePolicy`
+(`internal/controller/resource_policy_ops.go`). These operations own policy-read transactions and
+policy-update validation/replay/commit; reads return a snapshot with independent host/profile
+slices. They are trusted in-process entry points, not authentication APIs. HTTP retains certificate
+and operator checks, bounded decoding and the existing response format. Focused policy-operation
+tests use the local ingress fixture without HTTP, application/validator processes or a provider.
+
 ## Target builds
 
 ### Explicit Darwin packages
