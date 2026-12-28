@@ -27,11 +27,12 @@ Kaggle source/provenance/preparation/result/ACK/checkpoint readers remain suppor
 
 `just --dry-run build-controller-local` verified the parsed recipe's sole binary output is
 `dist/local/hermes-controller`, with the canonical toolchain/CGO/trimpath settings. The actual
-normal-path native output build for this delta is **deferred**, not executed or deployment-qualified
-by that dry-run. Existing agent/client/Linux outputs remain unchanged. Invoke the real controller-only
-build only on the operational owner's explicit current-generation managed close/drain and positive
-owned-controller-exit release. The same-root replacement must remain closed for exact configuration
-verification before explicit resume; no extra Mac-agent or notebook-worker turnover is implied.
+normal-path controller-only native build has also passed at the operational owner's explicitly
+released current-generation managed closed/drained, positive-owned-exit handoff. Post-build digest
+checks confirmed agent/client/Linux agent outputs unchanged. This is actual output-build evidence,
+not startup/reopen or live qualification; the dry-run alone did not establish it. The operational
+owner verifies the same-root replacement remains closed and its exact configuration before explicit
+resume. No extra Mac-agent or notebook-worker turnover was performed by engineering.
 
 ## Package and execution boundary
 
