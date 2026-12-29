@@ -42,6 +42,25 @@ not two agents. Original owner revisions advancing after reopen show normal mana
 not throughput or scientific acceptance. Engineering did not inspect live state, operate the launch
 or independently qualify those owner-reported observations; general runtime/provider limits remain.
 
+## Input-PUT diagnostic replacement readiness
+
+The [post-cleanup PUT and managed-finish diagnostic contract](design.md#cpu-protocol-and-immutable-prepared-source)
+has source/synthetic qualification: direct source/Do/response/file-close origin controls,
+whole-standing fatal/pending/cancellation and stale-finish controls, bounded private-safe output
+and unchanged original-checkpoint no-replay behavior passed focused tests. Scoped canonical
+formatting/repository vet and independent assembled correctness, proportional engineering and
+privacy review passed. One unfiltered uncached canonical full suite passed all12 tested packages
+under serial owned project-local scratch bounds (`GOMAXPROCS=1`, `-p=1`, `-parallel=1`, soft
+`GOMEMLIMIT=1GiB`). These are not hard host quotas or live failure/causality evidence.
+
+This compiled Go packages/test binaries and existing private synthetic command fixtures only.
+All13 existing normal local/check output hashes remained unchanged. The diagnostic replacement
+has **not** had its normal-output build or deployment: `just build-controller-local` remains the
+next controller-only build at a separately authorized managed closed/drained, positive-owned-exit
+handoff. Existing output-build evidence for earlier changes does not qualify these new bytes.
+The operational owner retains closed replacement verification and explicit reopen. No historical
+masked cause, remote delivery/commit or live diagnostic/shutdown behavior was established.
+
 ## Package and execution boundary
 
 Persistent-service packages target `darwin/amd64` (`GOAMD64=v1`) and `darwin/arm64` (`GOARM64=v8.0`), with cgo-free infrastructure binaries. Controller and agent packages are separate. [Explicit build recipes](development.md#explicit-darwin-packages) include the executable, `install.sh`, `uninstall.sh`, `lifecycle.sh`, `service.plist`, `service.sh`, `build-info.txt`, `SHA256SUMS`. Controller builds copy the common `deploy/agent/darwin/service.sh`. The plist is an installer-completed escaped scalar/argv template, not directly loadable.
