@@ -28,7 +28,7 @@ func (e *cpuDiagnosticTimeout) Temporary() bool { return false }
 func TestCPUInputPUTDiagnosticFactsAndNoReplayEffects(t *testing.T) {
 	// These subtests deliberately do not run in parallel: they capture and
 	// restore the existing Go logger, not a new product callback or registry.
-	for _, mode := range []string{"timeout-live-context", "canceled-context", "http-response"} {
+	for _, mode := range []string{"timeout-live-context", "canceled-context", "http-response", "full-eof", "eof-file-close", "full-source-error", "generic-zero"} {
 		t.Run(mode, func(t *testing.T) {
 			f := cpuStageNew(t)
 			var output bytes.Buffer
@@ -57,6 +57,28 @@ func TestCPUInputPUTDiagnosticFactsAndNoReplayEffects(t *testing.T) {
 				if !checkpoint.Uploads[0].Started || checkpoint.Uploads[0].Token == "" || checkpoint.Uploads[0].Complete || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
 					t.Error("diagnostic fixture bypassed original one-shot upload guards")
 				}
+				if mode == "generic-zero" {
+					consumed = 0
+					r.Body.Close()
+					return nil, independent
+				}
+				if mode == "full-eof" || mode == "eof-file-close" || mode == "full-source-error" {
+					if mode == "full-source-error" {
+						r.Body.(*cpuInputBody).source = &cpuInputFinalErrorReader{data: f.data[f.manifest.Files[0].Artifact.Digest], err: independent}
+					}
+					var readErr error
+					consumed, readErr = io.Copy(io.Discard, r.Body)
+					if (readErr != nil) != (mode == "full-source-error") {
+						t.Error("unexpected injected source-read outcome")
+					}
+					r.Body.Close()
+					if mode == "eof-file-close" {
+						if err := f.opened[0].Close(); err != nil {
+							t.Error("fixture could not inject independent file-close failure")
+						}
+					}
+					return nil, io.EOF
+				}
 				if mode == "http-response" {
 					var err error
 					consumed, err = io.Copy(io.Discard, r.Body)
@@ -81,7 +103,8 @@ func TestCPUInputPUTDiagnosticFactsAndNoReplayEffects(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := p.Stage(ctx, f.plan)
-			if !errors.Is(err, ErrCPUInputUnresolved) || !errors.Is(err, independent) || result.Ready || result.Input != nil || putCalls != 1 {
+			wantIndependent := mode != "full-eof" && mode != "eof-file-close"
+			if !errors.Is(err, ErrCPUInputUnresolved) || errors.Is(err, independent) != wantIndependent || result.Ready || result.Input != nil || putCalls != 1 {
 				t.Fatal("diagnostic changed failure/independent-cause or effect outcome")
 			}
 			var remote *CPUHTTPError
@@ -99,7 +122,7 @@ func TestCPUInputPUTDiagnosticFactsAndNoReplayEffects(t *testing.T) {
 					if !errors.As(err, &original) || original != timeout || !errors.As(err, &network) || !network.Timeout() || !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
 						t.Fatal("diagnostic lost timeout provenance or pretended original context expired")
 					}
-				} else if !errors.Is(err, context.Canceled) || ctx.Err() != context.Canceled {
+				} else if mode == "canceled-context" && (!errors.Is(err, context.Canceled) || ctx.Err() != context.Canceled) {
 					t.Fatal("diagnostic lost actual cancellation provenance")
 				}
 			}
@@ -116,8 +139,14 @@ func TestCPUInputPUTDiagnosticFactsAndNoReplayEffects(t *testing.T) {
 				status = 500
 				received = true
 			}
-			want := fmt.Sprintf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=%t canceled=%t deadline_exceeded=%t context_canceled=%t context_deadline_exceeded=false\n", received, status, consumed, f.manifest.Files[0].Artifact.Size, timedOut, canceled, deadline, ctxCanceled)
-			if output.String() != want {
+			doError, eofQualified := mode != "http-response", mode == "full-eof" || mode == "eof-file-close"
+			sourceError, fileCloseError, responseCloseError := mode == "full-source-error", mode == "eof-file-close", mode == "http-response"
+			var facts *CPUInputPUTError
+			if !errors.As(err, &facts) || facts.DoError != doError || facts.EOFQualified != eofQualified || facts.SourceError != sourceError || facts.FileCloseError != fileCloseError || facts.ResponseCloseError != responseCloseError {
+				t.Fatal("failed PUT did not carry its exact post-cleanup diagnostic facts")
+			}
+			want := fmt.Sprintf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=%t canceled=%t deadline_exceeded=%t context_canceled=%t context_deadline_exceeded=false do_error=%t eof_qualified=%t source_error=%t file_close_error=%t response_close_error=%t\n", received, status, consumed, f.manifest.Files[0].Artifact.Size, timedOut, canceled, deadline, ctxCanceled, doError, eofQualified, sourceError, fileCloseError, responseCloseError)
+			if output.String() != want || output.Len() > 768 {
 				t.Fatal("diagnostic was not the exact single static-format numeric/boolean event")
 			}
 			for _, secret := range []string{"PRIVATE-", "https://", f.server.URL, "/upload/", "SYNTHETIC-TOKEN-", "catalog-file"} {

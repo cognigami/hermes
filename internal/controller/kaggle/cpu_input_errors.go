@@ -5,6 +5,23 @@ import (
 	"io"
 )
 
+// CPUInputPUTError carries only owning-boundary diagnostic facts from a failed
+// one-shot PUT, after its body/response/file cleanup. These facts do not classify
+// the error or establish delivery/commit. Unwrap preserves every original cause;
+// callers must never log those causes, which may contain capabilities or paths.
+// EOFQualified may coexist with an independently fatal FileCloseError.
+type CPUInputPUTError struct {
+	DoError            bool
+	EOFQualified       bool
+	SourceError        bool
+	FileCloseError     bool
+	ResponseCloseError bool
+	cause              error
+}
+
+func (e *CPUInputPUTError) Error() string { return "CPU input API operation failed" }
+func (e *CPUInputPUTError) Unwrap() error { return e.cause }
+
 // CPUInputPUTEOFError marks an incomplete PUT reply only after the complete
 // authorized source was consumed without a local read failure, and Do's error
 // tree contained only EOF/UnexpectedEOF leaves. It proves neither remote cause

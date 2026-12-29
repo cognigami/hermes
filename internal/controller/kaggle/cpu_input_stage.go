@@ -203,11 +203,15 @@ func (p *CPUHTTP) stageCPUInput(ctx context.Context, plan StagePlan) (result Sta
 			var networkError net.Error
 			timedOut := errors.As(putErr, &networkError) && networkError.Timeout()
 			contextError := ctx.Err()
-			log.Printf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=%t canceled=%t deadline_exceeded=%t context_canceled=%t context_deadline_exceeded=%t",
+			log.Printf("operation=input_upload_put http_response_received=%t http_status=%d source_bytes_read=%d source_bytes_expected=%d net_error_timeout=%t canceled=%t deadline_exceeded=%t context_canceled=%t context_deadline_exceeded=%t do_error=%t eof_qualified=%t source_error=%t file_close_error=%t response_close_error=%t",
 				put.Status != 0, put.Status, put.BytesRead, file.Artifact.Size, timedOut,
 				errors.Is(putErr, context.Canceled), errors.Is(putErr, context.DeadlineExceeded),
-				contextError == context.Canceled, contextError == context.DeadlineExceeded)
-			return result, cpuInputUnknown(&cpuInputHTTPError{cause: putErr})
+				contextError == context.Canceled, contextError == context.DeadlineExceeded,
+				put.DoError, put.EOFQualified, put.SourceError, put.FileCloseError, put.ResponseCloseError)
+			return result, cpuInputUnknown(&CPUInputPUTError{
+				DoError: put.DoError, EOFQualified: put.EOFQualified, SourceError: put.SourceError,
+				FileCloseError: put.FileCloseError, ResponseCloseError: put.ResponseCloseError, cause: putErr,
+			})
 		}
 		if (put.Status != 200 && put.Status != 201) || put.BytesRead != file.Artifact.Size {
 			return result, ErrCPUInputUnresolved

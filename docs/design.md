@@ -957,10 +957,32 @@ the catalog file; a response arriving before the authorized bytes were consumed 
 PUT completion requires HTTP 200/201, all authorized source bytes consumed and no error, including
 independent cleanup failures. It does not establish dataset readiness. A failed one-shot PUT emits
 one static-format numeric/boolean diagnostic: response presence/status, local source bytes consumed,
-expected bytes, typed timeout/cancellation/deadline flags and the original context state. Local
-consumption is not network delivery or server commitment. No error text, target, token, filename,
-headers or response body is logged; diagnostic flags never change classification or checkpoint
-policy. Unresolved checkpoint replay makes no new PUT and emits no duplicate PUT diagnostic.
+expected bytes, typed timeout/cancellation/deadline flags and the original context state. Its
+`do_error`, `eof_qualified`, `source_error`, `file_close_error` and `response_close_error` booleans
+are recorded directly at the owning boundaries, after joined request-body and response/file cleanup.
+EOF qualification can coexist with a later independent file-close failure; it does not make that
+sibling operational. A transparent sanitized PUT error carries those five facts without changing
+its original cause tree or classification.
+
+The ordinary managed finish emits one additional `operation=input_upload_put_finish` event only
+for that fresh failed PUT, after its transaction cleanup. It attributes the original claimed
+`owner_id` (only `managed-` plus 64 lowercase hex digits, otherwise static `invalid`) and numeric
+`operation_revision`, repeats the five owning facts, and reports `put_expected_cause`,
+`finish_committed`, `expected_cause`, `service_pending`, `canceled` and `context_canceled` booleans.
+`put_expected_cause` describes the original operation error; `expected_cause` describes the whole
+returned error including finish failures. False can mean a known fatal local origin or an
+unclassified origin, not a diagnosed remote cause. `service_pending` is the existing committed
+operational-error disposition, not a new retry policy. `finish_committed:false` means commit was
+not positively confirmed; it proves neither rollback nor absence of remote effects. Finish
+cancellation facts are sampled at return. The finish event is independently attributable; the
+stage-only line has no owner identity, and concurrent log order/cancellation does not prove which
+worker initiated shutdown. Neither event is persisted as another authority or replayed from a
+checkpoint.
+
+Local consumption is not network delivery or server commitment. No error text, target, token,
+filename, headers, response body or dynamic type payload is logged; diagnostic facts never change
+classification or checkpoint policy. Unresolved checkpoint replay makes no new PUT and emits
+neither a duplicate PUT diagnostic nor a PUT-finish diagnostic.
 A PUT `Do` failure whose entire error tree consists only of EOF/UnexpectedEOF is an operational
 incomplete reply only after the full authorized source was consumed without a local read failure.
 The request-body guard records local failures independently of what `Do` returns, including an

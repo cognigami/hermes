@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/controller/kaggle"
+	"log"
+	"strings"
 	"time"
 )
 
@@ -134,7 +136,27 @@ func (c *Controller) managedFinishAtomic(ctx context.Context, claimed ManagedSes
 	return c.managedFinishTx(ctx, claimed, change, operationError, true)
 }
 
-func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession, change func(*sql.Tx, *ManagedSession) error, operationError error, rollbackChange bool) (ManagedSession, error) {
+func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession, change func(*sql.Tx, *ManagedSession) error, operationError error, rollbackChange bool) (result ManagedSession, resultErr error) {
+	finishCommitted := false
+	var putFailure *kaggle.CPUInputPUTError
+	if errors.As(operationError, &putFailure) {
+		putExpected := managedCPUExpectedCause(operationError)
+		// Attribute only the original claim, never a provider proposal. Invalid
+		// metadata must not turn this bounded diagnostic into a text/URL sink.
+		ownerID := "invalid"
+		if digest, ok := strings.CutPrefix(claimed.ID, "managed-"); ok && ingressDigest(digest) {
+			ownerID = claimed.ID
+		}
+		// Registered before transaction cleanup so this observes its final
+		// result. False means commit was NOT confirmed, not rollback/no-effect.
+		defer func() {
+			log.Printf("operation=input_upload_put_finish owner_id=%s operation_revision=%d do_error=%t eof_qualified=%t source_error=%t file_close_error=%t response_close_error=%t put_expected_cause=%t finish_committed=%t expected_cause=%t service_pending=%t canceled=%t context_canceled=%t",
+				ownerID, claimed.OperationRevision, putFailure.DoError, putFailure.EOFQualified,
+				putFailure.SourceError, putFailure.FileCloseError, putFailure.ResponseCloseError,
+				putExpected, finishCommitted, managedCPUExpectedCause(resultErr), managedCPUCommittedPending(resultErr),
+				errors.Is(resultErr, context.Canceled), ctx.Err() == context.Canceled)
+		}()
+	}
 	// Caller retains the existing lifetime WG until this short metadata commit
 	// ends. Cancellation cannot erase an ambiguous external side effect.
 	tx, e := c.db.BeginTx(context.WithoutCancel(ctx), nil)
@@ -197,6 +219,7 @@ func (c *Controller) managedFinishTx(ctx context.Context, claimed ManagedSession
 	if e = tx.Commit(); e != nil {
 		return owner, errors.Join(operationError, e)
 	}
+	finishCommitted = true
 	if operationError != nil && !rejected && managedCPUExpectedCause(operationError) {
 		return owner, &managedOperationError{cause: operationError}
 	}

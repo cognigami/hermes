@@ -38,6 +38,8 @@ func TestCPUInputPUTFailureOrigins(t *testing.T) {
 		sourceErr     error
 		shortFile     bool
 		partial       bool
+		noRead        bool
+		empty         bool
 		closeFile     bool
 		responseClose error
 		status        int
@@ -46,6 +48,10 @@ func TestCPUInputPUTFailureOrigins(t *testing.T) {
 	}{
 		{name: "full-EOF", doErr: io.EOF, wantEOF: true},
 		{name: "full-UnexpectedEOF", doErr: io.ErrUnexpectedEOF, wantEOF: true},
+		{name: "empty-source-EOF", doErr: io.EOF, empty: true, wantEOF: true},
+		{name: "zero-consumed-generic-Do-error", doErr: independent, noRead: true},
+		{name: "partial-generic-Do-error", doErr: independent, partial: true},
+		{name: "full-generic-Do-error", doErr: independent},
 		{name: "EOF-joined-unknown", doErr: errors.Join(io.EOF, independent)},
 		{name: "EOF-joined-cancellation", doErr: errors.Join(io.EOF, context.Canceled)},
 		{name: "partial-EOF", doErr: io.EOF, partial: true},
@@ -61,7 +67,10 @@ func TestCPUInputPUTFailureOrigins(t *testing.T) {
 		{name: "success", status: 201},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			const payload = "verified synthetic source"
+			payload := "verified synthetic source"
+			if tc.empty {
+				payload = ""
+			}
 			file, artifact := cpuPUTFile(t, payload)
 			if scratch != "" && !strings.HasPrefix(file.Name(), scratch+string(os.PathSeparator)) {
 				t.Fatal("synthetic source escaped the explicitly owned scratch root")
@@ -83,7 +92,7 @@ func TestCPUInputPUTFailureOrigins(t *testing.T) {
 				var readErr error
 				if tc.partial {
 					_, readErr = io.CopyN(io.Discard, request.Body, 1)
-				} else {
+				} else if !tc.noRead {
 					_, readErr = io.Copy(io.Discard, request.Body)
 				}
 				if (readErr != nil) != (tc.shortFile || tc.sourceErr != nil) {
@@ -117,8 +126,14 @@ func TestCPUInputPUTFailureOrigins(t *testing.T) {
 			} else if tc.shortFile {
 				wantBytes = 0
 			}
+			if tc.noRead {
+				wantBytes = 0
+			}
 			if result.BytesRead != wantBytes {
 				t.Fatal("source accounting changed")
+			}
+			if result.DoError != (tc.doErr != nil) || result.EOFQualified != tc.wantEOF || result.SourceError != (tc.shortFile || tc.sourceErr != nil) || result.FileCloseError != tc.closeFile || result.ResponseCloseError != (tc.responseClose != nil) {
+				t.Fatal("diagnostic facts lost their owning source/Do/cleanup boundaries")
 			}
 			for _, cause := range []error{tc.doErr, tc.sourceErr, tc.responseClose} {
 				if cause != nil && !errors.Is(err, cause) {

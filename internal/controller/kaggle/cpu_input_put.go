@@ -19,6 +19,13 @@ type cpuInputPUTResult struct {
 	Status     int
 	BytesRead  int64
 	RetryAfter time.Duration
+	// Diagnostic facts are set at their owning boundaries, not inferred from
+	// error text/types. Named-result cleanup updates survive the final return.
+	DoError            bool
+	EOFQualified       bool
+	SourceError        bool
+	FileCloseError     bool
+	ResponseCloseError bool
 }
 
 // putCPUInputBlobOnce takes ownership of one already-authorized immutable
@@ -32,6 +39,7 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	}
 	defer func() {
 		if err := file.Close(); err != nil {
+			result.FileCloseError = true
 			resultErr = errors.Join(resultErr, &CPUInputLocalError{cause: err})
 		}
 	}()
@@ -77,10 +85,13 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	_ = body.Close()
 	result.BytesRead = body.bytesRead()
 	sourceErr := body.sourceError()
+	result.SourceError = sourceErr != nil
 	if err != nil {
+		result.DoError = true
 		// Do can wrap a local request-body error. Only a fully consumed,
 		// source-clean EOF-only failure qualifies as an incomplete reply.
 		if sourceErr == nil && result.BytesRead == artifact.Size && cpuInputOnlyEOF(err) {
+			result.EOFQualified = true
 			err = &CPUInputPUTEOFError{cause: err}
 		}
 		return result, errors.Join(&cpuInputWireError{cause: err}, sourceErr)
@@ -88,6 +99,7 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	resultErr = sourceErr
 	result.Status, result.RetryAfter = response.StatusCode, cpuRetry(response.Header)
 	if err := response.Body.Close(); err != nil {
+		result.ResponseCloseError = true
 		resultErr = errors.Join(resultErr, &CPUInputLocalError{cause: err})
 	}
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
