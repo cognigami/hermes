@@ -89,10 +89,11 @@ func TestNativeControlOnlyCompositionDrainAndReopenPreservesAcceptedPrefix(t *te
 		return control.LiveAssignments == 0 && control.PendingBarriers == 0 && control.UncertainAssignments == 0 && control.IssuancePaused
 	})
 	cancel()
-	if err := <-done; err != nil && !platform.IsPureCancellation(err) {
-		t.Fatal("controlled native shutdown", err)
-	}
+	runErr := <-done
 	joined = true
+	if runErr != nil && !platform.IsPureCancellation(runErr) {
+		t.Fatal("controlled native shutdown", runErr)
+	}
 	inspection := agent.CheckLocalQuiescence(cfg.Root)
 	if inspection.State != "quiescent" || inspection.PendingDelivery != 0 {
 		t.Fatal("native drain did not retain complete quiescent handback", inspection)
@@ -119,10 +120,11 @@ func TestNativeControlOnlyCompositionDrainAndReopenPreservesAcceptedPrefix(t *te
 		return err == nil && status.Accepted == len(submission.Units) && status.Quiescent
 	})
 	cancel()
-	if err := <-done; err != nil && !errors.Is(err, context.Canceled) && !platform.IsPureCancellation(err) {
-		t.Fatal("same-session reopen", err)
-	}
+	runErr = <-done
 	joined = true
+	if runErr != nil && !errors.Is(runErr, context.Canceled) && !platform.IsPureCancellation(runErr) {
+		t.Fatal("same-session reopen", runErr)
+	}
 	var acceptedCandidates, acceptedAttempts, loss int
 	if err := f.c.db.QueryRow("SELECT count(*) FROM candidates WHERE run_id=? AND unit_id='a'", submission.RunID).Scan(&acceptedCandidates); err != nil {
 		t.Fatal(err)
