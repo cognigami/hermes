@@ -153,7 +153,10 @@ func TestSlowLeafHelper(t *testing.T) {
 		}
 		// Use the original serialized cutoff, not an assumed native startup
 		// duration or a renewed parent deadline. Readiness is deliberately late.
-		time.Sleep(time.Until(manifest.Assignment.StopNewUnitsAt))
+		cutoff := manifest.Assignment.StopNewUnitsAt
+		for remaining := time.Until(cutoff); remaining > 0; remaining = time.Until(cutoff) {
+			time.Sleep(remaining)
+		}
 	}
 	if e := contracts.WriteMessage(os.Stdout, contracts.Message{SchemaVersion: 1, Type: "ready"}); e != nil {
 		t.Fatal(e)
