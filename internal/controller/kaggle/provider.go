@@ -1,5 +1,5 @@
-// Package kaggle defines the managed-session provider boundary. Only a local
-// fake native-Darwin provider is admitted; this is not a real Kaggle transport.
+// Package kaggle defines the managed-session provider boundary and implements
+// the real Kaggle CPU transport. The fake native-Darwin provider is test-only.
 package kaggle
 
 import (

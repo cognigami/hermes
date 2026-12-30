@@ -48,6 +48,22 @@ and [move/copy implementation](https://github.com/golang/go/blob/go1.25.5/src/cm
 Old issued agent/scientific artifact digests remain immutable; a new future producer is published
 through normal approved artifact/catalog handling, never by replacing bytes behind an old digest.
 
+`dist/` is ignored generated/local material, not a single interchangeable release directory:
+
+| Path | Role |
+|---|---|
+| `dist/local/hermes`, `hermes-controller`, `hermes-agent` | Normal native operator/client, controller and agent command paths |
+| `dist/local/hermes-synthetic*` | Native synthetic application/validator fixtures |
+| `dist/agent/<target>/`, `dist/controller/<target>/` | Explicit Darwin packages with lifecycle assets and build/checksum metadata |
+| `dist/local/checks/darwin-arm64/`, `dist/checks/linux-amd64/` | Compile-check outputs; Linux agent/application bytes may also have been published as approved artifacts |
+| `dist/service-trial/` | Retained historical service-trial bundles, not current normal command paths |
+| `dist/qualification/` | Retained qualification evidence |
+
+A path identifies its intended role, not the executable image of a running process or the bytes
+issued to an agent/notebook. Current operational ownership and original artifact/catalog digests
+establish those identities separately. Do not infer disuse from age, duplicate filenames or ignored
+status; preserve retained evidence and issued artifact bytes. This classification authorizes no cleanup.
+
 For fast uncached controller feedback, use the documented test-name filter:
 
 ```sh
