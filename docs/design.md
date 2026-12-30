@@ -994,7 +994,35 @@ cause is `context.Canceled`; public error text stays sanitized and structured ca
 A committed unresolved owner may therefore keep
 the CPU service alive without treating the upload as complete, granting replay, probing an unknown
 upload, releasing its ownership or asserting a network root cause. Unmarked EOF and arbitrary
-`Do`/`net.Error` wrappers do not acquire that qualified origin.
+`Do`/`net.Error` wrappers do not acquire that qualified EOF origin.
+
+The normal command constructs its CPU client through `kaggle.NewCPUHTTPClient`, which privately
+owns a fresh standard transport and internally parsed PEM roots. Its TLS1.3, HTTP1/empty-ALPN,
+no-proxy/no-custom-dial profile and configured positive client timeout are unchanged. The mutable
+transport/TLS configuration and alternate-protocol registration are not exposed. General explicit
+`CPUHTTPConfig.Client` implementations keep the conservative policy; replacing or decorating the
+actual RoundTripper loses construction qualification even if it returns a buried private origin.
+Only this constructed standard transport can attach a private intermediate operation origin to
+an actual PUT `RoundTrip` failure with no response, exact helper-owned body binding and a live,
+untraced request context. That intermediate origin is not globally operational.
+
+The PUT helper separately qualifies a non-EOF operation origin only for a nonempty artifact whose
+entire authorized source was consumed cleanly, its exact fresh body/ContentLength binding with
+no caller GetBody/Cancel/auth/jar/redirect callback, no returned response, live original context
+and no inherited `httptrace.ClientTrace`. It joins body reads and closes the owned file before
+promoting only the isolated original transport-error branch. Independent file/response-close,
+source, checkpoint, metadata, rejected/stale proposal, SQL, Commit and unknown outer siblings
+remain fatal. Zero-byte inputs acquire no new untyped-transport qualification; existing EOF and
+cancellation policy is unchanged. Inherited tracing is preserved, not stripped, and arbitrary
+caller cancellation causes are not relabeled. A timed standard client may add its own internal
+Cancel/deadline context; its cleanup cancellation is not cancellation of the original bound context.
+
+This is a deliberately qualified **operation-origin uncertainty** contract, not a leaf whitelist,
+network-root-cause attribution, assertion of delivery/commit or claim that remote protocol errors
+are transient. A positively accepted and committed managed finish is still required for the service
+to continue. The original incomplete checkpoint, held ownership/resources, attempts, clocks and
+source pins remain unchanged; a later claim makes no Start/PUT/Create/probe. No global service
+error catch, new operating/degraded mode, watchdog or lifecycle policy is introduced.
 Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
 privacy and version presence plus raw status without turning omissions/defaults into observations.
 Input Start/Create and read-only inspection HTTP response decoding uses the existing remote-read

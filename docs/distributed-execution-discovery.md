@@ -1245,8 +1245,13 @@ identity. Consequently a clean full-source incomplete remote reply need not reac
 EOF. This establishes a real supported-transport counterexample, not the cause of either old
 incident. Neither full local byte consumption nor the sanitized error mask identifies a leaf.
 No parser-message/type-name matching or blanket Do/netURL/unresolved classification was added;
-unknown PUT leaves remain fatal under the existing contract. Any broader transport-origin
-policy requires an explicit contract decision, not inference from this fixture.
+unknown PUT leaves remained fatal at that initial characterization. The subsequent explicit
+design review selected a construction/operation-origin contract instead of trying to infer an
+unavailable typed truncation identity: privately owned PEM-based standard transport, exact nonempty
+helper-body binding, no inherited trace/cancellation cause and clean local cleanup, with every outer
+failure and the accepted/committed owner finish still independently checked. This decision neither
+identifies the earlier incident leaf nor permits general arbitrary-client errors. The current
+[design contract](design.md#cpu-protocol-and-immutable-prepared-source) owns the precise guards.
 
 Separately, actual input HTTP200 Start/Create/inspection empty and short bodies exposed a
 narrow missing remote-read origin. Their correction reuses the existing response reader and

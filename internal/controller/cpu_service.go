@@ -41,6 +41,10 @@ func managedCPUExpectedOrigin(err error, remoteRead bool) bool {
 		// Optional diagnostic size rejection is operational only. Independent
 		// outer read/Close/store siblings still require their own provenance.
 		return true
+	case *kaggle.CPUInputPUTTransportError:
+		// Only the bound PUT owner can promote the private constructed-transport
+		// origin after clean local cleanup. Outer siblings remain independent.
+		return true
 	case *kaggle.CPUInputPUTEOFError:
 		// The PUT owner qualifies full-source, source-clean EOF-only IO.
 		// Independent outer siblings are still checked individually above.

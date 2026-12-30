@@ -32,6 +32,18 @@ type CPUInputPUTEOFError struct{ cause error }
 func (e *CPUInputPUTEOFError) Error() string { return "CPU input upload reply incomplete" }
 func (e *CPUInputPUTEOFError) Unwrap() error { return e.cause }
 
+// CPUInputPUTTransportError marks only a fully consumed, nonempty PUT made by
+// our privately constructed standard transport under a live, untraced context,
+// after clean owned source/file cleanup. It is operation-origin uncertainty,
+// not EOF, a network root cause, remote delivery/commit or replay authority.
+// Independent outer cleanup/checkpoint/metadata/finish causes stay separate.
+type CPUInputPUTTransportError struct{ cause error }
+
+func (e *CPUInputPUTTransportError) Error() string {
+	return "CPU input upload transport outcome unresolved"
+}
+func (e *CPUInputPUTTransportError) Unwrap() error { return e.cause }
+
 var errCPUInputLocalFailure = errors.New("CPU input local operation failed")
 
 // CPUInputLocalError preserves local source, cleanup and checkpoint failures as

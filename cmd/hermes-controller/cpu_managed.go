@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"io"
 	"log"
@@ -286,16 +284,15 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 	if err != nil {
 		return nil, err
 	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(ca) {
-		return nil, errors.New("invalid CPU service CA roots")
-	}
-	authorization, err := cpuServiceAuthorization(cfg.HTTP.AuthorizationFile)
+	client, closeClient, err := kaggle.NewCPUHTTPClient(ca, timeout)
 	if err != nil {
 		return nil, err
 	}
-	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}}
-	client := &http.Client{Transport: transport, Timeout: timeout}
+	authorization, err := cpuServiceAuthorization(cfg.HTTP.AuthorizationFile)
+	if err != nil {
+		closeClient()
+		return nil, err
+	}
 	authorize := func(r *http.Request) error {
 		if r.URL.Scheme != "https" || r.URL.Host != origin.Host {
 			return errors.New("CPU authorization origin mismatch")
@@ -307,7 +304,7 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 	if cfg.HTTP.CapacityRefusalCooldownMillis != 0 {
 		base.CapacityRefusalCooldown, err = cpuServiceDuration(cfg.HTTP.CapacityRefusalCooldownMillis)
 		if err != nil {
-			transport.CloseIdleConnections()
+			closeClient()
 			return nil, err
 		}
 	}
@@ -318,10 +315,10 @@ func prepareCPUManagedService(file string) (*cpuPreparedService, error) {
 		base.QualifiedInput = &inputSnapshot
 	}
 	if _, err = kaggle.NewCPUHTTP(base); err != nil {
-		transport.CloseIdleConnections()
+		closeClient()
 		return nil, err
 	}
-	return &cpuPreparedService{cfg: original, base: base, interval: interval, close: transport.CloseIdleConnections, standingDigest: standingDigest}, nil
+	return &cpuPreparedService{cfg: original, base: base, interval: interval, close: closeClient, standingDigest: standingDigest}, nil
 }
 
 // Bind only metadata already owned by the controller; never reread configuration,

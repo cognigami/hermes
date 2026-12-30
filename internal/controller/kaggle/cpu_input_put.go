@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"time"
@@ -37,10 +38,19 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 	if file == nil {
 		return result, errors.New("input upload requires an owned catalog file")
 	}
+	var ownedFailure *cpuInputWireError
+	var ownedBody *cpuInputBody
+	var transfer http.Client
 	defer func() {
 		if err := file.Close(); err != nil {
 			result.FileCloseError = true
 			resultErr = errors.Join(resultErr, &CPUInputLocalError{cause: err})
+		}
+		// The body guard's deferred Close has already joined all source reads.
+		// Promote only the exact isolated Do branch, AFTER file closure. Any
+		// independent helper/cleanup sibling changes resultErr and blocks this.
+		if ownedFailure != nil && resultErr == ownedFailure && !result.SourceError && !result.FileCloseError && !result.ResponseCloseError && cpuOwnedPUTFailure(ctx, ownedFailure.cause, &transfer, ownedBody) {
+			resultErr = &CPUInputPUTTransportError{cause: ownedFailure}
 		}
 	}()
 	if err := artifact.Validate(); err != nil {
@@ -65,6 +75,7 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 		return result, errors.New("input upload file differs from approved artifact size")
 	}
 	body := &cpuInputBody{source: io.NewSectionReader(file, 0, artifact.Size), expected: artifact.Size}
+	ownedBody = body
 	// Stop late transport reads and join any current read BEFORE file closure.
 	defer body.Close()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, target, body)
@@ -76,9 +87,12 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 		request.Body = http.NoBody // Explicit zero length, not unknown/chunked.
 	}
 	request.Header.Set("Content-Type", artifact.MediaType)
-	transfer := *client
+	transfer = *client
 	transfer.Jar = nil
 	transfer.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	// This fresh helper request, not a caller's request, owns the exact guard.
+	// No auth, GetBody, caller Cancel, jar or redirect hook runs after binding.
+	bound := request.Body == body && request.GetBody == nil && request.Cancel == nil
 	response, err := transfer.Do(request)
 	// Do may return before its request-body goroutine finishes. Own that
 	// boundary rather than releasing the source under a late body read.
@@ -94,7 +108,14 @@ func putCPUInputBlobOnce(ctx context.Context, client *http.Client, target, appro
 			result.EOFQualified = true
 			err = &CPUInputPUTEOFError{cause: err}
 		}
-		return result, errors.Join(&cpuInputWireError{cause: err}, sourceErr)
+		wireError := &cpuInputWireError{cause: err}
+		if sourceErr == nil {
+			if bound && response == nil && artifact.Size > 0 && result.BytesRead == artifact.Size && !result.EOFQualified && ctx.Err() == nil && httptrace.ContextClientTrace(ctx) == nil && cpuOwnedPUTFailure(ctx, err, &transfer, body) {
+				ownedFailure = wireError
+			}
+			return result, wireError
+		}
+		return result, errors.Join(wireError, sourceErr)
 	}
 	resultErr = sourceErr
 	result.Status, result.RetryAfter = response.StatusCode, cpuRetry(response.Header)
