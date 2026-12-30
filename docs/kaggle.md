@@ -372,6 +372,8 @@ Failed PUT logs have only static operation and numeric/boolean response/status, 
 
 Recovered started upload without handle or known incomplete PUT remains unresolved: no probe/retry/resume/new upload/dataset/rebind/expanded allowlist. Only an original valid checkpoint proving **all uploads complete before create intent** permits exact-original-namespace read-only readiness inspection after lost create reply. Exact private version1 metadata/history/raw READY/full name-size inventory must pass;404/429/errors/nonready/mismatch remain unresolved. No Start/PUT/Create replay or manufactured create ACK occurs.
 
+A clean incomplete HTTP200 input Start/Create/inspection response remains an operational unresolved owner after its finish commits; it is not a controller-authority failure or positive readiness/acknowledgment. Independent unknown read, local/Close/checkpoint/SQL errors still fail loudly. This changes no replay or inspection permissions above.
+
 Normal finish persists Ready/input and advances staging; only that protected owner/checkpoint/manifest/revision-bound post-stage claim permits source preparation. Input pointer or create ACK alone is insufficient. Original cutoffs/pins stay fixed. Bootstrap still verifies mounted artifact type/size/SHA before numerical execution; metadata READY is not a remote checksum guarantee. No override or automatic-to-supplied switch exists. Activate repaired binaries only at an authorized safe seam; local stop never stops remote execution.
 
 ## Live managed preparation drain and exact-owner recovery

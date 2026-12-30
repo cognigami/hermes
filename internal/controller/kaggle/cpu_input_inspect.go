@@ -100,7 +100,7 @@ func validCPUInputDatasetRequest(owner, slug string) bool {
 func finishCPUInputInspection(response *http.Response, target any) (resultErr error) {
 	defer closeCPUInputResponse(response.Body, &resultErr)
 	var body json.RawMessage
-	decodeErr := contracts.Decode(response.Body, &body)
+	decodeErr := CPUOutputMetadataError(contracts.Decode(cpuResponseReader{Reader: response.Body}, &body))
 	if decodeErr == nil {
 		trimmed := bytes.TrimSpace(body)
 		if len(trimmed) == 0 || trimmed[0] != '{' {

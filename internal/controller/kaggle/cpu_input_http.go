@@ -25,7 +25,7 @@ func (p *CPUHTTP) startCPUInputBlobOnce(ctx context.Context, name string, artifa
 		return cpuBlobUploadResponse{}, &cpuInputHTTPError{cause: err}
 	}
 	defer closeCPUInputResponse(response.Body, &resultErr)
-	result, decodeErr := decodeCPUBlobUploadResponse(response.Body)
+	result, decodeErr := decodeCPUBlobUploadResponse(cpuResponseReader{Reader: response.Body})
 	if response.StatusCode != http.StatusOK {
 		return cpuBlobUploadResponse{}, &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header), bodyError: decodeErr}
 	}
@@ -73,8 +73,10 @@ func closeCPUInputResponse(body io.Closer, resultErr *error) {
 func decodeCPUInputDatasetCreateResponse(reader io.Reader) (cpuDatasetCreateResponse, error) {
 	var response cpuDatasetCreateResponse
 	var body json.RawMessage
+	// Only the first decode consumes a remote response. Later decoding and
+	// field checks operate on local bytes and retain semantic-error origins.
 	if err := contracts.Decode(reader, &body); err != nil {
-		return response, &cpuInputHTTPError{cause: err}
+		return response, &cpuInputHTTPError{cause: CPUOutputMetadataError(err)}
 	}
 	if err := contracts.Decode(bytes.NewReader(body), &response); err != nil {
 		return cpuDatasetCreateResponse{}, &cpuInputHTTPError{cause: err}
@@ -120,7 +122,7 @@ func (p *CPUHTTP) createCPUInputDatasetOnce(ctx context.Context, manifest CPUInp
 		return cpuDatasetCreateResponse{}, &cpuInputHTTPError{cause: err}
 	}
 	defer closeCPUInputResponse(response.Body, &resultErr)
-	result, decodeErr := decodeCPUInputDatasetCreateResponse(response.Body)
+	result, decodeErr := decodeCPUInputDatasetCreateResponse(cpuResponseReader{Reader: response.Body})
 	if response.StatusCode != http.StatusOK {
 		return cpuDatasetCreateResponse{}, &CPUHTTPError{Status: response.StatusCode, RetryAfter: cpuRetry(response.Header), bodyError: decodeErr}
 	}

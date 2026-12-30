@@ -997,7 +997,15 @@ upload, releasing its ownership or asserting a network root cause. Unmarked EOF 
 `Do`/`net.Error` wrappers do not acquire that qualified origin.
 Read-only dataset metadata/status and exact-version file-page helpers preserve optional identity,
 privacy and version presence plus raw status without turning omissions/defaults into observations.
-They fetch one bounded page/request, retain independent response-close failures and never infer
+Input Start/Create and read-only inspection HTTP response decoding uses the existing remote-read
+origin: an empty/incomplete response with direct EOF/UnexpectedEOF is operational, including on
+HTTP200. Actual response-body read errors retain their structured causes; an unknown joined read
+cause is not made operational by the marker. Semantic JSON, size/identity checks and independent
+local, response-close, checkpoint and metadata failures retain their existing classification. Only
+the remote decode is marked, not subsequent decoding of retained local JSON bytes. A lost Start
+reply still permits no replay/probe; a lost Create reply still permits only the original qualified
+readiness recovery, without fabricating its acknowledgment.
+The inspection helpers fetch one bounded page/request, retain independent response-close failures and never infer
 READY, follow cursors automatically or select a file version from current/latest metadata. The operator/service configuration selects exactly one supplied-input or automatic-input mode.
 Automatic mode supplies only static dataset identity and approved upload origins; its agent comes
 from the existing bootstrap identity. Dynamic upload state/callbacks are never request/config data. A service entry can instead name one

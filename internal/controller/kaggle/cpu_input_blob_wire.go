@@ -46,7 +46,7 @@ func (e *cpuInputWireError) Unwrap() error { return e.cause }
 func decodeCPUBlobUploadResponse(reader io.Reader) (cpuBlobUploadResponse, error) {
 	var response cpuBlobUploadResponse
 	if err := contracts.Decode(reader, &response); err != nil {
-		return cpuBlobUploadResponse{}, &cpuInputWireError{cause: err}
+		return cpuBlobUploadResponse{}, &cpuInputWireError{cause: CPUOutputMetadataError(err)}
 	}
 	// This is only URL syntax validation. The future transport must separately
 	// approve the exact origin before using it, without API auth or cookies.
