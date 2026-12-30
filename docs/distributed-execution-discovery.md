@@ -1209,6 +1209,52 @@ rows. Known new first-issuance pins further restrict future policy; missing lega
 alone is not a per-unit human-approval requirement. Behavioral authority remains in
 [design](design.md#standing-ordinary-interrupted-retry), not this investigation record.
 
+## 25. Loopback input-reply failure boundaries — December 30
+
+A bounded synthetic investigation used real loopback HTTPS and Go1.25.5's ordinary
+`http.Transport`, not a fake RoundTripper, to distinguish remote reply failures from
+source/cleanup and controller-authority errors. All inputs, certificates, SQLite and scratch
+were synthetic and project-local; no provider, live root, scientific data or historical
+capability was accessed. This is not attribution of the earlier masked PUT incidents.
+
+The command constructs a custom TLS1.3 configuration without `ForceAttemptHTTP2`.
+Pinned Go `net/http/transport.go` documents and implements conservative HTTP2 disablement
+for that configuration. Even when the loopback server offered HTTP2, the measured requests
+used HTTP1.1/TLS1.3 with empty negotiated ALPN. A forced HTTP2 stream/GOAWAY fixture would
+therefore not reproduce this command's transport. The library's explicitly supplied-client
+interface is a separate scope; this investigation changed neither negotiation nor dependencies.
+
+After the loopback server positively consumed the complete authorized source, it owned and
+closed the connection after supplying one bounded synthetic reply:
+
+| Reply boundary | Existing PUT qualification/disposition |
+|---|---|
+| No reply bytes, clean close | EOF-qualified, committed operational unresolved owner |
+| Unterminated first status-line prefix | No EOF identity; unclassified/fatal |
+| Complete invalid numeric status token | No EOF identity; unclassified/fatal |
+| Valid status line, incomplete headers | UnexpectedEOF-qualified, committed operational unresolved owner |
+
+All four had no returned HTTP response, no original-context timeout/cancellation, and no
+source/file/response-close failure. The original started/incomplete checkpoint and held owner
+survived; a fresh claim made no Start/PUT/Create/probe or duplicate PUT diagnostic.
+
+Pinned `bufio.Reader.ReadLine` explicitly returns a final unterminated line without EOF
+indication. `net/http.ReadResponse` then rejects an incomplete first-line prefix as malformed
+response data; `badStringError` returns a formatted error without an exported typed parser
+identity. Consequently a clean full-source incomplete remote reply need not reach Hermes as
+EOF. This establishes a real supported-transport counterexample, not the cause of either old
+incident. Neither full local byte consumption nor the sanitized error mask identifies a leaf.
+No parser-message/type-name matching or blanket Do/netURL/unresolved classification was added;
+unknown PUT leaves remain fatal under the existing contract. Any broader transport-origin
+policy requires an explicit contract decision, not inference from this fixture.
+
+Separately, actual input HTTP200 Start/Create/inspection empty and short bodies exposed a
+narrow missing remote-read origin. Their correction reuses the existing response reader and
+direct EOF marker, retaining semantic/size/identity checks, unknown read siblings and independent
+local/Close/checkpoint/SQL failures. Existing original-effect and readiness recovery permissions
+remain unchanged. Current contracts live in [design](design.md#cpu-protocol-and-immutable-prepared-source),
+not in this historical observation.
+
 ## Sources
 
 These Dask links are retained references from the dated investigation, not newly fetched or reverified during relocation.
