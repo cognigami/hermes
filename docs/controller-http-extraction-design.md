@@ -107,16 +107,45 @@ the same underlying error can have different route mappings depending on where i
 | Control/reconciliation | Own mutations and the control-poll read transaction. | Preserve operator/worker routing and existing status mapping. |
 | Worker admission | Expose a narrow query over the existing controller-configured allowlist (`Controller.allowedWorker` today); a concrete controller pointer alone does not expose that private method. Do not maintain a second server allowlist. | Interpret the verified certificate principal before operation dispatch. |
 | Worker budget | Own original native registration/reservation checks and read transaction. Preserve begin/commit versus lookup failure categories, even when their underlying causes have the same type. | Validate the exact query shape; retain 503 for begin/commit failures and 403 for any reservation-lookup failure. |
-| Artifact access | Check original worker/assignment/digest scope and own admission/storage access. Provide the [artifact read-handle contract](controller-boundaries-proposal.md#artifact-read-handle-contract), not a database or store accessor. | Preserve `ServeContent`/ranges, response deadlines, Close-before-Release ordering and cancellation/abort behavior. Never hold SQL across the stream. |
+| Artifact GET | For workers, check original assignment ownership and that the digest is an assigned input/preparation reference. Preserve operator access. Provide the download-only [artifact read-handle contract](controller-boundaries-proposal.md#artifact-read-handle-contract), not a database or store accessor. | Preserve `ServeContent`/ranges, response deadlines, Close-before-Release ordering and cancellation/abort behavior. Never hold SQL across the stream. |
+| Artifact PUT | For workers, check original assignment ownership before existing publication/admission, integrity and output-accounting checks. An output digest need not be an assigned input/preparation reference. Preserve operator publication without worker-assignment binding. | Preserve upload streaming, declared-size handling, cancellation, publication acknowledgment and existing status mapping. Do not apply GET digest-scope checks or the read-handle contract to PUT. |
 | Native job logs | Bind the original assignment and emit observation-only logs, including late batches. No durable logging store or mutation replay. | Authenticate the worker, bound/decode the batch and preserve acknowledgment/error behavior. |
 | Workflow status | Expose the approval-aware read projection; existing `WorkflowStatus` alone does not include the no-server-approval waiting reason. | Supply server-local approval availability and retain registration/status/control distinctions. |
-| Managed status | Reuse existing public terminal/failure/memory status operations rather than exposing their private projection helpers. | Preserve safe errors and strict legacy response shapes. |
+| Managed status | Reuse existing terminal/failure operations. The memory-status operation also needs owner-load versus projection failure categories from one owner load; direct reuse without stage classification is insufficient. Do not export private projection helpers. | Map managed-memory failures by stage before inspecting their causes, preserving the safe wording below and strict legacy response shapes. |
 | Managed logs/archive | Retain exact original owner/source validation, detached snapshots and transfer admission. Keep private checkpoints and capability-bearing data inaccessible to transport. | Use the configured read-only source and preserve response framing, limits, no-store headers, trailers, interruption and abort behavior. |
 
 Finite and preparation routes already call public operations for most metadata work. Their
 remaining transport composition, such as CPU-plan decoding and envelope retrieval, does not
 justify a generic command framework. Outbound provider/cancellation transports stay with their
 current owners even if that leaves `net/http` imports in `controller`.
+
+### Managed-memory failure stages
+
+[`ManagedMemoryStatus`](../internal/controller/managed_memory.go) currently returns errors from
+both owner loading and projection without identifying their stage. In contrast, the existing
+[`managedRoute`](../internal/controller/http.go) maps those stages differently. The extracted
+operation must preserve the cause and classify the stage; transport must select the stage before
+using `errors.Is` on the cause:
+
+| Failure stage | Existing HTTP result to preserve |
+|---|---|
+| Owner load, cause matching `sql.ErrNoRows` | 404, `managed session not found`. |
+| Owner load, other failure | 500, `managed session metadata unavailable`. |
+| Memory projection, any failure including `sql.ErrNoRows` | 500, `managed memory metadata unavailable`. |
+
+Preserve the existing stage-specific static log messages; do not print underlying causes or
+private metadata. A missing finite-export dependency during projection is not a missing owner.
+Use the same loaded owner for projection and stage classification; do not load the owner once
+in transport and again through `ManagedMemoryStatus` merely to recover the distinction. Adapt
+the operation's error result or provide an equivalent narrow entry point without duplicating
+the projection or introducing a global error framework.
+
+Add synthetic wire tests for an absent owner versus an existing owner whose projection dependency
+is missing and yields `sql.ErrNoRows`, asserting both status and safe wording. Keep the existing
+successful/optional-state behavior: an absent optional diagnostic row is `not_collected`, not a
+projection-dependency failure. Verify cause preservation in direct operation tests and review
+that projection uses the same loaded owner without adding fixture-only production hooks. These
+are new verification requirements, not claims about existing tests.
 
 ### Streaming lifetime and error provenance
 
@@ -215,12 +244,14 @@ Proceed only when all of these hold:
 
 Required regression coverage includes:
 
-| Contract | Representative existing coverage to retain |
+| Contract | Existing coverage and required additions |
 |---|---|
 | Replay and durable commit | `commit_crash_test.go`, registration replay and resource-policy tests: pre/post-commit process loss, original outcomes, changed-body conflicts and rollback. |
 | Authentication and safe metadata | `managed_http_test.go`: verified-chain/role checks, private checkpoint exclusion, no payload opens and safe post-close errors. |
 | Workflow approval/status | `workflow_http_test.go`: exact replay bytes, unavailable registration, status/control without approval and no persistence of projected waiting reasons. |
 | Worker-budget reads | `worker_budget_http_test.go`: read-only SQL, original reservation/registration checks, held-connection cancellation and wire mapping. |
+| Managed-memory stages | Retain `managed_memory_test.go` success/role/method coverage; add absent-owner versus missing-projection-dependency wire cases with exact safe wording and operation-level cause preservation tests. Review reuse of the loaded owner. |
+| Artifact GET/PUT scope | Retain transfer/ingress coverage; verify unassigned worker GET is refused while an owning worker can PUT a new output digest, foreign assignment access is refused and operator behavior is unchanged. |
 | Managed logs | `managed_logs_test.go`, `managed_logs_controls_test.go`: exact owner, malformed owner rejected before source IO, Close-error provenance, slow-client cancellation and joined controller shutdown. |
 | Archive transfer | `managed_output_archive_test.go`, `managed_output_archive_contention_test.go`: exact binding, trailers, independent Close failure and cancellation while metadata is contended. |
 | Cross-concern invariants | Existing acceptance/readiness, every-member redundant drain, accounting, capacity-refusal atomic rollback, preparation fencing, validator cancellation/commit and workflow intent recovery coverage. |

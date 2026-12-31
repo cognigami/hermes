@@ -205,9 +205,17 @@ status, request/body bounds, exact outcomes and cancellation behavior. No databa
 
 ### Artifact read-handle contract
 
-Artifact access should be its own subsequent slice. The operation checks the original
-worker/assignment and assigned digest without exposing the store root or database. Its admitted
-read result must provide:
+Artifact access should be its own subsequent slice, with method-specific authorization:
+
+- Worker GET requires original assignment ownership and a digest among that assignment's
+  preparation/input references.
+- Worker PUT requires original assignment ownership and the existing publication/admission,
+  integrity and output-accounting checks. Its new output digest need not be an assigned input
+  or preparation reference; do not apply the GET digest-scope check to publication.
+- Operator GET and PUT retain their current behavior, without worker-assignment binding.
+
+The read-handle contract below applies only to downloads (GET), not publication (PUT). The
+operation must not expose the store root or database. Its admitted read result must provide:
 
 - Content implementing `io.ReadSeeker` and `io.Closer`, the stable content name/digest and
   modification time required by `ServeContent`, and the transfer cancellation context.
