@@ -97,15 +97,17 @@ transport retains mTLS, role, worker admission and certificate/body identity enf
 The [boundary proposal](controller-boundaries-proposal.md#transactions-and-lifetimes-that-must-remain-intact)
 and [design](design.md) describe the transaction/authority invariants that remain intact. SQL and
 private transaction-taking helpers stay beside their owning operations. HTTP must not receive the
-database, store root, `mutate`, or arbitrary-principal transaction callbacks.
+database, store root, `mutate`, or arbitrary-principal transaction callbacks. Preserve failure-stage
+provenance through small operation-specific error categories where required, not a global taxonomy;
+the same underlying error can have different route mappings depending on where it occurred.
 
 | Route family | Controller responsibility before extraction | Transport responsibility |
 |---|---|---|
 | Submission, registration, poll, receipt, candidate, final, resource-stop | Own existing validation, original replay namespace/body/request identity, transaction and commit; return existing outcome bytes where needed. | Authenticate, decode and preserve route-specific response behavior. |
 | Control/reconciliation | Own mutations and the control-poll read transaction. | Preserve operator/worker routing and existing status mapping. |
-| Worker admission | Expose the existing allowed-worker decision narrowly; do not duplicate a mutable allowlist in the server. | Interpret the verified certificate principal before operation dispatch. |
-| Worker budget | Own original native registration/reservation checks and read transaction. Preserve binding-refusal versus metadata-unavailable distinctions. | Validate the exact query shape and retain existing 403/503 mapping. |
-| Artifact access | Check original worker/assignment/digest scope and own admission/storage access. Provide an owned read handle with explicit release ownership, not a database or store accessor. | Preserve `ServeContent`/ranges, response deadlines and cancellation/abort behavior. Never hold SQL across the stream. |
+| Worker admission | Expose a narrow query over the existing controller-configured allowlist (`Controller.allowedWorker` today); a concrete controller pointer alone does not expose that private method. Do not maintain a second server allowlist. | Interpret the verified certificate principal before operation dispatch. |
+| Worker budget | Own original native registration/reservation checks and read transaction. Preserve begin/commit versus lookup failure categories, even when their underlying causes have the same type. | Validate the exact query shape; retain 503 for begin/commit failures and 403 for any reservation-lookup failure. |
+| Artifact access | Check original worker/assignment/digest scope and own admission/storage access. Provide the [artifact read-handle contract](controller-boundaries-proposal.md#artifact-read-handle-contract), not a database or store accessor. | Preserve `ServeContent`/ranges, response deadlines, Close-before-Release ordering and cancellation/abort behavior. Never hold SQL across the stream. |
 | Native job logs | Bind the original assignment and emit observation-only logs, including late batches. No durable logging store or mutation replay. | Authenticate the worker, bound/decode the batch and preserve acknowledgment/error behavior. |
 | Workflow status | Expose the approval-aware read projection; existing `WorkflowStatus` alone does not include the no-server-approval waiting reason. | Supply server-local approval availability and retain registration/status/control distinctions. |
 | Managed status | Reuse existing public terminal/failure/memory status operations rather than exposing their private projection helpers. | Preserve safe errors and strict legacy response shapes. |
@@ -133,11 +135,12 @@ Two non-mechanical dependencies need explicit treatment:
    and its domain tests. Joined independent Close/protocol failures must not become normal timeout
    completion.
 
-An artifact read handle must make file/transfer cleanup ownership explicit and keep admission
-held until response IO returns. HTTP still owns its response-interruption callbacks. Controller
-Close must cancel and join owned transfers before releasing state-root authority. Preserve the
-separate caller-IO and owned metadata-completion contexts; opening or releasing a handle must
-not silently change those transaction/lifetime rules.
+Use the boundary proposal's [artifact read-handle contract](controller-boundaries-proposal.md#artifact-read-handle-contract)
+for seekable content, modification metadata, cancellation, partial acquisition cleanup and the
+separate Close/Release responsibilities. HTTP still owns its response-interruption callbacks.
+Controller Close must cancel and join owned transfers before releasing state-root authority.
+Preserve the separate caller-IO and owned metadata-completion contexts; opening or releasing a
+handle must not silently change those transaction/lifetime rules.
 
 For archives, preserve the original source/publication binding, explicit completion trailer and
 abort on Read/Close/cancellation failure. For logs, preserve bounded NDJSON records and terminal

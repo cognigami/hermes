@@ -20,7 +20,9 @@ independent services, stores or generic subsystem interfaces. Their shared trans
 express required invariants. Package size is a maintenance signal, not evidence that those
 transactions or the one-authority architecture are wrong.
 
-The recommended first implementation scope is steps 1 and a bounded first slice of step 2.
+The client move and operation work should be independently reviewable; the ordering above is
+not a technical dependency. The recommended initial operation slice is submission and receipt,
+not the entire connected exchange.
 The former step 3 is now a [separate inbound-HTTP extraction design](controller-http-extraction-design.md),
 conditional on sufficient operation seams and an explicit test-migration decision. It is outside
 this implementation scope; completing these changes does not automatically select it. A graph-engine
@@ -165,11 +167,13 @@ No new dependency is required.
 Keep the implementation in `internal/controller/`. Add explicit methods around the existing
 transaction-taking helpers rather than exporting the database, `mutate`, or transaction callbacks.
 
-The first slice should cover **submission and connected assignment/report exchange** in `http.go`:
-submit, register, poll, receipt, candidate, final and resource-stop. Each operation owns its existing
+The recommended first slice is **submission and receipt** in `http.go`: one operator mutation
+and one original-assignment-bound worker mutation establish the pattern without also moving
+scheduling or terminal accounting. Migrate registration/poll and the remaining candidate, final
+and resource-stop reports in subsequent independently reviewable slices, followed by
+control/reconciliation and the read-only worker-budget seam. Each operation owns its existing
 validation, replay namespace, transaction and commit; the HTTP branch only adapts the request and
-writes its result. Follow with control/reconciliation and the read-only worker-budget seam as
-separate reviewable slices. Do not bundle workflow/provider restructuring into this work.
+writes its result. Do not bundle workflow/provider restructuring into this work.
 
 Interface rules:
 
@@ -186,18 +190,45 @@ Interface rules:
   uniformity must not silently change replay/wire behavior. Existing typed operations stay typed.
 - Keep SQL and private `*sql.Tx` helpers beside their owning operations. HTTP must not choose
   commit/rollback boundaries. Do not force read-only logs or budget reads through mutation replay.
-- Preserve existing error/status mapping at each route. A global error taxonomy or automatic
-  mapping framework is not part of this change.
-
-Artifact access should be its own subsequent slice. Expose an operation that checks the original
-worker/assignment and assigned digest, and an admitted read handle with explicit release ownership,
-without exposing the store root or database. HTTP retains `ServeContent`/range behavior, response
-write deadlines and abort semantics; controller operations retain access/admission/authority
-lifetime. Do not stretch a SQL transaction across a response stream.
+- Preserve failure-stage provenance as well as existing error/status mapping. Small
+  operation-specific error categories are appropriate when the same underlying error requires
+  different responses depending on where it occurred. For example, worker-budget transaction
+  begin/commit failures map to 503, while any failure from its reservation lookup maps to 403.
+  The transport maps these categories; operations remain independent of HTTP. Preserve original
+  causes for internal classification without exposing protected causes in responses or logs.
+  Do not infer the stage from error text or underlying cause alone. A global error taxonomy or
+  automatic mapping framework is not part of this change.
 
 **Acceptance:** migrated handlers no longer compose SQL transactions or replay callbacks; direct
 operation tests use the existing small synthetic fixtures, and wire tests retain authentication,
 status, request/body bounds, exact outcomes and cancellation behavior. No database migration.
+
+### Artifact read-handle contract
+
+Artifact access should be its own subsequent slice. The operation checks the original
+worker/assignment and assigned digest without exposing the store root or database. Its admitted
+read result must provide:
+
+- Content implementing `io.ReadSeeker` and `io.Closer`, the stable content name/digest and
+  modification time required by `ServeContent`, and the transfer cancellation context.
+- Separate content Close and idempotent admission Release responsibilities. Close closes the
+  content; Release runs the existing admission/lifetime cleanup, not content closure, and does
+  not guarantee durable metadata release. HTTP calls Release only after response IO and the
+  content Close call have returned. Preserve the current defer ordering: content Close, stop the
+  HTTP-owned interruption callback, then Release.
+- Cleanup owned by the operation on partial acquisition failure: close any opened content and
+  invoke the existing release path for any acquired admission before returning no handle. Keep
+  the existing owned-cleanup/pending-completion rules rather than assuming cleanup succeeded.
+- Unchanged caller-visible treatment of content-Close and admission-release failures. Failed
+  metadata release retains durable reservations/charges under the existing logging/owned-cleanup
+  rules; it is not proof of successful reservation release and must not rewrite an already
+  streamed response.
+
+HTTP retains `ServeContent`/range behavior, response write deadlines and abort semantics;
+controller operations retain access/admission/authority lifetime. Do not stretch a SQL transaction
+across a response stream or introduce a generic transfer abstraction for this seam. Direct and
+wire tests must cover partial acquisition cleanup, Close-before-Release ordering, repeated
+Release, cancellation and retained durable charges after metadata-release failure.
 
 ### Graph/execution separation — retain local seams
 
@@ -231,7 +262,7 @@ requirements, not a claim that the existing tests alone prove a new extraction c
 | Slice | Preserve/check |
 |---|---|
 | Shared client | HTTPS/mTLS configuration; strict bounded metadata decoding and bounded HTTP error bodies; unchanged caller-owned streaming limits/cancellation/Close handling; joined error provenance and agent retry refusal after independent Close failure; affected agent/CLI tests and controller integration fixtures. |
-| Metadata operation seams | Existing resource-policy operation/HTTP tests as the pattern; original principal/body/request replay, changed-body conflict, lost committed reply, pre-commit rollback, empty-poll behavior and historical registration replay. Add direct tests for each newly owned operation. |
+| Metadata operation seams | Existing resource-policy operation/HTTP tests as the pattern; original principal/body/request replay, changed-body conflict, lost committed reply, pre-commit rollback, empty-poll behavior and historical registration replay. Add direct tests for each newly owned operation, including failure-stage categories with the same underlying cause type. |
 | Ownership and acceptance | First-valid acceptance, readiness propagation, retained candidates, every-member redundant drain, and unchanged ownership/attempt/resource accounting under replay and cancellation. |
 | Transfers and observations | Worker-budget original-reservation checks, artifact scope, ingress cancellation/admission, job-log binding/no authority mutation, managed log/archive close/trailer and shutdown joins. |
 | Cross-concern regression | Capacity-refusal atomic rollback, managed preparation fencing, validator cancellation/commit behavior and workflow intent recovery remain unchanged. |
