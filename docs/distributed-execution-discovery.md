@@ -1060,9 +1060,12 @@ reported **PASS**, with retained state at
 
 The helper bounds preparation to 15 seconds, exercise to 180 seconds and cleanup to 30 seconds;
 no additional measured wall-clock or production latency claim is made. The disposable operator
-retry wrapper refused a start after 10:25 p.m. Eastern and was removed after success. Test state
-and historical bundles remain preserved; no active test service is retained by the successful
-fixture. This is native `darwin/amd64` leaf-service evidence on this Mac only. It does not qualify
+retry wrapper refused a start after 10:25 p.m. Eastern and was removed after success. At trial
+completion, test state and historical bundles were preserved; no active test service was retained
+by the successful fixture. The bundle paths above are historical identifiers, not an ongoing
+requirement to retain unused local binary exports; current output retention is described in
+[development](development.md#operationally-configured-build-paths). This is native `darwin/amd64`
+leaf-service evidence on this Mac only. It does not qualify
 agent crash/uncertain-journal recovery, reboot/login startup, arm64 execution, physical LAN,
 arbitrary descendants/hard quotas, scientific workloads or cloud behavior. Deployment contracts
 and current remaining target limitations live in `deployment.md` and `design.md`.

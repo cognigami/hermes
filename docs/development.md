@@ -48,21 +48,32 @@ and [move/copy implementation](https://github.com/golang/go/blob/go1.25.5/src/cm
 Old issued agent/scientific artifact digests remain immutable; a new future producer is published
 through normal approved artifact/catalog handling, never by replacing bytes behind an old digest.
 
-`dist/` is ignored generated/local material, not a single interchangeable release directory:
+`dist/` is ignored generated/local material, not a single interchangeable release directory.
+Build recipes may produce these paths; their documentation is not a requirement to retain every output:
 
 | Path | Role |
 |---|---|
 | `dist/local/hermes`, `hermes-controller`, `hermes-agent` | Normal native operator/client, controller and agent command paths |
-| `dist/local/hermes-synthetic*` | Native synthetic application/validator fixtures |
-| `dist/agent/<target>/`, `dist/controller/<target>/` | Explicit Darwin packages with lifecycle assets and build/checksum metadata |
-| `dist/local/checks/darwin-arm64/`, `dist/checks/linux-amd64/` | Compile-check outputs; Linux agent/application bytes may also have been published as approved artifacts |
-| `dist/service-trial/` | Retained historical service-trial bundles, not current normal command paths |
-| `dist/qualification/` | Retained qualification evidence |
+| `dist/local/hermes-synthetic*` | Rebuildable native synthetic application/validator fixtures |
+| `dist/agent/<target>/`, `dist/controller/<target>/` | Explicit Darwin package exports with lifecycle assets and build/checksum metadata |
+| `dist/local/checks/darwin-arm64/`, `dist/checks/linux-amd64/` | Compile-check outputs; an individual output may also be an approved operational artifact |
+| `dist/service-trial/` | Historical trial exports, not current normal command paths or a qualified rollback release |
+| `dist/qualification/` | Small retained qualification evidence |
+
+After the approved unused-output cleanup, the retained files are the three normal native commands,
+`dist/checks/linux-amd64/hermes-agent` (the operational owner's pinned future Kaggle worker), and the
+qualification JSON. Old Darwin package exports, all three historical trial bundles, ARM check outputs,
+native/Linux synthetic binaries and `platform.test` are intentionally absent. Source fixtures,
+packaging assets and recipes remain available; do not recreate deleted outputs merely to restore an
+old full-directory hash baseline. Build them only for a selected development or operational need.
 
 A path identifies its intended role, not the executable image of a running process or the bytes
 issued to an agent/notebook. Current operational ownership and original artifact/catalog digests
-establish those identities separately. Do not infer disuse from age, duplicate filenames or ignored
-status; preserve retained evidence and issued artifact bytes. This classification authorizes no cleanup.
+establish those identities separately. Preserve current/recoverable dependencies and issued artifact
+stores. Unused local exports may be removed within an explicit operator-approved scope without
+archiving duplicate binaries merely because they were historical. Age, duplicate filenames and ignored
+status alone do not establish disuse. Deleting an unused export does not authorize deleting installed
+state, credentials, live/recoverable roots or canonical artifact bytes.
 
 For fast uncached controller feedback, use the documented test-name filter:
 
@@ -117,7 +128,7 @@ Infrastructure builds are cgo-free. Controller SQLite uses `modernc.org/sqlite v
 | `testdata/` | Supplied synthetic manifests and numerical-workflow fixtures |
 | `docs/` | Current subject guides and explicitly historical references |
 
-Tests generally live beside the owning package. Keep SQL close to the operation that owns its transaction, provider details in the Kaggle adapter, and application calculation/selection outside Hermes. Agent-backed finite mode reuses the agent's execution/result contracts rather than maintaining another runner. Build outputs and retained qualification material under `dist/` are not source documentation or disposable cleanup targets.
+Tests generally live beside the owning package. Keep SQL close to the operation that owns its transaction, provider details in the Kaggle adapter, and application calculation/selection outside Hermes. Agent-backed finite mode reuses the agent's execution/result contracts rather than maintaining another runner. Build outputs and retained qualification material under `dist/` are not source documentation or blanket cleanup targets; use the exact output-role and dependency scope above.
 
 Resource-policy adapters call `Controller.ResourcePolicy` and `Controller.UpdateResourcePolicy`
 (`internal/controller/resource_policy_ops.go`). These operations own policy-read transactions and
@@ -138,7 +149,7 @@ just build-controller darwin amd64
 
 Both target arguments are mandatory; only `darwin/amd64` and `darwin/arm64` package targets are accepted. Output is under `dist/agent/<goos>-<goarch>/` or `dist/controller/<goos>-<goarch>/`, with executable, lifecycle assets, `build-info.txt` and `SHA256SUMS`. Builds pin `CGO_ENABLED=0`, `GOAMD64=v1`, `GOARM64=v8.0`. Optional `HERMES_VERSION` defaults to `dev` and accepts only letters, digits, `.`, `_`, `+`, `-`; build metadata retains VCS revision/dirty state.
 
-These recipes produce artifacts, not deployment qualification. They can replace their output directories' known package files; preserve historical packages and obtain any required build/activation coordination before refreshing operational artifacts. Installation, credentials and lifecycle belong in [deployment](deployment.md).
+These recipes produce artifacts, not deployment qualification. They can replace their output directories' known package files; preserve operationally needed packages and obtain any required build/activation coordination before refreshing operational artifacts. Unused package exports need not be kept after explicit scoped retirement. Installation, credentials and lifecycle belong in [deployment](deployment.md).
 
 ### Darwin/arm64 compile-only development check
 

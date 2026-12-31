@@ -1277,8 +1277,10 @@ The project pins Go 1.25.5 and cgo-disabled infrastructure builds. Current ISA s
 `GOAMD64=v1` and `GOARM64=v8.0`. Recipes use the build machine's toolchain without running
 foreign programs; they do not prove destination compatibility or require a compiler/`just` on
 agent hosts. Persistent Windows and other unimplemented targets remain deferred, not implicit
-package-builder promises. Preserve historical packages until an explicitly selected rebuild and
-qualification; source changes and development compilation do not update those retained packages.
+package-builder promises. Preserve operationally needed packages and issued artifact identities;
+unused local package/check/trial exports may be retired within an explicit operator-approved scope
+without retaining duplicate binaries as historical evidence. Source changes and development
+compilation do not update retained packages or qualify their replacements.
 
 Deploy the selected executable using the existing artifact identity/transport mechanism; do not invent a second binary registry. The release identifies its source/version, target and ISA baseline, Go toolchain version and executable digest. Confirm the agent starts on the actual target and reports the expected platform/protocol before admitting it; then qualify process-tree/resource behavior separately. Matching OS/architecture is necessary, not sufficient. Application Python/C++/CUDA dependencies are neither supplied nor certified by compiling the agent.
 
