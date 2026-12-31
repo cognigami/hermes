@@ -2,11 +2,12 @@
 
 Use the normal installed `hermes`, `hermes-controller` and `hermes-agent` commands with approved application artifacts, resource policy, credentials and stable identities. Source-checkout examples below use `dist/local/`; those binaries come from the [development build](development.md) and are not automatically qualified deployment packages.
 
-[Application contracts](application-contracts.md) describe integration. [Kaggle](kaggle.md) adds backend configuration and managed recovery. [Deployment](deployment.md) owns installation/lifecycle and target qualification; [design](design.md) owns behavioral guarantees. Examples are supplied-synthetic usage, not authorization to deploy, access data or run cloud work.
+For the first Python calculation, use [Getting Started](getting-started.md). [Installation](installation.md) owns packages, credentials, and lifecycle; the [project README](../README.md#capabilities-and-evidence) owns tested coverage. [Reference](reference.md) defines commands, configuration, requests, and responses. [Application contracts](application-contracts.md) describe integration; [Kaggle](kaggle.md) adds managed procedures. Examples are supplied-synthetic usage, not authority to deploy, access data, or run cloud work.
 
 ## Contents
 
 - [Start, observe, stop and recover](#operator-start-status-stop-and-recovery)
+- [Resource policy example](#resource-policy-example)
 - [Configuration and transport](#configuration-and-transport)
 - [Logs and progress](#logs-and-progress)
 - [Inspect and repair scheduling](#inspecting-and-repairing-scheduling)
@@ -19,7 +20,7 @@ Use the normal installed `hermes`, `hermes-controller` and `hermes-agent` comman
 ## Operator start, status, stop and recovery
 
 1. **Choose mode and approved limits.** Connected-native work needs matching host/worker/session/runtime identities, resource policy and transport below. Kaggle additionally needs [planning approval and service configuration](kaggle.md). CPU count alone supplies no RAM/storage/session allowance. Check artifact sizes against both `--max-artifact-bytes` and approved ingress/storage reservations.
-2. **Bootstrap the catalog before enabling new Kaggle planning.** Start the controller without its two Kaggle configuration flags. Publish the approved application, agent and inputs with `artifact-put`, retaining returned SHA256/size records. Submit a fixed `contracts.Submission` with stable request/run/unit/package identities. Publication is not runtime approval; submission is not a scientific result.
+2. **Bootstrap the catalog before enabling new Kaggle planning.** Start the controller without its two Kaggle configuration flags. Publish the approved application, agent and inputs with `artifact-put`, retaining returned SHA256/size records. Submit a fixed [Submission](application-contracts.md) with stable request/run/unit/package identities. Publication is not runtime approval; submission is not a scientific result.
 3. **Enable managed execution only if approved.** Stop/join the bootstrap controller through its authorized lifecycle. Restart the **same root** with verified Linux runtime references in planning configuration and explicit service files. New plans require `input_staging`; existing owners may use qualified supplied `input`. These files are startup snapshots, not hot reload. Use standing approval for successive finite batches, not an external plan generator.
 4. **Observe application and owner separately.** `status RUN_ID` reports acceptance/quiescence; `managed-status OWNER_ID` reports managed staging/submission/collection and uncertainty. ACKs, notebook status and logs are not acceptance. See [managed status](kaggle.md#managed-status-and-input-recovery) before intervening.
 5. **For a planned managed controller change, close and drain first.** Use [managed-preparation-handoff](kaggle.md#live-managed-preparation-drain-and-exact-owner-recovery), then separately authorized stop/join/replacement. Confirm the replacement remains closed before explicit resume. A raw SIGTERM is not remote cancellation or proof of old-operation drain. Establish any native/helper quiescence separately.
@@ -54,17 +55,90 @@ dist/local/hermes-controller check-quiescence --root "$STATE_ROOT"
 
 For the managed restart, add `--kaggle-cpu-planning-config "$CPU_PLANNING_JSON"` and `--kaggle-cpu-service-config "$CPU_SERVICE_JSON"` to the controller command. Repeat the service flag for additional approved files. The offline inspector concerns local controller authority/owned children, not Kaggle termination, output completeness or external capacity. Never discover/kill another owner's process or inspect a live root as though its lock/children were released.
 
+## Resource policy example
+
+The following is a **complete synthetic startup policy**, not a production allowance or a claim about the reader's host. It models one physical host shared by controller and worker `synthetic-local`, with one `synthetic-local` process profile. Use it only after approving these limits and confirming actual capacity. The same profile can run the supplied synthetic executable or the Python example; runtime and validator identities remain separate configuration.
+
+Save as a protected `resource-policy.json` and pass it to controller `--resource-policy`. That flag reads the **bare policy**, not an update envelope:
+
+```json
+{
+  "schema_version": 1,
+  "revision": 1,
+  "controller_host_id": "synthetic-host",
+  "hosts": [{
+    "host_id": "synthetic-host",
+    "worker_id": "synthetic-local",
+    "limits": {"cpu_milli": 4000, "memory_bytes": 1073741824, "spool_bytes": 268435456},
+    "baseline": {"cpu_milli": 500, "memory_bytes": 134217728, "spool_bytes": 33554432},
+    "max_assignments": 1
+  }],
+  "profiles": [{
+    "id": "synthetic-local",
+    "allocation": {
+      "resources": {"cpu_milli": 1000, "memory_bytes": 134217728, "spool_bytes": 33554432},
+      "exclusive": false,
+      "requires_hard_tree_memory": false
+    },
+    "conservative": true
+  }],
+  "transfer_slots": 1,
+  "validator_slots": 1,
+  "transfer_reservation": {"cpu_milli": 100, "memory_bytes": 4194304, "spool_bytes": 1048576},
+  "validator_reservation": {"cpu_milli": 100, "memory_bytes": 67108864, "spool_bytes": 4194304},
+  "allow_synthetic_backend": false
+}
+```
+
+For an independently authorized change from revision 1 to 2, this **complete update request** adds a second transfer slot within the same illustrative limits. Read `hermes [TLS flags] resource-policy` first; use its actual current revision, not a guessed value:
+
+```json
+{
+  "schema_version": 1,
+  "request_id": "synthetic-policy-update-2",
+  "expected_revision": 1,
+  "policy": {
+    "schema_version": 1,
+    "revision": 2,
+    "controller_host_id": "synthetic-host",
+    "hosts": [{
+      "host_id": "synthetic-host",
+      "worker_id": "synthetic-local",
+      "limits": {"cpu_milli": 4000, "memory_bytes": 1073741824, "spool_bytes": 268435456},
+      "baseline": {"cpu_milli": 500, "memory_bytes": 134217728, "spool_bytes": 33554432},
+      "max_assignments": 1
+    }],
+    "profiles": [{
+      "id": "synthetic-local",
+      "allocation": {
+        "resources": {"cpu_milli": 1000, "memory_bytes": 134217728, "spool_bytes": 33554432},
+        "exclusive": false,
+        "requires_hard_tree_memory": false
+      },
+      "conservative": true
+    }],
+    "transfer_slots": 2,
+    "validator_slots": 1,
+    "transfer_reservation": {"cpu_milli": 100, "memory_bytes": 4194304, "spool_bytes": 1048576},
+    "validator_reservation": {"cpu_milli": 100, "memory_bytes": 67108864, "spool_bytes": 4194304},
+    "allow_synthetic_backend": false
+  }
+}
+```
+
+Submit it with `hermes [TLS flags] resource-policy POLICY_REQUEST.json`. Existing controller-host and host-worker bindings cannot be changed. A lost response replays the identical body and ID; a stale revision requires a fresh read and a separately reviewed request, not an attempt to bypass the check. Issued budgets keep their original pins. An unchanged historical startup policy honors a newer persisted head. See [Resource policy](reference.md#resource-policy) for bounds and update semantics.
+
 ## Configuration and transport
 
-- **Controller:** `--root`, `--listen` (default `127.0.0.1:8443`), `--ca`, `--cert`, `--key`, `--workers` (authorized worker IDs), `--resource-policy`, absolute `--validator`, `--runtime-id`, `--validator-id`, `--profile-id`, repeatable literal `--validator-arg`, and `--max-artifact-bytes`. Defaults are `synthetic-v1`, `synthetic-v1`, `synthetic-local` and a 1 MiB artifact cap; these are not approved production budgets. Empty application IDs fail startup validation.
-- **Connected agent:** `--root`, `--worker`, `--host-id` (defaults to worker), `--session`, absolute `--runtime`, repeatable literal `--runtime-arg`, `--runtime-id`, `--profile-id`, `--url`, `--ca`, `--cert`, `--key`, `--max-artifact-bytes`. Runtime/profile defaults are `synthetic-v1` / `synthetic-local`. The positive artifact cap must be below MaxInt64; increasing it never increases spool/resource approval.
-- **Operator:** global `--url`, `--ca`, `--cert`, `--key` go **before** the subcommand. For example: `hermes [TLS flags] status RUN_ID`.
-- **Arguments:** no shell evaluation. Supply leading-dash literal arguments as `--runtime-arg=-B` or `--validator-arg=-B`. Executable argv stays trusted local configuration, not submitted work.
-- **Transport:** TLS 1.3 with CA-verified mTLS. Certificate common names are `operator` and `worker:<configured-worker-ID>`; server identity must match the URL. No plaintext mode or remote shell exists. Credential rotation/service permissions need their own deployment qualification.
+Provision [trust files and absolute executable paths](installation.md#credentials-and-trust) before starting. The exact [controller](reference.md#hermes-controller), [agent](reference.md#hermes-agent), and [operator](reference.md#hermes) flags live in Reference.
+
+- Put operator global `--url`, `--ca`, `--cert`, and `--key` **before** the subcommand: `hermes [TLS flags] status RUN_ID`. Here `[TLS flags]` is notation to replace, not a literal argument.
+- Supply leading-dash literal arguments as `--runtime-arg=-B` or `--validator-arg=-B`. There is no shell evaluation. Executable argv stays trusted local configuration, not submitted work.
+- Match worker, runtime, validator, and profile IDs across configuration and submitted records. An artifact cap limits individual transfers; it never enlarges spool or resource approval.
 
 Use one agent authority and one approved aggregate budget per physical host, including controller overhead when co-located. Observed CPU/RAM/free disk can restrict approved resources, never enlarge them. Unknown required enforcement blocks admission. Cooperative Go/OpenMP/BLAS thread hints are not hard CPU/RAM quotas or arbitrary-descendant containment.
 
-Worker/session identities persist in the spool. Retained cache, work, output copies and pending write intents remain charged, even after raw ACK. There is no automatic garbage collector. Do not hide old work behind another root/identity or count digest-equal physical copies only once. Native capacity/containment and Linux observation limits are described in [design](design.md#agent-host-and-build-contract) and [deployment](deployment.md).
+Worker/session identities persist in the spool. Retained cache, work, output copies and pending write intents remain charged, even after raw ACK. There is no automatic garbage collector. Do not hide old work behind another root/identity or count digest-equal physical copies only once. Native capacity/containment rules belong in [design](design.md#agent-host-and-build-contract); tested limits belong in the [project README](../README.md#capabilities-and-evidence).
 
 Fresh worker registration requires `total_spool_bytes`, the full retained-ledger snapshot,
 including terminal but unretired data. Explicit zero is valid for an empty ledger; omission/null
@@ -72,13 +146,12 @@ is rejected. An older stored observation without this total cannot admit new con
 finite export. Upgrade/re-register the real original host; do not fabricate zero, clear spool or
 replace identities. Original cached registration/poll outcomes and retained-owner recovery remain
 supported. A retained poll nonce alone proves neither an unresolved outcome nor an empty one:
-`refreshEmptyPoll` can reuse a confirmed-empty request while inventory is unchanged. There is no
-read-only operator request-cache lookup; normal same-root poll replay can return original work.
+a confirmed-empty request may be reused while inventory is unchanged. There is no read-only
+operator request-cache lookup; normal same-root poll replay can return original work.
 
-This is a fresh-admission boundary, not removal of all Kaggle compatibility. Diagnostics mode0
-remains a current default-off option. Fresh notebook software is selected by the approved agent
-artifact/template, while exact old source pins, original preparation/submission rights, collection,
-ACKs and archives remain supported. Notebook rollover does not authorize deleting that history.
+This fresh-admission check does not revoke exact old Kaggle source pins, preparation/submission
+rights, collection, ACKs, or archives. Default-off diagnostics remain supported. Future notebook
+software comes from its approved artifact/template; rollover never licenses deleting old history.
 
 ## Logs and progress
 
@@ -86,7 +159,7 @@ Read the existing protected controller log/service log. Native `job_log` records
 
 Native forwarding requires updated agents but no extra logging flag. With configured CPU services, `--kaggle-log-interval=1h` is the automatic default; `15m` shortens it and `0` disables it. It grants no planning/submission rights. On-demand `managed-logs` is a **fresh upstream observation**, not access to retained controller history. Hermes exposes no retained-log read API.
 
-Logging is best-effort, independent of acceptance. Native queues hold at most 64 text entries plus a 4096-byte partial buffer; batches contain at most 16 entries of 4096 UTF-8 bytes. A 250 ms tick flushes partial text; sends/final flush use a two-second network budget. Overflow/unavailable delivery drops bytes, reporting gaps when possible rather than blocking calculation. Finite agents write attributed batches to inherited stderr; offline exchange has only that local sink.
+Logging is bounded and best-effort, independent of acceptance. Overflow or unavailable delivery drops bytes, reporting gaps when possible rather than blocking calculation. See [job observability](design.md#unified-job-observability) for queue/flush bounds. Finite agents write attributed batches to inherited stderr; offline exchange has only that local sink.
 
 Kaggle observations are bounded snapshots with in-memory prefix suppression, not durable cursors or archival backfill. Restart/eviction may replay; truncation/outages may leave gaps. Read the [Kaggle observation limits](kaggle.md#bounded-exact-owned-kaggle-logs). Protect application text as private content. Upgrade only through separately authorized lifecycle; replacing the controller does not update pinned/running agents.
 
@@ -100,7 +173,9 @@ dist/local/hermes [TLS flags] resource-status HOST_ID
 dist/local/hermes [TLS flags] resource-policy
 ```
 
-These are localized metadata operations, not provider downloads/cancellation or scientific changes. `unit-status` reports spec identity, accepted candidate, **all** outstanding `owners`, charged attempts/effective allowance, validation, missing dependencies, resource floors, approved profile candidates and blockers. Legacy `owner` is only a representative. Fit is not current admission; observations/reservations/capabilities still apply. Candidate history displayed is bounded, but inspection tokens bind the target's full candidate metadata, not payload bytes. A blocker is not a study stop; independent eligible work continues.
+These are localized metadata operations, not provider downloads/cancellation or scientific changes. `unit-status` reports spec identity, accepted candidate, **all** outstanding `owners`, charged attempts/effective allowance, validation, missing dependencies, resource floors, approved profile candidates, and blockers. Legacy `owner` is only a representative. Fit is not current admission; observations/reservations/capabilities still apply. Candidate history is bounded, but inspection tokens bind full candidate metadata, not payload bytes. A blocker is not a study stop; independent eligible work continues. See [command responses](reference.md#command-responses) for omission and truncation fields.
+
+Native `status` and `unit-status` expose acceptance and candidate identity, not Candidate file manifests or numerical payloads. There is no generic operator accepted-result export/artifact-get command. Do not substitute private database/root inspection or managed archive commands for that missing public interface.
 
 ### Unit repair
 
@@ -140,7 +215,7 @@ Ordinary repair rejects accepted work, unresolved owners, retained candidates an
 
 ### Validation and uncertain helper cleanup
 
-`hermes [TLS flags] validation-retry REQUEST.json` is for an exhausted **operationally failed** retained candidate, not rejection. Include original identity/token/reason, exact `candidate_digest` and bounded `grant_attempts`. All relevant owned validator claims need positive cleanup. Candidates with automatic attempts remaining need no manual retry.
+`hermes [TLS flags] validation-retry REQUEST.json` is for an exhausted **operationally failed** retained candidate, not rejection. Use the complete [operator request shape](reference.md#operator-requests): original identity/token/reason, exact `candidate_digest`, and explicit `grant_attempts` of 0 or 1. This is a validator-attempt grant, not permission to recompute the unit. All relevant owned validator claims need positive cleanup. Candidates with automatic attempts remaining need no manual retry.
 
 Only a live owner can record its actual child `Wait`; ordinary metadata contention may delay that positive write, not discard it under a short helper timeout. `started_exit_not_observed` remains charged if proof was lost. Restart, missing PID or expired validator runtime is not exit proof; no operator command clears that uncertainty. A separately approved policy update may add helper slots within host limits while uncertain claims stay charged. Validation remains serial; adapters share those slots.
 
@@ -148,7 +223,7 @@ Only a live owner can record its actual child `Wait`; ordinary metadata contenti
 
 ### Explicit terminal-finite missing-only overlap
 
-This is separate from [automatic demand-blocked recovery](kaggle.md#demand-blocked-recovery-and-redundant-cancellation-requests). After explicit duplicate-computation approval, use ordinary `unit-repair` with fresh original bindings, `grant_attempts:0`, no `minimum`, `require_exclusive:false`, and:
+This is separate from [automatic demand-blocked recovery](kaggle.md#demand-blocked-recovery-and-redundant-cancellation-requests). After explicit duplicate-computation approval, use ordinary `unit-repair` with fresh original bindings, `grant_attempts:0`, no `minimum`, `require_exclusive:false`, and this **object-field fragment**, not a complete request:
 
 ```json
 "terminal_finite_overlap": {
@@ -173,17 +248,17 @@ Omission is authorized only by synchronous authenticated `/v1/reconcile` for the
 
 Execution uses the caller lifetime, actual run/worker drain, owned signals/Wait, real resource/storage failures and independent scientific guards. Input/preparation/grants/exit observation acquire no assignment-relative expiry. HTTP/metadata bounds, the validator's five seconds and short failed-enforcement observation remain operation-specific. **The operator's scheduled drain must actually be delivered**; controller unavailability does not create a fallback expiry. Missing exit proof keeps uncertainty.
 
-Compatible controller/agent upgrades require separate lifecycle authority. Old bounded assignments, replay, digests and controls retain their exact nonzero clocks, even after expiry. Bounded library callers may still supply a complete positive ordered Config triple; partial triples fail. Registered-native finite export remains explicitly bounded. Applications and validators must handle original clock context without weakening scientific rules; see [application contracts](application-contracts.md#assignment-clocks).
+Compatible controller/agent upgrades require separate lifecycle authority. Old bounded assignments, replay, digests and controls retain their exact nonzero clocks, even after expiry. Registered-native finite export remains explicitly bounded. Applications and validators must handle original clock context without weakening scientific rules; see [application contracts](application-contracts.md#assignment-clocks).
 
 ## Drain and native recovery
 
-`control` consumes `contracts.ControlRequest`: stable request ID, target kind (`run`/`worker`), target ID, expected revision, action (`drain`/`resume`) and finite drain termination time. It persists pause/assignment controls before `intent_persisted`; that ACK is **not completed drain**. Use `control-status run:ID` or `control-status worker:ID` for revision/barriers/live work/uncertainty. Unknown targets fail; a known uncontrolled target starts at revision zero.
+Prepare the [run/worker control request](reference.md#operator-requests) with stable request ID, exact target, current revision, action, and finite drain termination time. It persists pause/assignment controls before `intent_persisted`; that ACK is **not completed drain**. Use `control-status run:ID` or `control-status worker:ID` for revision/barriers/live work/uncertainty. Unknown targets fail; a known uncontrolled target starts at revision zero.
 
 Grant/drain serialize on the agent journal. The acknowledged boundary closes later grants; already granted work may finish under the earlier original/operator cutoff. Signals use owned handles and one `Wait`, not PID discovery/adoption. Resume permits future issuance, never reverses an issued drain. Barriers survive restart. Quiescence, raw delivery and final inventory remain distinct; unreachable agents and clock expiry alone do not release ownership.
 
 A marker-free retained receipt reconciles before starting. A preparation/unit-start marker without positive quiescence stays uncertain after restart: retain journals/candidates and refuse new starts. Proven quiescent work republishes results/finals without recomputing an accepted prefix.
 
-`lost-spool` accepts `contracts.LostSpoolResolution` only for **positive exact termination or completed machine shutdown AND irrecoverable spool loss**, bound to original assignment/worker/session with evidence/reason. It is not an overlap override. Reconcile retained candidates/validation first, then record operational data loss and retry only missing units within original allowance. Late old finals cannot refund or rewrite a new owner's accounting; late candidates retain normal validation. Never use lost-spool for retained data.
+Use the [lost-spool request](reference.md#operator-requests) only for **positive exact termination or completed machine shutdown AND irrecoverable spool loss**, bound to original assignment/worker/session with evidence/reason. It is not an overlap override. Reconcile retained candidates/validation first, then record operational data loss and retry only missing units within original allowance. Late old finals cannot refund or rewrite a new owner's accounting; late candidates retain normal validation. Never use lost-spool for retained data.
 
 ## Retained-spool native termination recovery
 
@@ -241,7 +316,7 @@ This mode requires actual registered native Darwin capacity and matching `darwin
 
 ### Runtime approval
 
-Controller `--finite-runtime-config FILE` is strict bounded JSON `{"schema_version":1,"approved_runtimes":[]}`. Empty disables future exports. Up to 64 `contracts.FiniteRuntimeRef` entries supply `runtime`, `goos`, `goarch`, `isa_baseline`, executable `Artifact` and optional support artifacts. Exact compatible descriptors/targets/digest/sizes must already be verified in the catalog. This approves descriptors, not argv or remote execution. No file on restart means no restored future-export approval; old bundles/import/status remain usable. Bootstrap missing bytes without approval, publish, then restart with references.
+Provision the controller's versioned `--finite-runtime-config` approval with already verified catalog descriptors, then the agent's separate `--approved-runtimes` bindings; see [native-agent configuration](reference.md#native-agent-configuration). The controller approves descriptors, not argv or remote execution. An empty approval disables future exports. No file on restart means no restored future-export approval; old bundles/import/status remain usable. Bootstrap missing bytes without approval, publish, then restart with references.
 
 The agent's `--approved-runtimes` file is a strict **array** of `agent.FiniteRuntimeBinding`: exact `reference`, approved absolute executable `argv`, and `support_paths` for every support digest. It is not the controller's versioned envelope. Deployment bytes/target/ISA/digests must match; protect external read-only sources throughout execution. Source bytes outside managed roots are deployment-storage responsibility, not SDK spool; every managed copy is separately charged.
 
@@ -289,8 +364,8 @@ Finite work has no live refill/drain connection. Retained started work without p
 
 ## Workflow continuation
 
-`workflow-register FILE`, `workflow-control FILE` and `workflow-status WORKFLOW_ID` use normal operator TLS and strict versioned registration/control records. Preserve request IDs. Applications supply graphs/settings/decision identities, never executable argv or server approval. See [adapter contracts](application-contracts.md#continuation-adapters).
+`workflow-register FILE`, `workflow-control FILE` and `workflow-status WORKFLOW_ID` use normal operator TLS and strict versioned registration/control records. Preserve request IDs. Applications supply graphs/settings/decision identities, never executable argv or server approval. Every current-stage unit must be canonically accepted before either continuation mode invokes the adapter; an accepted decision alone does not pass this barrier. Execution quiescence is separate. See [adapter contracts](application-contracts.md#continuation-adapters).
 
-Controller `--workflow-adapter-config FILE` requires strict bounded JSON with `schema_version:1`, `contract`, lowercase SHA256 `runtime_digest`, absolute executable `argv`, positive `timeout_millis`, `max_metadata_bytes`, `max_log_bytes`. The trusted side-effect-free leaf adapter's protected runtime copy, scratch and invocations consume controller storage/helper budget; failed partial copies remain charged. Timeout bounds one callback, not workflow lifetime.
+Provision controller `--workflow-adapter-config FILE` through the [application and validator configuration reference](reference.md#application-and-validator-configuration). The trusted side-effect-free leaf adapter's protected runtime copy, scratch, and invocations consume controller storage/helper budget; failed partial copies remain charged. Timeout bounds one callback, not workflow lifetime.
 
 Workflow metadata/status/control routes are always present. Without approval, registration returns 503 and no continuation loop runs. With approval, the controller verifies its private executable copy and continues asynchronously; insufficient capacity waits without consuming callback attempts. Shutdown cancels/joins validators/adapters before authority closes. Accepted-state references, successor request intent and explicit stop persist across restart without manual phase forwarding.

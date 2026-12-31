@@ -1,75 +1,96 @@
-# Ordinary Python study: local synthetic fixture
+# Python/NumPy regression example
 
-`study.py` is an ordinary Python/NumPy calculation, not a Hermes-aware study,
-Kaggle backend or Perry application. NumPy is required; the study contains no
-fallback, installer or interpreter bootstrap. Its optional native Hermes wrappers
-and local integration check are described below.
+The eight rows in `input.csv` fit `y = intercept + beta1*x1 + beta2*x2`. The known coefficients are `[1.5, 2, -0.5]`. `study.py` performs the calculation; optional Hermes wrappers execute and independently validate this one supplied fixture.
 
-Run the supported calculation, validator and native integration checks with
-`just check-python-study`; [development.md](../../docs/development.md#ordinary-python-study-example)
-owns that workflow. The check uses an isolated NumPy environment and keeps it
-alive until the native Hermes test finishes.
+Use [Getting Started](../../docs/getting-started.md) for the single-machine foreground sequence. The [application reference](../../docs/application-contracts.md) defines the wire protocol; this page explains the example's identities and limits.
 
-To run the ordinary study directly from the repository root, with NumPy available:
+## Run the ordinary calculation
+
+With Python and NumPy available, run from the repository root:
 
 ```sh
 python examples/python-study/study.py --input examples/python-study/input.csv --output result.json
 ```
 
-`fit_regression(data)` also accepts an ordered numeric N-by-3 table directly,
-so either notebook code or an application wrapper could call it. No Hermes
-imports, worker protocol, runner choice or Go-agent requirement is involved.
-Optional `agent_adapter.py` wraps the unchanged function for the existing native
-connected-agent protocol. `agent_validator.py` independently checks the known
-fixture using only the standard library, not the NumPy solver. A local Go
-integration fixture exercises these wrappers over real loopback mTLS when
-`HERMES_TEST_PYTHON_STUDY_INTERPRETER` supplies an explicit NumPy-environment
-interpreter; otherwise it skips. The interpreter stays in place, including its
-venv symlink spelling; no copying, discovery or environment construction occurs.
-This is **not** a Kaggle launcher or backend selection, finite-runtime approval,
-physical-host/service qualification, or Perry compatibility claim.
+The output parent directory must exist. Use a fresh output path distinct from every input, including hard-link aliases. The current CLI checks resolved pathname equality; it does **not** detect distinct hard links to the same file. Do not rely on it to protect an aliased input.
 
-The eight synthetic observations fit `y = intercept + beta1*x1 + beta2*x2`.
-They equal `1.5 + 2*x1 - 0.5*x2 + x1*x2/4`. The final interaction term is
-orthogonal to all three design columns, giving independently known coefficients
-`[1.5, 2, -0.5]`, residual sum of squares `1.25`, RMSE `sqrt(5/32)`, and
-`sum((row_index+1)*prediction) = 108`. That last value is a numerical check,
-not a cryptographic checksum. Tests use both absolute and relative tolerances
-of `1e-10`; floating-point output is not required to be bit-identical.
+`fit_regression(data)` accepts an ordered numeric N-by-3 table. `load_csv` requires exactly the header `x1,x2,y`. At least four finite numeric rows and a full-rank design are required. Wrong columns, missing values, NaN/infinity, and rank-deficient predictors fail rather than produce defaults. The CLI writes UTF-8 JSON only after calculation.
 
-## Adapting a real application without rebuilding its old coordinator
+The ordinary study imports no Hermes code. It does not bootstrap an interpreter, install NumPy, choose a backend, or coordinate work.
 
-Keep the ordinary numerical function separate, as this example does. Do not wrap a whole legacy
-resume driver as one Hermes unit: that preserves its historical scans, barriers and manual phase
-forwarding rather than gaining per-result acceptance and independent recovery.
+## Native Hermes wrappers
 
-- Publish authorized immutable inputs/preparation once, retain their returned digest/size records,
-  and expose independently useful atomic units with stable scientific identities. Runtime/profile
-  and execution-attempt changes are not new scientific work.
-- Submit bounded fixed graphs (currently at most 1024 units), using deterministic application
-  continuation for later graphs. A larger study must choose real graph/barrier boundaries; do not
-  blindly truncate it or construct one giant graph that exceeds the contract.
-- Define the runtime binding, application-owned domain validator and explicit compatible resource
-  requirements. This small example is qualified; arbitrary dependencies, real memory failure
-  detection and another application's validator duration are not inferred from it. The current
-  validator child limit is five seconds and operational attempts are bounded; a long collection
-  phase is not evidence that the validator itself exceeds that limit.
-- Routine producer/continuation lookups should consume retained accepted/terminal metadata and
-  pinned decision artifacts. Do not reconstruct completed contexts, enumerate historical output
-  trees or rehash accepted payloads just to decide what to schedule. Read actual dependency data
-  when computation needs it, with ordinary immutable-boundary verification and storage admission.
-- A failed notebook or unit is not a study stop. Keep independent eligible work progressing and
-  distinguish recoverable operational waits from unit/dependency blockers. Only the application's
-  declared policy or operator controls decide a study-level stop; never invent a scientific
-  unavailable result from missing output or infrastructure failure.
+`agent_adapter.py` loads verified inputs during preparation, emits `ready`, and runs one granted unit at a time. It closes a result and candidate manifest, waits for the agent's `published`, and finishes through the standard protocol. It does not create grants or submit work.
 
-[The design](../../docs/design.md) owns these scheduling/identity/acceptance contracts;
-[the operating guide](../../docs/operations.md) owns supported commands and recovery procedures;
-[application contracts](../../docs/application-contracts.md) describes the executable and validator interfaces.
-Application integration must preserve those properties rather than reintroduce another scheduler.
+`agent_validator.py` uses only the Python standard library. It reads the **sibling `input.csv` beside its own source**, binds the pinned unit to that exact fixture, verifies result bytes/identity, and checks analytic expected values. It does not import the NumPy solver or accept arbitrary regression studies.
 
-Input must have exactly the CSV header `x1,x2,y`, at least four finite numeric
-rows and a full-rank design. Missing values, wrong columns, NaN/infinity and
-rank-deficient predictors fail rather than produce default results. The CLI
-writes plain UTF-8 JSON to the explicit output file only after calculation;
-its parent directory must exist. Input/output cannot be the same file.
+### Runtime, argv, and identities
+
+The runtime and validator arguments below are templates, not literal paths. Replace `PYTHON` with an explicit absolute NumPy-environment interpreter and `REPO` with the absolute checkout path. Preserve an interpreter's venv symlink spelling; resolving it may discard the environment context.
+
+| Binding | Exact value or argv |
+|---|---|
+| Runtime | `python-study-v1` |
+| Validator | `python-study-v1` |
+| Operation | `least-squares-v1` |
+| Agent runtime argv | `["PYTHON", "-B", "REPO/examples/python-study/agent_adapter.py"]` |
+| Controller validator argv | `["PYTHON", "-B", "REPO/examples/python-study/agent_validator.py"]` |
+
+Hermes appends `--manifest PATH --output DIR` to the runtime, and `--manifest PATH --root DIR --unit PATH` to the validator. Do not omit the interpreter or `-B`, discover an ambient interpreter on the worker, or copy the executable away from its environment. Keep the validator's sibling CSV available. Approval/configuration is controller- and agent-local; see [application configuration](../../docs/reference.md#application-and-validator-configuration).
+
+The native integration fixture uses these additional names. They are fixture choices, not universal requirements:
+
+| Identity | Fixture value |
+|---|---|
+| Unit | `python-regression` |
+| Submission request | `python-study-submit` |
+| Run | `python-study-run` |
+| Package | `python-study-package` |
+| Resource profile | `synthetic-local` |
+| Worker and physical host binding | `worker` |
+| Agent session | `python-study-session` |
+
+### Input publication and spec identity
+
+1. Publish the exact supplied `input.csv` through `hermes artifact-put`, using operator authentication. Retain its returned `Artifact` object; the public CLI labels it `application/octet-stream`.
+2. Use that object as the unit's sole input. The Go integration fixture declares `text/csv` instead; neither wrapper requires that media type. Do not replace the returned digest or size with illustrative values.
+3. Compute `spec_digest` as SHA256 of the UTF-8 bytes of the literal string `python-study-v1:` followed by the input's lowercase digest, with **no newline**.
+4. Build one unit with that spec, input, operation, runtime, and validator. Use consistent collection representations for immutable replays. Put its exact unit/spec reference in one package, then submit the bounded sealed graph with a stable request ID.
+
+This recipe is fixture-specific. The wrapper rejects a different runtime, operation, input count, or spec recipe. The validator additionally requires the exact supplied CSV digest and byte size and the validator ID `python-study-v1`. The numerical function is reusable; these wrappers are not a general application contract.
+
+### Result and independent expectations
+
+The wrapper writes `SHA256(UTF8(unit_id)) + ".json"` under its private output directory; the candidate manifest adds `.manifest.json` to that filename. The payload is `{unit_id, spec_digest, study}`, where `study` contains:
+
+| Field | Expected value for the supplied fixture |
+|---|---|
+| `rows` | `8` |
+| `coefficients.intercept` | `1.5` |
+| `coefficients.x1` | `2` |
+| `coefficients.x2` | `-0.5` |
+| `residual_sum_squares` | `1.25` |
+| `rmse` | `sqrt(5/32)` |
+| `weighted_prediction_sum` | `108` |
+
+The observations equal `1.5 + 2*x1 - 0.5*x2 + x1*x2/4`. The interaction term is orthogonal to the three design columns, giving those independent expected values. `weighted_prediction_sum` is `sum((row_index+1)*prediction)`, a numerical check, not a cryptographic checksum. Absolute and relative tolerances are both `1e-10`; bit-identical floating-point output is not required.
+
+The candidate declares outcome `complete`, the original unit/spec, and the original assignment ID as both assignment and attempt ID. It declares exactly one result file with its byte digest/size. A well-formed numerical mismatch returns `valid:false` and exits zero; malformed identity, files, or protocol fail operationally.
+
+`published` proves agent-local durability, not receipt or acceptance. Inspect canonical acceptance through `status` and `unit-status`; read quiescence separately. [Getting Started](../../docs/getting-started.md) describes what the public commands expose and the result-retrieval boundary.
+
+## What the local check covers
+
+The supported contributor workflow is `just check-python-study`; see [development](../../docs/development.md#ordinary-python-study-example) for prerequisites. It uses `uv`, pinned NumPy, ordinary calculation/validator checks, and an opt-in native integration test. Its temporary interpreter environment remains alive until the Go child finishes.
+
+The integration fixture exercises real loopback mTLS with controller `Open` and `agent.Run`. It requires the explicit `HERMES_TEST_PYTHON_STUDY_INTERPRETER` interpreter or skips. It is **not** execution of the foreground CLI walkthrough, installed-service or physical-host qualification, Kaggle/finite-runtime approval, or compatibility evidence for another application. See the [coverage table](../../README.md) for project-wide evidence limits.
+
+## Adapt a real application
+
+Keep the numerical function separate. Publish approved immutable inputs once, retain returned artifact identities, and expose independently useful atomic units. Runtime/profile/attempt changes are not new scientific work.
+
+Choose real sealed-graph barriers—at most 1024 units per graph—and a deterministic application adapter for later stages. Both continuation modes wait for canonical acceptance of **every** current-stage unit, not only a decision file. Do not wrap an old resume coordinator as one large unit or recreate historical directory scans and manual phase forwarding.
+
+Provide a domain validator, explicit dependency/runtime bindings, and compatible resource requirements. This fixture does not qualify arbitrary dependencies, memory-failure detection, or another validator's duration. The current validator process limit is five seconds; collection time is not validator runtime.
+
+Use retained accepted/terminal metadata and pinned artifacts for continuation decisions. Read actual dependency payloads when calculation needs them, with normal immutable-boundary checks. Infrastructure failure must not manufacture a scientific unavailable result or stop independent eligible work. The application policy or explicit operator control decides study stop; [operations](../../docs/operations.md) owns recovery procedures.

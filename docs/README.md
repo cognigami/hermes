@@ -1,40 +1,28 @@
-# Hermes
+# Hermes documentation
 
-Hermes executes application-defined computations across native macOS workers and finite Kaggle CPU sessions. A Go controller owns scheduling and durable acceptance; independent agents run application executables and retain results through controller outages. Applications own numerical runtimes, unit meaning, validation and phase decisions.
-
-## Start here
+## Choose a task
 
 | I want to… | Read |
 |---|---|
-| Start, observe, drain or recover work | [Operations](operations.md) |
+| Run the first Python calculation on one machine | [Getting Started](getting-started.md) |
+| Install packages, provision credentials, or manage services | [Installation](installation.md) |
+| Start, observe, drain, or recover work | [Operations](operations.md) |
 | Configure managed Kaggle CPU sessions | [Kaggle](kaggle.md), after the common operator workflow |
-| Integrate an application or continuation adapter | [Application contracts](application-contracts.md) and the [Python example](../examples/python-study/README.md) |
-| Build, test or change Hermes | [Development](development.md) |
-| Install services or assess target readiness | [Deployment and qualification](deployment.md) |
-| Understand why we built rather than adopted | [Why Hermes?](why-hermes.md) |
-| Understand architecture and behavioral guarantees | [Design](design.md) |
-| Understand controller/client boundaries | [Design §14](design.md#14-repository-and-implementation-boundaries) |
-| Understand inbound HTTP ownership | [Design §14](design.md#inbound-http-transport) |
-| Find the boundary-refactoring handoff | [Implementation handoff](boundaries-implementation.md) — normal-output build deferred |
-| Pick up current work | [Implementation plan](implementation-plan.md) |
+| Look up commands, flags, configuration, requests, or responses | [Reference](reference.md) |
+| Integrate an application, validator, or continuation adapter | [Application contracts](application-contracts.md) and the [Python example](../examples/python-study/README.md) |
+| Build, test, or change Hermes | [Development](development.md) |
+| Understand architecture and shared behavioral guarantees | [Design](design.md) |
+| Understand Kaggle lifecycle and recovery contracts | [Kaggle adapter design](kaggle-adapter-design.md) |
+| Understand why Hermes was selected | [Why Hermes?](why-hermes.md) |
+| Check tested environments and evidence limits | [Project README](../README.md#capabilities-and-evidence) |
+| Read significant Hermes decisions and trial observations | [Project history](archive/project-history.md) |
 
-Use the installed commands and supported application interfaces for integration; controller-test overlays and embedded Hermes internals are not application qualification interfaces. A Linux finite worker does not require a Linux controller.
-
-## Capability and qualification
-
-Connected execution, per-unit validation/acceptance, resource admission, retained-result recovery, finite exchange and automatic application continuation are implemented. Managed Kaggle CPU execution includes automatic input staging, submission and exact-version collection; standing approval supports successive finite batches, not refill of a running notebook.
-
-The bounded Intel-Mac service trial and supplied-synthetic Python/Kaggle example passed. Other hosts/LAN, arm64 execution, reboot/login, arbitrary applications, hard containment and real-account successive-session recovery remain outside those qualifications. See [deployment](deployment.md) for the precise evidence boundary. Windows/WSL execution and GPU execution are deferred; live notebook refill is unsupported.
-
-Documentation and successful tests do not authorize deployment, account access, data movement or cloud execution.
+Use supported commands and application interfaces for integration. Controller-test overlays and embedded Hermes internals are not application qualification interfaces. A Linux finite worker does not require a Linux controller.
 
 ## Documentation ownership
 
-Each subject has one current home: design owns contracts; operations and Kaggle own command/configuration usage; application contracts own the integration reference; development owns contributor workflows; deployment owns lifecycle and qualification; the plan owns only proposed work and temporary progress.
+Each subject has one complete normative home. Design owns shared architecture and contracts; the adapter design owns Kaggle-specific behavior. Reference owns command/configuration inputs and outputs; Application Contracts owns application-authored records and executable protocols. Installation, Operations, and Kaggle own their respective procedures. Development owns contributor workflows. The root README owns the concise tested-coverage table.
 
-- [Project instructions](../AGENTS.md): durable agent rules and safety constraints.
-- [Coordination](COORDINATION.md): task delegation, placement, review and integration.
-- [Distributed-execution discovery](distributed-execution-discovery.md): historical investigations, trials and design provenance.
-- [WP05-D compute lessons](wp05d-distributed-compute-lessons.md): historical application failure analysis.
+[Project instructions](../AGENTS.md) and [Coordination](COORDINATION.md) govern agent work. Keep temporary proposals, plans, and review notes in ignored `docs/design/`, not in a tracked engineering-status ledger. Required contracts and unique durable evidence belong in maintained guides or the selective archive. Source control owns ordinary change history.
 
-Historical observations are not current operating instructions. Ordinary change and test history belongs in source control, not in the index or task ledger.
+Historical observations are not current operating instructions. Neither documentation nor passing checks grants operational authority.

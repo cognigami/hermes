@@ -1,6 +1,6 @@
 # Coordinating Hermes implementation
 
-Guidance for a coordinator implementing the [design](design.md) through the [implementation plan](implementation-plan.md). Project instructions and the operator's actual release remain authoritative; a plan is not permission for remote deployment, cloud submissions or application/data changes.
+Guidance for coordinating changes to Hermes. [Project instructions](../AGENTS.md) and the operator's current request remain authoritative; a plan is not permission for deployment, cloud submissions, or application/data changes.
 
 ## 1. Delegate execution; retain context and decisions
 
@@ -12,8 +12,9 @@ Agree shared interfaces first and use exclusive write scopes or serialize change
 The coordinator normally owns launches, shared contracts and authoritative docs;
 delegation does not transfer responsibility for completion or correctness.
 
-Keep temporary status in the implementation plan and durable behavior/decisions
-in the design or relevant subject documentation, not transcripts or the README.
+Keep temporary plans and status in ignored `docs/design/` notes or operator
+coordination. Put durable behavior and decisions in the authoritative subject
+guide. No tracked engineering-status ledger is required.
 
 ## 2. Pi launch and Herdr placement
 
@@ -57,7 +58,7 @@ Continue useful work after sending. If the next dependency is the reply and noth
 | Engineering | Major work is integrated, or a cross-module change needs an architectural check | Simplicity, comprehensibility, ownership, unnecessary dependencies/abstractions and duplicated mechanisms | Requiring architecture for hypothetical needs or reviewing every small metadata edit |
 | Application/domain | An integration changes an application's calculation/result boundary or claims compatibility | Application-owned identities, validation, initialization, dependency/freeze semantics and retained results | Giving infrastructure authority to change scientific rules or access data |
 
-Correctness review should prevent defects compounding without becoming a panel for every edit. One fresh reviewer may cover a small assembled slice; reuse that reviewer for focused follow-up. Distinct review purposes do not require permanently running agents. Core infrastructure work does not need a statistical-finance review merely because Perry is its first consumer.
+Correctness review should prevent defects compounding without becoming a panel for every edit. One fresh reviewer may cover a small assembled slice; reuse that reviewer for focused follow-up. Distinct review purposes do not require permanently running agents. Core infrastructure work does not need an application-domain review merely because a domain-specific application consumes it.
 
 Reviewers are read-only by default, including no mutating lint commands. Supply the exact design/task, changed files, checks, result and execution restrictions. Prefer independent reasoning or an independently checked result over repeating a worker's claims. Findings must identify a concrete defect, consequence and minimum correction.
 
@@ -65,7 +66,7 @@ Evaluate recommendations as evidence, not new requirements. Fix confirmed defect
 
 ## Cross-project contact
 
-Ask the operator before contacting an agent in another project unless that communication is explicitly authorized. A Perry integration in this plan does not authorize directing Perry's active coordinators, inspecting running studies, changing their jobs or contacting other sibling projects. Raise genuine cross-project dependencies without creating routine operator gates for local engineering decisions.
+Ask the operator before contacting an agent in another project unless that communication is explicitly authorized. An integration task does not authorize directing another project's coordinators, inspecting running studies, or changing their jobs. Raise genuine cross-project dependencies without creating routine operator gates for local engineering decisions.
 
 ## 4. Assignment and integration minimum
 
@@ -79,12 +80,12 @@ Every task brief states:
 
 Workers, reviewers and integration use the provided build/lint/test/dependency and VC tools with the [supported workflows](development.md#build-lint-and-test). Documentation-only checks need not rebuild operational binaries.
 
-The coordinator retains context and decisions by updating authoritative subject documentation alongside changes, keeping the plan's short status table current and including necessary decisions in subsequent briefs. Preserve unit identities, first-valid acceptance, automatic recovery and unattended continuation through all handoffs. Resolve routine implementation choices directly; escalate only actual scope/contract changes, licensing choices with project consequences, unavailable required access or unresolved application semantics.
+The coordinator retains context and decisions by updating authoritative subject documentation alongside changes and including necessary decisions in subsequent briefs. Keep temporary progress in ignored notes or operator coordination, not a tracked status table. Preserve unit identities, first-valid acceptance, automatic recovery and unattended continuation through all handoffs. Resolve routine implementation choices directly; escalate only actual scope/contract changes, licensing choices with project consequences, unavailable required access or unresolved application semantics.
 
-Do not silently turn tests into deployment authority. No production run is a smoke-test fixture. Existing Perry procedures are integration references, not permission to operate its machines, datasets or Kaggle account.
+Do not silently turn tests into deployment authority. No production run is a smoke-test fixture. Another application's procedures are integration references, not permission to operate its machines, datasets, or Kaggle account.
 
-## 5. Implementation-plan requirements
+## 5. Working plans and durable documentation
 
-Keep the plan short, using the task-brief fields above for active/proposed slices: scope/exclusions, owners/dependencies, affected modules, acceptance/review checkpoints, blockers and a coordinator start brief. Link subject documentation instead of repeating contracts or qualification matrices. Remove completed slice instructions, test transcripts and obsolete permissions; source control owns ordinary task history. Retain only significant investigations/trial observations in the existing historical references.
+When a task needs a plan, keep it in ignored `docs/design/` and use the task-brief fields above: scope/exclusions, owners/dependencies, affected modules, acceptance/review checkpoints, blockers, and a coordinator start brief. Link authoritative guides instead of repeating contracts or evidence tables. A plan is working material, not a required tracked project document. Source control owns ordinary task history; the selective archive owns significant Hermes evolution and trial observations. Retiring a task note does not release an operational hold.
 
 Revise a slice if a real prerequisite is unresolved. Do not stop unrelated useful work or request approval for every routine engineering decision. Before handing a slice to the next owner, integrate its contracts/docs and report what was actually verified.

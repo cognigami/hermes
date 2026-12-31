@@ -26,11 +26,11 @@ Its [worker model](https://docs.prefect.io/v3/concepts/workers) put Python envir
 
 ## Dagu
 
-Dagu came closest: a native binary, distributed workers, declarative workflows, and little deployment machinery. We tested [v2.27.0](https://github.com/dagucloud/dagu/tree/v2.27.0) on macOS. Parallel execution worked. A brief coordinator restart left the original application processes running.
+Dagu came closest: a native binary, distributed workers, declarative workflows, and little deployment machinery. A bounded macOS trial of [v2.27.0](https://github.com/dagucloud/dagu/tree/v2.27.0) showed parallel execution and retained application processes through a brief coordinator restart.
 
 The harder cases changed the decision. Separate normal and high-memory queues allowed jobs to overlap on the same machine; queue limits did not provide host-wide exclusive admission. In the tested configuration, a longer coordinator outage canceled issued work after its ownership timeout. Validation, first-valid result commitment, and reuse in our trial came from the application fixture, not Dagu's run artifacts.
 
-A Kaggle adapter alone would have been reasonable glue. Adding another admission and execution-lifecycle layer was a different commitment. We would have maintained the difficult part ourselves, inside somebody else's model.
+A Kaggle adapter alone would have been reasonable glue. Adding another admission and execution-lifecycle layer meant maintaining the difficult part inside somebody else's model. Source or test reuse is a separate choice: the evaluated Dagu version carries GPL-3.0-or-later obligations. Optional reuse is not a Hermes dependency.
 
 ## The choice
 
@@ -38,4 +38,4 @@ Hermes owns execution, resource admission, recovery, and durable acceptance. App
 
 Building Hermes was not the cheap option. It made us responsible for the behavior we needed, including the failure paths. We accepted that work rather than split those responsibilities across two runners.
 
-This records a selection decision, not a ranking or a claim that later releases cannot meet these needs. Dask, Airflow, and Prefect received documentary review; Dagu also received a bounded local trial. The [design](design.md) defines Hermes's contracts; [deployment](deployment.md) records what has actually been qualified.
+This records a selection decision, not a ranking or a claim about later releases. Dask, Airflow, and Prefect received documentary review; Dagu also received a bounded local trial. [Project history](archive/project-history.md) preserves significant observations and limits. The [design](design.md) defines current contracts; the [project README](../README.md#capabilities-and-evidence) states tested coverage.
