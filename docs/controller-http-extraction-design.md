@@ -10,7 +10,8 @@ client move or controller-operation work does not automatically select this proj
 [Design](design.md) remains authoritative for implemented behavioral contracts;
 [development](development.md#repository-map) owns the current repository map. This proposal does
 not change either. If implementation is selected, its bounded tasks belong in the
-[implementation plan](implementation-plan.md), not a progress ledger here.
+[boundary coordinator plan](boundaries-implementaion.md), linked from the general
+[implementation handoff](implementation-plan.md), not a progress ledger here.
 
 ## Decision and benefit
 

@@ -259,7 +259,7 @@ These are proposed implementation scopes, not new files created by this analysis
 | Neutral client | Move `internal/agent/client.go` to `internal/controllerclient/client.go`; update client/error references in `internal/agent/agent.go`, `native_recovery.go`, `job_logs.go`, `connected_inputs.go`, `gate.go`, `resource_stop.go` and operator/agent commands. Update affected fixtures under agent/controller, `cmd/` and the staged-workflow example; actual execution imports remain. |
 | Connected operation entry points | Add controller-local connected/submission operation files; adapt `internal/controller/http.go` while preserving its private transaction helpers in `controller.go` and `resource_schedule.go`. Add operation tests and retain wire/fault tests. |
 | Control/read seams | Adapt `control_http.go`, `worker_budget_http.go` and their owning helpers; add controller-local operation methods rather than exposing transactions. Artifact/job-log/managed-projection seams are separate subsequent slices. |
-| Authoritative documentation on implementation | Update design §14 and development's repository map for each implemented boundary; retire implemented proposal sections rather than maintain a competing current architecture here. Sequencing of selected work belongs in the implementation plan, not a second task ledger here. |
+| Authoritative documentation on implementation | Update design §14 and development's repository map for each implemented boundary; retire implemented proposal sections rather than maintain a competing current architecture here. Sequencing and temporary status belong in the [boundary coordinator plan](boundaries-implementaion.md), not a second task ledger here. |
 
 ## Verification and implementation boundaries
 

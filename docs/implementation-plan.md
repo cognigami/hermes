@@ -16,6 +16,11 @@ authority. Historical or completed permissions are not a new operation grant.
 
 ## Current work
 
+The [boundary-refactoring coordinator plan](boundaries-implementaion.md) owns the proposed
+client/operation sequence and conditional HTTP-extraction work, including its temporary status.
+Preparing that plan does not start implementation or authorize operational work; this handoff
+links to it rather than maintaining a second boundary-task ledger.
+
 No engineering implementation, gate, build or cleanup task is active. Full-ledger fresh connected
 admission and the controller-only normal-path build mechanism are delivered; their contracts and
 qualification boundaries are in the authoritative guides above. The operational owner reports
