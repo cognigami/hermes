@@ -131,7 +131,7 @@ func TestDemandNativeApplicationHelper(t *testing.T) {
 
 // CPU A is an inert supplied-input/local-TLS provider fixture, NEVER a running
 // cloud/native application. D and independent healthy E are real native leaves.
-func demandNativeFixture(t *testing.T, mixed bool) (*Controller, fcxTransport, *cmFixture) {
+func demandNativeFixture(t *testing.T, constructors HTTPConstructors, mixed bool) (*Controller, fcxTransport, *cmFixture) {
 	t.Helper()
 	ctx := context.Background()
 	policy := fixtureResourcePolicy([]string{"local"})
@@ -147,7 +147,7 @@ func demandNativeFixture(t *testing.T, mixed bool) (*Controller, fcxTransport, *
 	}
 	cfg.ValidatorArgv = []string{cfg.ValidatorArgv[0], "-test.run=^TestPerryValidatorProcess$", "--", validatorControl}
 	c := ingressOpen(t, cfg)
-	wire := fcxWire(t, c, "local")
+	wire := fcxWire(t, constructors, c, "local")
 	profile := contracts.KaggleCPUProfile{SchemaVersion: 1, ID: "demand-cpu", Revision: 1, Capacity: contracts.ResourceVector{CPUMilli: 4000, MemoryBytes: 2 << 30, SpoolBytes: 256 << 20}, MaxSessionSeconds: 3600, GOARCH: "amd64", ISABaseline: "v1"}
 	inert := []byte("inert supplied Linux runtime; never executed in native demand test")
 	artifact := contracts.Artifact{Digest: contracts.Hash(inert), Size: int64(len(inert)), MediaType: "application/octet-stream"}
@@ -242,10 +242,10 @@ func demandNativeFixture(t *testing.T, mixed bool) (*Controller, fcxTransport, *
 	return c, wire, cpu
 }
 
-func TestDemandNativeFirstValidationCancelsOnlyRedundantAssignment(t *testing.T) {
+func ScenarioDemandNativeFirstValidationCancelsOnlyRedundantAssignment(t *testing.T, constructors HTTPConstructors) {
 	for _, mode := range []string{"A-first", "D-first", "mixed-needed"} {
 		t.Run(mode, func(t *testing.T) {
-			c, wire, cpu := demandNativeFixture(t, mode == "mixed-needed")
+			c, wire, cpu := demandNativeFixture(t, constructors, mode == "mixed-needed")
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			t.Cleanup(cancel)
 			listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})

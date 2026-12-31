@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net"
 	"net/http"
@@ -81,7 +82,7 @@ func (r *runner) fetchInputOnce(ctx context.Context, a contracts.Artifact) error
 		return err
 	}
 	if response.StatusCode != http.StatusOK {
-		failure := &HTTPError{Status: response.StatusCode, Body: "input acquisition denied"}
+		failure := &controllerclient.HTTPError{Status: response.StatusCode, Body: "input acquisition denied"}
 		if closeErr := response.Body.Close(); closeErr != nil {
 			return errors.Join(failure, closeErr)
 		}

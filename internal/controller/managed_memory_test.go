@@ -46,7 +46,7 @@ func memoryDocument(envelope contracts.FiniteBundleEnvelope, sequence int64) con
 	return doc
 }
 
-func TestManagedMemoryExactCachedProjectionRestartAndEvolution(t *testing.T) {
+func ScenarioManagedMemoryExactCachedProjectionRestartAndEvolution(t *testing.T, constructors HTTPConstructors) {
 	f, owner, envelope, _ := memoryCollectionFixture(t, 1)
 	before := encoded(owner)
 	msDue(t, f.c, owner.ID)
@@ -103,7 +103,7 @@ func TestManagedMemoryExactCachedProjectionRestartAndEvolution(t *testing.T) {
 	if err = f.c.db.QueryRow("SELECT manifest FROM managed_sessions WHERE id=?", owner.ID).Scan(&manifest); err != nil || bytes.Contains(manifest, []byte("memory_diagnostics")) || bytes.Contains(before, []byte("memory_diagnostics")) {
 		t.Fatal("legacy owner acquired diagnostic fields", err)
 	}
-	wire := fcpWire(t, f.c.Handler())
+	wire := fcpWire(t, constructors.Plain(f.c))
 	var got ManagedMemoryStatus
 	path := "/v1/managed-sessions/" + owner.ID + "/memory-status"
 	if err = wire.operator.Do(context.Background(), "GET", path, nil, &got); err != nil || got.Validate(owner.ID) != nil || !bytes.Equal(encoded(got), encoded(status)) {

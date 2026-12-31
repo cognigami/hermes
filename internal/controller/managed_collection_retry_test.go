@@ -160,10 +160,10 @@ func TestManagedCollectionPartialCandidateReusesVerifiedBlobAfterRestart(t *test
 	}
 }
 
-func TestManagedCollectionRetainedBlobStillRequiresOriginalScopeAndSize(t *testing.T) {
+func ScenarioManagedCollectionRetainedBlobStillRequiresOriginalScopeAndSize(t *testing.T, constructors HTTPConstructors) {
 	for _, kind := range []string{"size", "path", "member", "catalog_only", "unregistered"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newFiniteFixture(t)
+			f := newFiniteFixture(t, constructors)
 			owner, envelope := mcOwner(t, f)
 			p := mcFake()
 			owner.Execution = &p.execution
@@ -336,8 +336,8 @@ func TestManagedCollectionOriginalUnitInputsUseLocalAdmittedIngress(t *testing.T
 	}
 }
 
-func TestManagedCollectionCheckpointFailurePreservesEarlierEntryFailure(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedCollectionCheckpointFailurePreservesEarlierEntryFailure(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	_, envelope := mcOwner(t, f)
 	p := mcFake()
 	mcReady(t, f.c, p)

@@ -1,4 +1,4 @@
-package controller
+package controllerhttp
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controller"
 	"io"
 	"log"
 	"net/http"
@@ -15,11 +16,9 @@ import (
 	"time"
 )
 
-func (c *Controller) Handler() http.Handler { return http.HandlerFunc(c.serve) }
-
 // managedRoute exposes only existing public owner metadata, after mTLS auth.
 // In particular it never loads the separate capability-bearing input_stage.
-func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
+func (s *server) managedRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
 	const prefix = "/v1/managed-sessions"
 	if r.URL.Path != prefix && !strings.HasPrefix(r.URL.Path, prefix+"/") {
 		return false
@@ -49,9 +48,27 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 		http.Error(w, "managed session ID required as one bounded path segment", http.StatusBadRequest)
 		return true
 	}
-	owner, err := c.ManagedSession(r.Context(), id)
+	var result any
+	var err error
+	switch view {
+	case "terminal":
+		result, err = s.controller.ManagedTerminalStatus(r.Context(), id)
+	case "failure":
+		result, err = s.controller.ManagedFailureStatus(r.Context(), id)
+	case "memory":
+		result, err = s.controller.ManagedMemoryStatus(r.Context(), id)
+	default:
+		result, err = s.controller.ManagedSession(r.Context(), id)
+	}
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		var memory *controller.ManagedMemoryStatusError
+		if errors.As(err, &memory) && memory.Stage == controller.ManagedMemoryProjection {
+			// Preserve the pre-error header-setting order; http.Error supplies the
+			// error content type. A missing projection dependency is not a missing owner.
+			w.Header().Set("Content-Type", "application/json")
+			log.Print("managed memory metadata read failed")
+			http.Error(w, "managed memory metadata unavailable", http.StatusInternalServerError)
+		} else if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "managed session not found", http.StatusNotFound)
 		} else {
 			// Do not echo request targets or private metadata through store errors.
@@ -61,38 +78,14 @@ func (c *Controller) managedRoute(w http.ResponseWriter, r *http.Request, operat
 		return true
 	}
 	w.Header().Set("Content-Type", "application/json")
-	switch view {
-	case "terminal":
-		json.NewEncoder(w).Encode(managedTerminalProjection(owner))
-	case "failure":
-		json.NewEncoder(w).Encode(managedFailureProjection(owner))
-	case "memory":
-		status, err := c.managedMemoryProjection(r.Context(), owner)
-		if err != nil {
-			log.Print("managed memory metadata read failed")
-			http.Error(w, "managed memory metadata unavailable", http.StatusInternalServerError)
-			return true
-		}
-		json.NewEncoder(w).Encode(status)
-	default:
-		json.NewEncoder(w).Encode(owner)
-	}
+	json.NewEncoder(w).Encode(result)
 	return true
 }
 
-// HandlerWithWorkflows enables workflow metadata routes after InstallWorkflows.
-// Approval is controller-local configuration; nil disables registration/execution,
-// but existing workflow status and control remain available.
-func (c *Controller) HandlerWithWorkflows(approval *WorkflowAdapterConfig) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c.serveHTTP(w, r, true, approval, nil)
-	})
+func (s *server) serve(w http.ResponseWriter, r *http.Request) {
+	s.serveHTTP(w, r, false, nil, nil)
 }
-
-func (c *Controller) serve(w http.ResponseWriter, r *http.Request) {
-	c.serveHTTP(w, r, false, nil, nil)
-}
-func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *WorkflowAdapterConfig, cpuPlanning *ManagedConfig, logSources ...ManagedLogSource) {
+func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request, workflows bool, approval *controller.WorkflowAdapterConfig, cpuPlanning *controller.ManagedConfig, logSources ...controller.ManagedLogSource) {
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.PeerCertificates) == 0 {
 		http.Error(w, "client certificate required", 401)
 		return
@@ -100,7 +93,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	principal := r.TLS.PeerCertificates[0].Subject.CommonName
 	operator := principal == "operator"
 	workerID := strings.TrimPrefix(principal, "worker:")
-	worker := strings.HasPrefix(principal, "worker:") && c.allowedWorker(workerID)
+	worker := strings.HasPrefix(principal, "worker:") && s.controller.WorkerAllowed(workerID)
 	if !operator && !worker {
 		http.Error(w, "unknown principal", 403)
 		return
@@ -108,37 +101,37 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 	if len(logSources) > 1 {
 		panic("one managed log source required")
 	}
-	var logSource ManagedLogSource
+	var logSource controller.ManagedLogSource
 	if len(logSources) == 1 {
 		logSource = logSources[0]
 	}
-	if c.workerBudgetRoute(w, r, workerID, worker) {
+	if s.workerBudgetRoute(w, r, workerID, worker) {
 		return
 	}
-	if c.jobLogsRoute(w, r, workerID, worker) {
+	if s.jobLogsRoute(w, r, workerID, worker) {
 		return
 	}
-	if c.managedLogsRoute(w, r, operator, logSource) {
+	if s.managedLogsRoute(w, r, operator, logSource) {
 		return
 	}
-	if c.managedOutputArchiveRoute(w, r, operator, logSource) {
+	if s.managedOutputArchiveRoute(w, r, operator, logSource) {
 		return
 	}
-	if workflows && c.serveWorkflowHTTP(w, r, principal, approval) {
+	if workflows && s.serveWorkflowHTTP(w, r, principal, approval) {
 		return
 	}
 	fail := func(e error) { http.Error(w, e.Error(), 400) }
 	w.Header().Set("Content-Type", "application/json")
-	if c.finiteRoute(w, r, operator, cpuPlanning) {
+	if s.finiteRoute(w, r, operator, cpuPlanning) {
 		return
 	}
-	if c.preparationRoute(w, r, operator) {
+	if s.preparationRoute(w, r, operator) {
 		return
 	}
-	if c.managedRoute(w, r, operator) {
+	if s.managedRoute(w, r, operator) {
 		return
 	}
-	if c.unitOpsHTTP(w, r, operator) {
+	if s.unitOpsHTTP(w, r, operator) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {
@@ -148,8 +141,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 			return
 		}
 		if worker {
-			var owner string
-			if e := c.db.QueryRow("SELECT worker FROM assignments WHERE id=?", r.URL.Query().Get("assignment")).Scan(&owner); e != nil || owner != workerID {
+			if e := s.controller.CheckArtifactAssignment(workerID, r.URL.Query().Get("assignment")); e != nil {
 				http.Error(w, "assignment required", 403)
 				return
 			}
@@ -164,11 +156,11 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 			if worker {
 				assignment = r.URL.Query().Get("assignment")
 			}
-			if e = c.PublishArtifact(r.Context(), digest, size, assignment, r.Body); e != nil {
+			if e = s.controller.PublishArtifact(r.Context(), digest, size, assignment, r.Body); e != nil {
 				status := http.StatusInternalServerError
-				if errors.Is(e, ErrControllerCapacity) {
+				if errors.Is(e, controller.ErrControllerCapacity) {
 					status = http.StatusServiceUnavailable
-				} else if errors.Is(e, ErrInvalidArtifact) {
+				} else if errors.Is(e, controller.ErrInvalidArtifact) {
 					status = http.StatusBadRequest
 				}
 				http.Error(w, e.Error(), status)
@@ -177,82 +169,45 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 			json.NewEncoder(w).Encode(contracts.Acknowledgment{SchemaVersion: 1, Published: true})
 			return
 		}
-		if r.Method == "GET" && worker {
-			tx, e := c.db.BeginTx(r.Context(), nil)
-			if e != nil {
-				fail(e)
-				return
-			}
-			var manifest []byte
-			e = tx.QueryRow("SELECT manifest FROM assignments WHERE id=?", r.URL.Query().Get("assignment")).Scan(&manifest)
-			var a contracts.Assignment
-			if e == nil {
-				e = json.Unmarshal(manifest, &a)
-			}
-			var work contracts.Work
-			if e == nil {
-				work, e = c.work(tx, a)
-			}
-			tx.Rollback()
-			if e != nil {
-				fail(e)
-				return
-			}
-			allowed := false
-			refs := append([]contracts.Artifact{}, work.Package.Preparation...)
-			for _, u := range work.Units {
-				refs = append(refs, u.Inputs...)
-			}
-			for _, ref := range refs {
-				if ref.Digest == digest {
-					allowed = true
-				}
-			}
-			if !allowed {
-				http.Error(w, "artifact not assigned", 403)
-				return
-			}
-		}
 		if r.Method == "GET" && (operator || worker) {
 			assignment := ""
 			if worker {
 				assignment = r.URL.Query().Get("assignment")
 			}
-			transferCtx, release, e := c.BeginArtifactTransfer(r.Context(), assignment)
+			download, e := s.controller.OpenArtifactDownload(r.Context(), digest, assignment)
 			if e != nil {
-				status := http.StatusInternalServerError
-				if errors.Is(e, ErrControllerCapacity) {
-					status = http.StatusServiceUnavailable
+				status := http.StatusBadRequest
+				var access *controller.ArtifactAccessError
+				if errors.As(e, &access) {
+					switch access.Stage {
+					case controller.ArtifactAssignmentAccess, controller.ArtifactDownloadScope:
+						status = http.StatusForbidden
+					case controller.ArtifactDownloadAdmission:
+						status = http.StatusInternalServerError
+						if errors.Is(e, controller.ErrControllerCapacity) {
+							status = http.StatusServiceUnavailable
+						}
+					}
 				}
 				http.Error(w, e.Error(), status)
 				return
 			}
-			defer release()
-			stopIO := context.AfterFunc(transferCtx, func() {
+			defer download.Release()
+			stopIO := context.AfterFunc(download.Context, func() {
 				if e := http.NewResponseController(w).SetWriteDeadline(time.Now()); e != nil && !errors.Is(e, http.ErrNotSupported) {
 					log.Printf("cancel artifact response: %v", e)
 				}
 			})
 			defer stopIO()
-			f, e := c.store.Open(digest)
-			if e != nil {
-				fail(e)
-				return
-			}
-			defer f.Close()
-			info, e := f.Stat()
-			if e != nil {
-				fail(e)
-				return
-			}
-			http.ServeContent(w, r.WithContext(transferCtx), digest, info.ModTime(), f)
+			defer download.Content.Close()
+			http.ServeContent(w, r.WithContext(download.Context), download.Name, download.ModTime, download.Content)
 			return
 		}
 		http.Error(w, "forbidden", 403)
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/v1/resources" && operator {
-		status, e := c.ResourceStatus(r.Context(), r.URL.Query().Get("host"))
+		status, e := s.controller.ResourceStatus(r.Context(), r.URL.Query().Get("host"))
 		if e != nil {
 			fail(e)
 			return
@@ -261,21 +216,21 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/v1/status" && operator {
-		s, e := c.Status(r.Context(), r.URL.Query().Get("run"))
+		status, e := s.controller.Status(r.Context(), r.URL.Query().Get("run"))
 		if e != nil {
 			fail(e)
 			return
 		}
-		json.NewEncoder(w).Encode(s)
+		json.NewEncoder(w).Encode(status)
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/v1/control/status" && operator {
-		s, e := c.ControlStatus(r.Context(), r.URL.Query().Get("kind"), r.URL.Query().Get("target"))
+		status, e := s.controller.ControlStatus(r.Context(), r.URL.Query().Get("kind"), r.URL.Query().Get("target"))
 		if e != nil {
 			fail(e)
 			return
 		}
-		json.NewEncoder(w).Encode(s)
+		json.NewEncoder(w).Encode(status)
 		return
 	}
 	if r.Method != "POST" {
@@ -302,7 +257,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
 	}
-	if c.controlRoute(w, r, principal, operator, worker) {
+	if s.controlRoute(w, r, operator, worker) {
 		return
 	}
 	var result []byte
@@ -313,9 +268,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 			http.Error(w, "operator required", 403)
 			return
 		}
-		var s contracts.Submission
-		if e = contracts.Decode(r.Body, &s); e == nil {
-			result, e = c.mutate(r.Context(), principal, s.RequestID, s, func(tx *sql.Tx) (any, error) { return c.submit(tx, s) })
+		var submission contracts.Submission
+		if e = contracts.Decode(r.Body, &submission); e == nil {
+			result, e = s.controller.Submit(r.Context(), submission)
 		}
 	case "/v1/resource-policy":
 		if !operator {
@@ -325,9 +280,9 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		var policy contracts.PolicyRequest
 		if e = contracts.Decode(r.Body, &policy); e == nil {
 			var acknowledgment contracts.Acknowledgment
-			acknowledgment, e = c.UpdateResourcePolicy(r.Context(), policy)
+			acknowledgment, e = s.controller.UpdateResourcePolicy(r.Context(), policy)
 			if e == nil {
-				result = encoded(acknowledgment)
+				result, e = json.Marshal(acknowledgment)
 			}
 		}
 	case "/v1/resource-stop":
@@ -337,7 +292,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var stop contracts.ResourceStop
 		if e = contracts.Decode(r.Body, &stop); e == nil {
-			result, e = c.mutate(r.Context(), principal, stop.RequestID, stop, func(tx *sql.Tx) (any, error) { return c.resourceStop(tx, stop) })
+			result, e = s.controller.ReportResourceStop(r.Context(), stop)
 		}
 	case "/v1/register":
 		if !worker {
@@ -346,7 +301,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var registration contracts.WorkerRegistration
 		if e = contracts.Decode(r.Body, &registration); e == nil {
-			result, e = c.mutate(r.Context(), principal, registration.RequestID, registration, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, registration) })
+			result, e = s.controller.RegisterWorker(r.Context(), registration)
 		}
 	case "/v1/poll":
 		if !worker {
@@ -359,7 +314,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 				fail(errors.New("worker mismatch"))
 				return
 			}
-			result, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.poll(tx, p) })
+			result, e = s.controller.Poll(r.Context(), p)
 		}
 	case "/v1/receipt":
 		if !worker {
@@ -368,13 +323,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var p contracts.Receipt
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			result, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) {
-				if _, e := c.bound(tx, p); e != nil {
-					return nil, e
-				}
-				_, e := tx.Exec("UPDATE assignments SET receipt=1 WHERE id=?", p.AssignmentID)
-				return contracts.Acknowledgment{SchemaVersion: 1, Received: true}, e
-			})
+			result, e = s.controller.Receive(r.Context(), p)
 		}
 	case "/v1/candidate":
 		if !worker {
@@ -383,7 +332,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var p contracts.CandidateReport
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			result, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.candidate(tx, p) })
+			result, e = s.controller.ReportCandidate(r.Context(), p)
 		}
 	case "/v1/final":
 		if !worker {
@@ -392,7 +341,7 @@ func (c *Controller) serveHTTP(w http.ResponseWriter, r *http.Request, workflows
 		}
 		var p contracts.FinalReport
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			result, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.final(tx, p) })
+			result, e = s.controller.ReportFinal(r.Context(), p)
 		}
 	default:
 		http.Error(w, "not found", 404)

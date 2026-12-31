@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestFixedCPUAuthorityMigrationPreservesOldNativeAndFakeRows(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFixedCPUAuthorityMigrationPreservesOldNativeAndFakeRows(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	before, e := f.c.FiniteBundle(context.Background(), owner.BundleID)
 	if e != nil {

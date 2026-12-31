@@ -98,8 +98,8 @@ func msAdvance(t *testing.T, c *Controller, owner ManagedSession, p kaggle.Provi
 	return next
 }
 
-func TestManagedOwnerAtomicSessionCapacitySeparateProcessCap(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedOwnerAtomicSessionCapacitySeparateProcessCap(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	if owner.WorkersPerSession != 1 || !owner.SlotHeld {
 		t.Fatal(owner)
@@ -125,8 +125,8 @@ func TestManagedOwnerAtomicSessionCapacitySeparateProcessCap(t *testing.T) {
 		t.Fatal("real/cold backend admitted", e)
 	}
 }
-func TestManagedAtomicOwnerRollsBackWhenNativeSealBlocked(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedAtomicOwnerRollsBackWhenNativeSealBlocked(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	reservationControl(t, f.c, "worker", "local", "drain", 0)
 	if _, e := f.c.CreateManagedSession(context.Background(), ManagedConfig{MaxSessions: 1, WorkersPerSession: 1}, f.request); e == nil {
 		t.Fatal("paused native host sealed")
@@ -137,8 +137,8 @@ func TestManagedAtomicOwnerRollsBackWhenNativeSealBlocked(t *testing.T) {
 		}
 	}
 }
-func TestManagedSubmissionAmbiguityRestartResolvesExactOriginal(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedSubmissionAmbiguityRestartResolvesExactOriginal(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	provider := &msProvider{submit: func(context.Context, kaggle.SubmissionIntent) (kaggle.SubmissionResult, error) {
 		return kaggle.SubmissionResult{}, errors.New("ambiguous HTTP429 after dispatch")
@@ -178,8 +178,8 @@ func TestManagedSubmissionAmbiguityRestartResolvesExactOriginal(t *testing.T) {
 		t.Fatal("restart renewed original IDs/deadlines")
 	}
 }
-func TestManagedPersistedIntentBeforeCallIsNeverBlindResubmitted(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedPersistedIntentBeforeCallIsNeverBlindResubmitted(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	p := &msProvider{}
 	owner = msAdvance(t, f.c, owner, p, nil)
@@ -218,8 +218,8 @@ func TestManagedPersistedIntentBeforeCallIsNeverBlindResubmitted(t *testing.T) {
 		t.Fatal("qualified non-dispatch did not permit original-intent submission", owner)
 	}
 }
-func TestManagedExternalTerminalDoesNotReleaseOrdinaryOwners(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedExternalTerminalDoesNotReleaseOrdinaryOwners(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	p := &msProvider{}
 	owner = msAdvance(t, f.c, owner, p, nil)
@@ -238,8 +238,8 @@ func TestManagedExternalTerminalDoesNotReleaseOrdinaryOwners(t *testing.T) {
 		t.Fatal("platform terminal manufactured member proof", owner)
 	}
 }
-func TestManagedCollectionCheckpointSurvivesLaterError(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedCollectionCheckpointSurvivesLaterError(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	p := &msProvider{}
 	owner = msAdvance(t, f.c, owner, p, nil)
@@ -259,8 +259,8 @@ func TestManagedCollectionCheckpointSurvivesLaterError(t *testing.T) {
 		t.Fatal("stale callback updated cursor", e)
 	}
 }
-func TestManagedLargeValidRetryAfterDoesNotWrapDueIndex(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedLargeValidRetryAfterDoesNotWrapDueIndex(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	p := &msProvider{submit: func(_ context.Context, i kaggle.SubmissionIntent) (kaggle.SubmissionResult, error) {
 		return kaggle.SubmissionResult{Key: i.Key, BundleDigest: i.Stage.Bundle.BundleDigest, Disposition: kaggle.Unknown, RetryAfter: time.Duration(1<<63 - 1)}, nil
@@ -275,8 +275,8 @@ func TestManagedLargeValidRetryAfterDoesNotWrapDueIndex(t *testing.T) {
 		t.Fatal("rate-limit delay was ignored", e)
 	}
 }
-func TestManagedCloseCancelsJoinsAndPersistsSubmissionAmbiguity(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedCloseCancelsJoinsAndPersistsSubmissionAmbiguity(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	owner := msCreate(t, f)
 	started := make(chan struct{})
 	cancelled := make(chan struct{})

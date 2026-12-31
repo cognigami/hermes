@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func managedLogLines(events ...controller.ManagedLogEvent) []byte {
@@ -84,7 +84,7 @@ func TestManagedLogsCLIPrefixIsNotSuccessWithoutTerminal(t *testing.T) {
 			})
 			var output bytes.Buffer
 			_, err := runManagedLogsCommand(context.Background(), client, []string{"managed-logs", "owner"}, &output)
-			if !errors.Is(err, agent.ErrProtocol) || strings.Contains(err.Error(), "PRIVATE-CAPABILITY-SENTINEL") {
+			if !errors.Is(err, controllerclient.ErrProtocol) || strings.Contains(err.Error(), "PRIVATE-CAPABILITY-SENTINEL") {
 				t.Fatal("incomplete/unsafe stream accepted or error leaked", err)
 			}
 			if name == "prefix only" && !bytes.Equal(output.Bytes(), managedLogLines(log)) {
@@ -104,7 +104,7 @@ func TestManagedLogsCLIReportsSafeFailureWithoutRetry(t *testing.T) {
 		})
 		var output bytes.Buffer
 		_, err := runManagedLogsCommand(context.Background(), client, []string{"managed-logs", "owner"}, &output)
-		var remote *agent.HTTPError
+		var remote *controllerclient.HTTPError
 		if !errors.As(err, &remote) || remote.Status != status || strings.Contains(err.Error(), "PRIVATE-CAPABILITY-SENTINEL") || output.Len() != 0 || calls != 1 {
 			t.Fatal("HTTP failure leaked/followed/retried", err)
 		}
@@ -132,7 +132,7 @@ func TestManagedLogsCLIEnforcesFrameAndTotalBounds(t *testing.T) {
 			_, _ = w.Write(body)
 		})
 		var output bytes.Buffer
-		if _, err := runManagedLogsCommand(context.Background(), client, []string{"managed-logs", "owner"}, &output); !errors.Is(err, agent.ErrProtocol) || output.Len() > controller.MaxManagedLogBytes {
+		if _, err := runManagedLogsCommand(context.Background(), client, []string{"managed-logs", "owner"}, &output); !errors.Is(err, controllerclient.ErrProtocol) || output.Len() > controller.MaxManagedLogBytes {
 			t.Fatal("log byte bound bypassed", err)
 		}
 	}
@@ -154,7 +154,7 @@ func TestManagedLogsCLIPreservesCloseAndWriterFailures(t *testing.T) {
 	_, end := managedLogSample("owner")
 	closeFailure := errors.New("PRIVATE-CAPABILITY-SENTINEL close")
 	body := &managedLogBody{Reader: bytes.NewReader(managedLogLines(end)), closeErr: closeFailure}
-	client := &agent.Client{URL: "https://controller.invalid", HTTP: &http.Client{Transport: managedLogRoundTrip(func(*http.Request) (*http.Response, error) {
+	client := &controllerclient.Client{URL: "https://controller.invalid", HTTP: &http.Client{Transport: managedLogRoundTrip(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/x-ndjson"}}, Body: body}, nil
 	})}}
 	if _, err := runManagedLogsCommand(context.Background(), client, []string{"managed-logs", "owner"}, io.Discard); !errors.Is(err, closeFailure) || strings.Contains(err.Error(), "PRIVATE-CAPABILITY-SENTINEL") || body.closed.Load() != 1 {
@@ -181,7 +181,7 @@ func (b *managedLogBlockedBody) Close() error { b.closeOnce.Do(func() { close(b.
 
 func TestManagedLogsCLICancellationClosesAndJoins(t *testing.T) {
 	body := &managedLogBlockedBody{entered: make(chan struct{}), closed: make(chan struct{})}
-	client := &agent.Client{URL: "https://controller.invalid", HTTP: &http.Client{Timeout: 10 * time.Second, Transport: managedLogRoundTrip(func(r *http.Request) (*http.Response, error) {
+	client := &controllerclient.Client{URL: "https://controller.invalid", HTTP: &http.Client{Timeout: 10 * time.Second, Transport: managedLogRoundTrip(func(r *http.Request) (*http.Response, error) {
 		deadline, ok := r.Context().Deadline()
 		if !ok || time.Until(deadline) < controller.ManagedLogTimeout {
 			t.Error("command-specific observation timeout missing")

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"hermes/internal/platform"
 	"net/http"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 	"testing"
 )
 
-func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *testing.T) {
+func ScenarioTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *testing.T, constructors HTTPConstructors) {
 	for _, scenario := range []struct {
 		name, phase  string
 		closeFailure bool
@@ -22,7 +23,7 @@ func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *test
 		t.Run(scenario.name, func(t *testing.T) {
 			phase := scenario.phase
 			closeFailure := errors.New("independent synthetic FINAL response close failure")
-			f := setup(t)
+			f := setup(t, constructors)
 			ctx := context.Background()
 			s := oneSubmission("resource-" + phase)
 			if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {
@@ -64,7 +65,7 @@ func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *test
 							// The test transport owns this close, outside Client.send's
 							// protected close wrapper. Prevent retry from replacing an
 							// independent cleanup failure with wait(ctx)'s cancellation.
-							return nil, errors.Join(agent.ErrProtocol, r.Context().Err(), closeErr)
+							return nil, errors.Join(controllerclient.ErrProtocol, r.Context().Err(), closeErr)
 						}
 						return nil, r.Context().Err()
 					}
@@ -83,7 +84,7 @@ func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *test
 				// a mixed independent failure must still fail this fixture.
 				completion := <-done
 				if scenario.closeFailure {
-					if !errors.Is(completion, closeFailure) || !errors.Is(completion, agent.ErrProtocol) || platform.IsPureCancellation(completion) {
+					if !errors.Is(completion, closeFailure) || !errors.Is(completion, controllerclient.ErrProtocol) || platform.IsPureCancellation(completion) {
 						t.Errorf("synthetic barrier lost independent close failure: %T", completion)
 					}
 				} else if completion != nil && !platform.IsPureCancellation(completion) {
@@ -145,8 +146,8 @@ func TestTypedSyntheticResourceStopAutomaticallyGetsSufficientAllocation(t *test
 		})
 	}
 }
-func TestApplicationFailureTextCannotAuthorizeResourceRetry(t *testing.T) {
-	f := setup(t)
+func ScenarioApplicationFailureTextCannotAuthorizeResourceRetry(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	s := oneSubmission("no-resource-inference")
 	ctx := context.Background()
 	if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {

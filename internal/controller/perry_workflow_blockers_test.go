@@ -275,10 +275,10 @@ func TestPerryWorkflowBlockersReopenUsesCurrentStageOnly(t *testing.T) {
 	}
 }
 
-func TestPerryWorkflowBlockersPreserveRecordedReasonsAndApproval(t *testing.T) {
+func ScenarioPerryWorkflowBlockersPreserveRecordedReasonsAndApproval(t *testing.T, constructors HTTPConstructors) {
 	f := newWorkflowFixture(t, nil)
 	r := pwbRegister(t, f, "preserved-reasons")
-	w := workflowHTTP(t, f.c, "GET", "/v1/workflows/status?workflow="+r.WorkflowID, "operator", nil, nil)
+	w := workflowHTTP(t, constructors, f.c, "GET", "/v1/workflows/status?workflow="+r.WorkflowID, "operator", nil, nil)
 	var initial contracts.WorkflowStatus
 	if err := json.Unmarshal(w.Body.Bytes(), &initial); err != nil || w.Code != 200 || !strings.Contains(initial.Reason, "adapter unavailable") || !strings.Contains(initial.Reason, "awaiting 2") || pwbRaw(t, f.c, r.WorkflowID).Reason != "" {
 		t.Fatal("unavailable approval masked blockers or persisted a transient reason", initial, err)

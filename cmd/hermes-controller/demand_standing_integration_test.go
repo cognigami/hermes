@@ -19,6 +19,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerhttp"
 )
 
 // Reuse the existing private-input/source transport fixture. Only listing
@@ -110,7 +111,7 @@ func TestDemandStandingNormalEntryOverlappingSameUnitAndRestart(t *testing.T) {
 	cert := &x509.Certificate{Subject: pkix.Name{CommonName: "operator"}}
 	req.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}, VerifiedChains: [][]*x509.Certificate{{cert}}}
 	response := httptest.NewRecorder()
-	c.Handler().ServeHTTP(response, req)
+	controllerhttp.Handler(c).ServeHTTP(response, req)
 	if response.Code != http.StatusOK {
 		t.Fatal("public dependency submission failed", response.Code)
 	}

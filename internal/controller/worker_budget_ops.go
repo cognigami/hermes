@@ -1,65 +1,38 @@
 package controller
 
 import (
+	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
+
 	"hermes/internal/contracts"
-	"net/http"
-	"net/url"
 )
 
-// Only a registered native worker may read current storage approval for its
-// own still-reserved original assignment. This read never admits execution.
-func (c *Controller) workerBudgetRoute(w http.ResponseWriter, r *http.Request, workerID string, worker bool) bool {
-	if r.URL.Path != "/v1/worker-budget" {
-		return false
-	}
-	if !worker {
-		http.Error(w, "worker required", http.StatusForbidden)
-		return true
-	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return true
-	}
-	query, err := readWorkerBudgetQuery(r)
+// WorkerBudgetLookupError identifies a failure of the original native
+// reservation lookup, independently of its underlying cause. Begin/commit
+// failures remain distinct. The private cause is retained for classification.
+type WorkerBudgetLookupError struct{ cause error }
+
+func (e *WorkerBudgetLookupError) Error() string { return "original native reservation unavailable" }
+func (e *WorkerBudgetLookupError) Unwrap() error { return e.cause }
+
+// WorkerBudget reads current approval for the original still-held native
+// assignment. It neither admits execution nor persists a mutation/replay outcome.
+// The caller authenticates the worker and validates its exact query selectors.
+func (c *Controller) WorkerBudget(ctx context.Context, worker, session, assignment string) (contracts.HostBudget, error) {
+	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		http.Error(w, "original session and assignment required", http.StatusBadRequest)
-		return true
-	}
-	tx, err := c.db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		http.Error(w, "worker budget unavailable", http.StatusServiceUnavailable)
-		return true
+		return contracts.HostBudget{}, err
 	}
 	defer tx.Rollback()
-	budget, err := c.retainedWorkerBudget(tx, workerID, query[0], query[1])
+	budget, err := c.retainedWorkerBudget(tx, worker, session, assignment)
 	if err != nil {
-		http.Error(w, "original native reservation unavailable", http.StatusForbidden)
-		return true
+		return contracts.HostBudget{}, &WorkerBudgetLookupError{cause: err}
 	}
 	if err := tx.Commit(); err != nil {
-		http.Error(w, "worker budget unavailable", http.StatusServiceUnavailable)
-		return true
+		return contracts.HostBudget{}, err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(budget)
-	return true
-}
-
-func readWorkerBudgetQuery(r *http.Request) ([2]string, error) {
-	q, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(q) != 2 || len(q["session"]) != 1 || len(q["assignment"]) != 1 {
-		return [2]string{}, errors.New("invalid query")
-	}
-	for _, key := range []string{"session", "assignment"} {
-		if q.Get(key) == "" || len(q.Get(key)) > 256 {
-			return [2]string{}, errors.New("invalid query identity")
-		}
-	}
-	return [2]string{q.Get("session"), q.Get("assignment")}, nil
+	return budget, nil
 }
 
 func (c *Controller) retainedWorkerBudget(tx *sql.Tx, worker, session, assignment string) (contracts.HostBudget, error) {

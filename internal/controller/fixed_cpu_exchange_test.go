@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 // This fixture provisions no worker registration or observed Linux machine.
@@ -24,11 +24,11 @@ import (
 // worker identity; the runtime artifact remains inert catalog test data.
 type fcxTransport struct {
 	server                    *httptest.Server
-	operator, generatedWorker *agent.Client
+	operator, generatedWorker *controllerclient.Client
 	ca, cert, key             string
 }
 
-func fcxWire(t *testing.T, c *Controller, worker string) fcxTransport {
+func fcxWire(t *testing.T, constructors HTTPConstructors, c *Controller, worker string) fcxTransport {
 	t.Helper()
 	dir := t.TempDir()
 	_, ca, signer, caPath, _ := certificate(t, dir, "ca", nil, nil)
@@ -37,15 +37,15 @@ func fcxWire(t *testing.T, c *Controller, worker string) fcxTransport {
 	_, _, _, workerCert, workerKey := certificate(t, dir, "worker:"+worker, ca, signer)
 	pool := x509.NewCertPool()
 	pool.AddCert(ca)
-	server := httptest.NewUnstartedServer(c.Handler())
+	server := httptest.NewUnstartedServer(constructors.Plain(c))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{serverPair}, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert}
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	operator, err := agent.NewClient(server.URL, caPath, cert, key)
+	operator, err := controllerclient.NewClient(server.URL, caPath, cert, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	generated, err := agent.NewClient(server.URL, caPath, workerCert, workerKey)
+	generated, err := controllerclient.NewClient(server.URL, caPath, workerCert, workerKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func fcxPolicy(t *testing.T, wire fcxTransport, policy contracts.ResourcePolicy)
 		t.Fatal(err)
 	}
 }
-func TestFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.T) {
+func ScenarioFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.T, constructors HTTPConstructors) {
 	binary := filepath.Join(t.TempDir(), "hermes")
 	build := exec.Command("go", "build", "-o", binary, "./cmd/hermes")
 	build.Dir = "../.."
@@ -142,7 +142,7 @@ func TestFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.
 		f := fcNew(t)
 		fcSubmit(t, f.c, "fcx-raw", nil)
 		owner, env := fcPlan(t, f)
-		wire := fcxWire(t, f.c, env.Bundle.WorkerID)
+		wire := fcxWire(t, constructors, f.c, env.Bundle.WorkerID)
 		root := finiteTestOutput(t, env)
 		if env.Bundle.KaggleCPU == nil || owner.ProviderKind == kaggle.FakeNativeDarwin {
 			t.Fatal("planned Linux profile became fake dispatch")
@@ -154,7 +154,7 @@ func TestFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.
 		}
 		var response contracts.Work
 		err := wire.generatedWorker.Do(context.Background(), "POST", "/v1/poll", contracts.PollRequest{SchemaVersion: 1, RequestID: "not-online", WorkerID: env.Bundle.WorkerID, SessionID: env.Bundle.SessionID}, &response)
-		var denied *agent.HTTPError
+		var denied *controllerclient.HTTPError
 		if !errors.As(err, &denied) || denied.Status != http.StatusForbidden {
 			t.Fatalf("generated planned worker authenticated online: %v", err)
 		}
@@ -239,7 +239,7 @@ func TestFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.
 			t.Fatal(err)
 		}
 		defer reopened.Close()
-		wire = fcxWire(t, reopened, env.Bundle.WorkerID)
+		wire = fcxWire(t, constructors, reopened, env.Bundle.WorkerID)
 		stored, err := reopened.FiniteBundle(context.Background(), owner.BundleID)
 		if err != nil || !bytes.Equal(encoded(stored), encoded(env)) {
 			t.Fatalf("restart changed original planned bounds/authority: %v", err)
@@ -266,7 +266,7 @@ func TestFixedCPUOperatorTransportOriginalRightsAndUnstartedEvidence(t *testing.
 		f := fcNew(t)
 		fcSubmit(t, f.c, "fcx-lifecycle", nil)
 		_, env := fcPlan(t, f)
-		wire := fcxWire(t, f.c, env.Bundle.WorkerID)
+		wire := fcxWire(t, constructors, f.c, env.Bundle.WorkerID)
 		root := finiteTestOutput(t, env)
 		finiteTestCandidate(t, root, env.Bundle.Members[0])
 		stopped := finiteNoStart(env, env.Bundle.Members[1])

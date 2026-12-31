@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerhttp"
 	"hermes/internal/platform"
 	"net/http"
 	"os"
@@ -146,7 +147,7 @@ func run() (resultErr error) {
 		}
 	}()
 	logSource := cpuManagedLogSource(c, cpuEntries)
-	server := &http.Server{Addr: *listen, Handler: c.HandlerWithApprovals(approval, cpuApproval, logSource), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, Certificates: []tls.Certificate{serverCertificate}}}
+	server := &http.Server{Addr: *listen, Handler: controllerhttp.HandlerWithApprovals(c, approval, cpuApproval, logSource), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, Certificates: []tls.Certificate{serverCertificate}}}
 	validation := make(chan error, 1)
 	go func() { validation <- c.RunValidators(ctx) }()
 	var workflows <-chan error

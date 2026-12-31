@@ -3,8 +3,8 @@ package controller
 import (
 	"bytes"
 	"context"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"testing"
 	"time"
 )
@@ -12,7 +12,7 @@ import (
 // These normal-API metadata/real-validator controls use the pre-existing exact
 // terminal-proof retry path. Actual asynchronous mixed-winner native execution
 // is covered separately; no live ownership or acceptance is fabricated here.
-func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
+func ScenarioRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T, constructors HTTPConstructors) {
 	for _, scenario := range []struct {
 		winner  string
 		bounded bool
@@ -26,7 +26,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 			name = winner + "/bounded"
 		}
 		t.Run(name, func(t *testing.T) {
-			f := setup(t)
+			f := setup(t, constructors)
 			f.stopValidation()
 			if scenario.bounded {
 				// Keep historical bounded-drain coverage explicit; production native
@@ -43,7 +43,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 			if err := f.operator.Do(ctx, "POST", "/v1/runs", submission, nil); err != nil {
 				t.Fatal(err)
 			}
-			poll := func(client *agent.Client, worker, session, id string) contracts.Work {
+			poll := func(client *controllerclient.Client, worker, session, id string) contracts.Work {
 				t.Helper()
 				var work contracts.Work
 				if err := client.Do(ctx, "POST", "/v1/poll", contracts.PollRequest{SchemaVersion: 1, RequestID: id, WorkerID: worker, SessionID: session}, &work); err != nil {
@@ -65,7 +65,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 				t.Fatal(err)
 			}
 			retry := *poll(f.other, "other", "retry-session", "reserve-retry").Assignment
-			publish := func(client *agent.Client, a contracts.Assignment, unit contracts.Unit) {
+			publish := func(client *controllerclient.Client, a contracts.Assignment, unit contracts.Unit) {
 				t.Helper()
 				candidate, body := singleCandidate(a, unit)
 				ref := candidate.Files[0].Artifact
@@ -76,7 +76,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			control := func(client *agent.Client, a contracts.Assignment) contracts.AssignmentControl {
+			control := func(client *controllerclient.Client, a contracts.Assignment) contracts.AssignmentControl {
 				t.Helper()
 				var result contracts.AssignmentControl
 				if err := client.Do(ctx, "POST", "/v1/control/poll", receipt(a, "control-poll"), &result); err != nil {
@@ -84,7 +84,7 @@ func TestRedundantAttemptControlRequiresEveryMemberAccepted(t *testing.T) {
 				}
 				return result
 			}
-			none := func(client *agent.Client, a contracts.Assignment) {
+			none := func(client *controllerclient.Client, a contracts.Assignment) {
 				t.Helper()
 				if result := control(client, a); result.Revision != 0 || result.Action != "" {
 					t.Fatal("still-needed/all-self/terminal assignment received drain", result)

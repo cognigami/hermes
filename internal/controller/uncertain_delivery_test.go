@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-func TestUncertainRestartStillPublishesRetainedCandidate(t *testing.T) {
-	f := setup(t)
+func ScenarioUncertainRestartStillPublishesRetainedCandidate(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := submission("uncertain-delivery")
 	s.Units = s.Units[:2]
@@ -27,7 +27,7 @@ func TestUncertainRestartStillPublishesRetainedCandidate(t *testing.T) {
 			http.Error(w, "synthetic transfer outage", 503)
 			return
 		}
-		f.c.Handler().ServeHTTP(w, r)
+		constructors.Plain(f.c).ServeHTTP(w, r)
 	}))
 	proxy.TLS = f.server.TLS.Clone()
 	proxy.StartTLS()
@@ -57,8 +57,8 @@ func TestUncertainRestartStillPublishesRetainedCandidate(t *testing.T) {
 		t.Fatal("uncertain remainder reassigned", empty, e)
 	}
 }
-func TestOfflineOriginalStartDeadlineRetainsRemainder(t *testing.T) {
-	f := setup(t)
+func ScenarioOfflineOriginalStartDeadlineRetainsRemainder(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.c.cfg.StopAfter = time.Second
 	f.c.cfg.TerminateAfter = 3 * time.Second
 	f.c.cfg.HandoffAfter = 4 * time.Second

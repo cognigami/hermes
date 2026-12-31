@@ -36,8 +36,8 @@ func nextResourceWork(t *testing.T, f *fixture, prefix string) contracts.Work {
 	})
 	return work
 }
-func TestTypedResourceAttemptsExhaustPersistently(t *testing.T) {
-	f := setup(t)
+func ScenarioTypedResourceAttemptsExhaustPersistently(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	s := oneSubmission("resource-exhaust")
@@ -66,8 +66,8 @@ func TestTypedResourceAttemptsExhaustPersistently(t *testing.T) {
 		t.Fatal("resource exhaustion not persistent", status, e)
 	}
 }
-func TestOrdinaryRejectionAfterResourceRetryDoesNotAuthorizeAnotherCalculation(t *testing.T) {
-	f := setup(t)
+func ScenarioOrdinaryRejectionAfterResourceRetryDoesNotAuthorizeAnotherCalculation(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	f.c.cfg.MaxAttempts = 3
 	ctx := context.Background()

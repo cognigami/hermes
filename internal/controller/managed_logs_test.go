@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func managedLogsProvider(t *testing.T, owner ManagedSession, handler http.Handler) *kaggle.CPUHTTP {
@@ -31,7 +31,7 @@ func managedLogsProvider(t *testing.T, owner ManagedSession, handler http.Handle
 	}
 	return p
 }
-func managedLogsGet(t *testing.T, client *agent.Client, path string) (int, []byte) {
+func managedLogsGet(t *testing.T, client *controllerclient.Client, path string) (int, []byte) {
 	t.Helper()
 	response, err := client.HTTP.Get(client.URL + path)
 	if err != nil {
@@ -102,7 +102,7 @@ func TestManagedLogsEventValidationIsSingleWireContract(t *testing.T) {
 	}
 }
 
-func TestManagedLogsMTLSExactReadPreservesOriginalState(t *testing.T) {
+func ScenarioManagedLogsMTLSExactReadPreservesOriginalState(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	ctx := context.Background()
 	before, err := f.c.ManagedSession(ctx, owner.ID)
@@ -126,7 +126,7 @@ func TestManagedLogsMTLSExactReadPreservesOriginalState(t *testing.T) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		io.WriteString(w, "data: {\"data\":\"unit observed\",\"stream_name\":\"stdout\",\"time\":1}\n\ndata: END_OF_LOG\n\n")
 	}))
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
 		if n := ingressCount(t, f.c, "ingress_transfers"); n != 1 {
 			t.Errorf("missing admitted transfer hold: %d", n)
 		}
@@ -149,14 +149,14 @@ func TestManagedLogsMTLSExactReadPreservesOriginalState(t *testing.T) {
 	}
 }
 
-func TestManagedLogsGuardsAndTwoArgumentCompatibility(t *testing.T) {
+func ScenarioManagedLogsGuardsAndTwoArgumentCompatibility(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	var callbacks atomic.Int64
 	source := func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
 		callbacks.Add(1)
 		return nil, ErrManagedUnavailable
 	}
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, source))
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, source))
 	path := "/v1/managed-sessions/" + owner.ID + "/logs"
 	code, _ := managedLogsGet(t, wire.generatedWorker, path)
 	if code != 403 || callbacks.Load() != 0 {
@@ -174,7 +174,7 @@ func TestManagedLogsGuardsAndTwoArgumentCompatibility(t *testing.T) {
 	if response.StatusCode != 405 || callbacks.Load() != 0 {
 		t.Fatal(response.StatusCode)
 	}
-	plain := fcpWire(t, f.c.HandlerWithApprovals(nil, nil))
+	plain := fcpWire(t, constructors.Approvals(f.c, nil, nil))
 	code, _ = managedLogsGet(t, plain.operator, path)
 	if code != 503 {
 		t.Fatal("unconfigured logs called source", code)
@@ -206,17 +206,17 @@ func TestManagedLogsGuardsAndTwoArgumentCompatibility(t *testing.T) {
 	}
 }
 
-func TestManagedLogsOptionalSourceMultiplicityIsProgrammingError(t *testing.T) {
+func ScenarioManagedLogsOptionalSourceMultiplicityIsProgrammingError(t *testing.T, constructors HTTPConstructors) {
 	f := fcNew(t)
 	defer func() {
 		if recover() == nil {
 			t.Fatal("multiple callbacks accepted")
 		}
 	}()
-	f.c.HandlerWithApprovals(nil, nil, nil, nil)
+	constructors.Approvals(f.c, nil, nil, nil, nil)
 }
 
-func TestManagedLogsBoundsAndSafeErrorsAreExplicitTerminalEvents(t *testing.T) {
+func ScenarioManagedLogsBoundsAndSafeErrorsAreExplicitTerminalEvents(t *testing.T, constructors HTTPConstructors) {
 	for _, tc := range []struct {
 		name, media, body    string
 		status               int
@@ -235,7 +235,7 @@ func TestManagedLogsBoundsAndSafeErrorsAreExplicitTerminalEvents(t *testing.T) {
 				w.WriteHeader(tc.status)
 				io.WriteString(w, tc.body)
 			}))
-			wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
+			wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
 			code, body := managedLogsGet(t, wire.operator, "/v1/managed-sessions/"+owner.ID+"/logs")
 			if code != 200 || len(body) > MaxManagedLogBytes || strings.Contains(string(body), "credential-capability") {
 				t.Fatal(code, len(body))
@@ -279,7 +279,7 @@ func (w *managedLogsSlowWriter) SetWriteDeadline(deadline time.Time) error {
 	return nil
 }
 
-func TestManagedLogsSlowClientCancellationJoinsProviderAndReleasesHold(t *testing.T) {
+func ScenarioManagedLogsSlowClientCancellationJoinsProviderAndReleasesHold(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	providerDone := make(chan struct{})
 	provider := managedLogsProvider(t, owner, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -289,7 +289,7 @@ func TestManagedLogsSlowClientCancellationJoinsProviderAndReleasesHold(t *testin
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
-	handler := f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil })
+	handler := constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	request := httptest.NewRequest("GET", "https://localhost/v1/managed-sessions/"+owner.ID+"/logs", nil).WithContext(ctx)
@@ -321,7 +321,7 @@ func TestManagedLogsSlowClientCancellationJoinsProviderAndReleasesHold(t *testin
 }
 
 func TestManagedLogsDeadlineClassifierCannotHideIndependentClose(t *testing.T) {
-	if !managedLogOnlyDeadline(context.DeadlineExceeded) || managedLogOnlyDeadline(errors.Join(context.DeadlineExceeded, errors.New("close fatal"))) || managedLogOnlyDeadline(context.Canceled) {
+	if !ManagedLogOnlyDeadline(context.DeadlineExceeded) || ManagedLogOnlyDeadline(errors.Join(context.DeadlineExceeded, errors.New("close fatal"))) || ManagedLogOnlyDeadline(context.Canceled) {
 		t.Fatal("deadline classification erased independent origin")
 	}
 }

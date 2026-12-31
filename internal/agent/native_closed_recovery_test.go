@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -103,7 +104,7 @@ type closedRecoveryPeer struct {
 }
 
 func (p *closedRecoveryPeer) config() NativeRecoveryConfig {
-	return NativeRecoveryConfig{Root: p.f.root, MaxArtifactBytes: 1 << 20, Client: &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	return NativeRecoveryConfig{Root: p.f.root, MaxArtifactBytes: 1 << 20, Client: &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		var response any = contracts.Acknowledgment{SchemaVersion: 1, Received: true}
 		switch req.URL.Path {
 		case "/v1/reconcile":

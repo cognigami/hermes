@@ -14,7 +14,7 @@ import (
 
 // Explicit NumPy environment from the supported local check only. No ambient
 // Python discovery, interpreter copying, finite runtime approval or Kaggle use.
-func TestPythonStudyConnected(t *testing.T) {
+func ScenarioPythonStudyConnected(t *testing.T, constructors HTTPConstructors) {
 	python := os.Getenv("HERMES_TEST_PYTHON_STUDY_INTERPRETER")
 	if python == "" {
 		t.Skip("explicit Python-study interpreter not supplied")
@@ -45,7 +45,7 @@ func TestPythonStudyConnected(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	wire := workflowWire(t, c, nil)
+	wire := workflowWire(t, constructors, c, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	input, err := os.ReadFile(filepath.Join(directory, "input.csv"))

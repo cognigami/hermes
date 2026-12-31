@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"os"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ type jobLogs struct {
 	once        sync.Once
 }
 
-func newJobLogs(ctx context.Context, a *contracts.Assignment, client *Client) *jobLogs {
+func newJobLogs(ctx context.Context, a *contracts.Assignment, client *controllerclient.Client) *jobLogs {
 	send := finiteJobLogBatch
 	if client != nil {
 		send = func(ctx context.Context, batch contracts.JobLogBatch) error {

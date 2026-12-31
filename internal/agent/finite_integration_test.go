@@ -13,6 +13,8 @@ import (
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
+	"hermes/internal/controllerhttp"
 	"hermes/internal/platform"
 	"math/big"
 	"net"
@@ -79,15 +81,15 @@ func TestRegisteredNativeFiniteControllerSDKExchange(t *testing.T) {
 	serverPair, _, _ := finiteCertificate(t, "server", ca, signer)
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	server := httptest.NewUnstartedServer(c.Handler())
+	server := httptest.NewUnstartedServer(controllerhttp.Handler(c))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{serverPair}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
 	server.StartTLS()
 	defer server.Close()
-	client := func(principal string) *agent.Client {
+	client := func(principal string) *controllerclient.Client {
 		pair, _, _ := finiteCertificate(t, principal, ca, signer)
 		transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{pair}}}
 		t.Cleanup(transport.CloseIdleConnections)
-		return &agent.Client{URL: server.URL, HTTP: &http.Client{Transport: transport}}
+		return &controllerclient.Client{URL: server.URL, HTTP: &http.Client{Transport: transport}}
 	}
 	operator, worker := client("operator"), client("worker:worker")
 	if e = operator.Publish(ctx, artifact.Digest, artifact.Size, "", bytes.NewReader(runtimeBytes)); e != nil {

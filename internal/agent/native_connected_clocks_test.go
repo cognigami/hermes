@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -159,8 +160,8 @@ func (p *nativeConnectedClockPeer) roundTrip(req *http.Request) (*http.Response,
 		return nil, errors.New("unexpected native connected operation: " + req.URL.Path)
 	}
 }
-func (p *nativeConnectedClockPeer) client() *Client {
-	return &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(p.roundTrip)}}
+func (p *nativeConnectedClockPeer) client() *controllerclient.Client {
+	return &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(p.roundTrip)}}
 }
 func nativeConnectedClockConfig(t *testing.T, root, mode, gate string) Config {
 	t.Helper()
@@ -269,7 +270,7 @@ func TestNativeConnectedOmissionNormalRunUsesRegisteredTLSPath(t *testing.T) {
 	}))
 	defer server.Close()
 	cfg := nativeConnectedClockConfig(t, root, "clean", gate)
-	cfg.Client = &Client{URL: server.URL, HTTP: server.Client()}
+	cfg.Client = &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)

@@ -438,8 +438,8 @@ func TestCPUUnsubmittedExpiryReadyAfterStartBoundRetiresAndFreshPublicPlanContin
 // P's pressure/quiescence reports are supplied synthetic worker evidence, not
 // an actual OOM or CPU application run. Its wrong result is checked by the real
 // native synthetic validator. No ownership/window/acceptance rows are edited.
-func TestCPUUnsubmittedExpiryRefundDoesNotHidePriorTypedRejectedRetryAuthority(t *testing.T) {
-	f := setup(t)
+func ScenarioCPUUnsubmittedExpiryRefundDoesNotHidePriorTypedRejectedRetryAuthority(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	s := oneSubmission("refunded-resource-history")

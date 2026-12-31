@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -82,7 +82,7 @@ func TestFiniteExportRejectsWrongValidReplyBeforeDestinationWrite(t *testing.T) 
 				json.NewEncoder(w).Encode(env)
 			}))
 			defer server.Close()
-			client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+			client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 			dir := t.TempDir()
 			file := filepath.Join(dir, "request.json")
 			finiteCLIJSON(t, file, request)
@@ -159,7 +159,7 @@ func TestFiniteCLIImportPersistsPartialAckAndMonotonicReplay(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+	client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	var out bytes.Buffer
 	if e := importFiniteOutput(context.Background(), client, root, &out); e == nil {
 		t.Fatal("missing later file silently accepted")
@@ -210,7 +210,7 @@ func TestFiniteExportWritesDeclaredBlobAndManifest(t *testing.T) {
 		w.Write(nil)
 	}))
 	defer server.Close()
-	client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+	client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	destination := filepath.Join(t.TempDir(), "bundle")
 	if e := writeFiniteExport(context.Background(), client, env, destination); e != nil {
 		t.Fatal(e)

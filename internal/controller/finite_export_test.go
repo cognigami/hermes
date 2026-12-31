@@ -9,6 +9,7 @@ import (
 	"errors"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http/httptest"
 	"path/filepath"
 	"runtime"
@@ -20,13 +21,13 @@ type finiteFixture struct {
 	ca, cert, key    string
 	c                *Controller
 	cfg              Config
-	operator, worker *agent.Client
+	operator, worker *controllerclient.Client
 	native           agent.Config
 	ref              contracts.FiniteRuntimeRef
 	request          contracts.FiniteExportRequest
 }
 
-func newFiniteFixture(t *testing.T) *finiteFixture {
+func newFiniteFixture(t *testing.T, constructors HTTPConstructors) *finiteFixture {
 	t.Helper()
 	if runtime.GOOS != "darwin" {
 		t.Skip("actual native Darwin registration required")
@@ -44,15 +45,15 @@ func newFiniteFixture(t *testing.T) *finiteFixture {
 	_, _, _, wc, wk := certificate(t, dir, "worker:local", ca, signer)
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	server := httptest.NewUnstartedServer(c.Handler())
+	server := httptest.NewUnstartedServer(constructors.Plain(c))
 	server.TLS = &tls.Config{Certificates: []tls.Certificate{serverPair}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS13}
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	operator, e := agent.NewClient(server.URL, caPath, oc, ok)
+	operator, e := controllerclient.NewClient(server.URL, caPath, oc, ok)
 	if e != nil {
 		t.Fatal(e)
 	}
-	worker, e := agent.NewClient(server.URL, caPath, wc, wk)
+	worker, e := controllerclient.NewClient(server.URL, caPath, wc, wk)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -97,8 +98,8 @@ func (f *finiteFixture) seal(t *testing.T) contracts.FiniteBundleEnvelope {
 	}
 	return env
 }
-func TestFiniteExportAtomicPinnedBatchAndRetry(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteExportAtomicPinnedBatchAndRetry(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	if len(env.Bundle.Members) != 2 || env.Bundle.ExportRevision < 1 {
 		t.Fatal("not a fixed multi-member intent", env)
@@ -140,8 +141,8 @@ func TestFiniteExportAtomicPinnedBatchAndRetry(t *testing.T) {
 		t.Fatal("active batch got new authority")
 	}
 }
-func TestFiniteExportFreshNativeAndPausedGate(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteExportFreshNativeAndPausedGate(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	reservationControl(t, f.c, "worker", "local", "drain", 0)
 	if _, e := f.c.ExportFinite(context.Background(), f.request); !errors.Is(e, ErrFiniteUnavailable) {
 		t.Fatal(e)
@@ -152,8 +153,8 @@ func TestFiniteExportFreshNativeAndPausedGate(t *testing.T) {
 	reservationControl(t, f.c, "worker", "local", "resume", 1)
 	f.seal(t)
 }
-func TestFiniteRuntimeApprovalDoesNotRestoreOnRestart(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteRuntimeApprovalDoesNotRestoreOnRestart(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	f.c.Close()
 	c, e := Open(f.cfg)
 	if e != nil {
@@ -178,8 +179,8 @@ func TestFiniteRuntimeApprovalDoesNotRestoreOnRestart(t *testing.T) {
 		t.Fatal(e)
 	}
 }
-func TestFiniteRegistrationTotalsGuardAndLegacyBoundary(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteRegistrationTotalsGuardAndLegacyBoundary(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	var body []byte
 	if e := f.c.db.QueryRow("SELECT manifest FROM host_observations WHERE host_id='controller'").Scan(&body); e != nil {
 		t.Fatal(e)
@@ -222,8 +223,8 @@ func TestFiniteRegistrationTotalsGuardAndLegacyBoundary(t *testing.T) {
 	}
 	f.seal(t)
 }
-func TestFiniteHTTPRejectsWorkerOperatorRoute(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteHTTPRejectsWorkerOperatorRoute(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	if e := f.worker.Do(context.Background(), "POST", "/v1/finite/export", f.request, nil); e == nil {
 		t.Fatal("worker got operator authority")
 	}

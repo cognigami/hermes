@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func TestManagedTerminalCLIOptInAndOriginalIdentity(t *testing.T) {
@@ -48,7 +48,7 @@ func TestManagedTerminalCLIRejectsInvalidStatusBeforeOutput(t *testing.T) {
 	} {
 		client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) })
 		var out bytes.Buffer
-		if _, err := runManagedCommand(context.Background(), client, []string{"managed-terminal-status", "owner"}, &out); !errors.Is(err, agent.ErrProtocol) || out.Len() != 0 {
+		if _, err := runManagedCommand(context.Background(), client, []string{"managed-terminal-status", "owner"}, &out); !errors.Is(err, controllerclient.ErrProtocol) || out.Len() != 0 {
 			t.Fatal("invalid terminal response was printed or accepted", err)
 		}
 	}

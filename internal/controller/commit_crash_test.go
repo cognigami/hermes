@@ -15,9 +15,10 @@ import (
 	"time"
 )
 
-// This test-only entrypoint hosts the actual authority and HTTP/validator paths.
-// There are no production environment-variable fault controls.
-func TestMetadataCrashHelper(t *testing.T) {
+// This test-only scenario hosts the actual authority and HTTP/validator paths.
+// Its external TestMetadataCrashHelper entrypoint supplies constructors anew in
+// each re-executed helper process. There are no production fault controls.
+func ScenarioMetadataCrashHelper(t *testing.T, constructors HTTPConstructors) {
 	if os.Getenv("HERMES_TEST_AUTHORITY") != "1" {
 		return
 	}
@@ -60,13 +61,13 @@ func TestMetadataCrashHelper(t *testing.T) {
 			panic(e)
 		}
 	}()
-	s := &http.Server{Addr: os.Getenv("HERMES_TEST_LISTEN"), Handler: c.Handler(), ReadHeaderTimeout: time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}}
+	s := &http.Server{Addr: os.Getenv("HERMES_TEST_LISTEN"), Handler: constructors.Plain(c), ReadHeaderTimeout: time.Second, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}}
 	if e = s.ListenAndServeTLS(os.Getenv("HERMES_TEST_CERT"), os.Getenv("HERMES_TEST_KEY")); e != nil {
 		t.Fatal(e)
 	}
 }
-func TestMetadataCommitProcessCrashes(t *testing.T) {
-	f := setup(t)
+func ScenarioMetadataCommitProcessCrashes(t *testing.T, constructors HTTPConstructors) {
+	f := setupWithHTTP(t, constructors.Plain)
 	url := f.server.URL
 	f.stop()
 	binary, e := os.Executable()

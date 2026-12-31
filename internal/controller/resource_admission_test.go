@@ -16,8 +16,8 @@ func copyFixturePolicy(t *testing.T, p *contracts.ResourcePolicy) contracts.Reso
 	}
 	return clone
 }
-func TestPolicyRevisionChangesUnassignedNotIssuedAllocation(t *testing.T) {
-	f := setup(t)
+func ScenarioPolicyRevisionChangesUnassignedNotIssuedAllocation(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	for _, run := range []string{"old-allocation", "new-allocation"} {
 		if e := f.operator.Do(ctx, "POST", "/v1/runs", oneSubmission(run), nil); e != nil {
@@ -70,8 +70,8 @@ func TestPolicyRevisionChangesUnassignedNotIssuedAllocation(t *testing.T) {
 		t.Fatal(current, e)
 	}
 }
-func TestAggregateHostCPUStopsFourthReservation(t *testing.T) {
-	f := setup(t)
+func ScenarioAggregateHostCPUStopsFourthReservation(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.c.cfg.MaxConcurrent = 4
 	ctx := context.Background()
 	for i := 0; i < 4; i++ {
@@ -103,8 +103,8 @@ func TestAggregateHostCPUStopsFourthReservation(t *testing.T) {
 		request.Retained = append(request.Retained, contracts.RetainedAssignment{AssignmentID: a.AssignmentID, Digest: digest})
 	}
 }
-func TestUnknownHardEnforcementDoesNotStarveIndependentSoftWork(t *testing.T) {
-	f := setup(t)
+func ScenarioUnknownHardEnforcementDoesNotStarveIndependentSoftWork(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	p := copyFixturePolicy(t, f.cfg.ResourcePolicy)
 	p.Revision = 2

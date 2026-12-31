@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -54,7 +55,7 @@ func TestSignalErrorsReportUncertaintyWithoutWaitingOrFallback(t *testing.T) {
 			work.Assignment.HandoffDeadline = now.Add(time.Second)
 			reports := make(chan contracts.ReconcileRequest, 4)
 			var finals atomic.Int64
-			client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				var value any = contracts.Acknowledgment{SchemaVersion: 1, Received: true}
 				switch req.URL.Path {
 				case "/v1/control/poll":

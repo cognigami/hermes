@@ -8,14 +8,14 @@ import (
 	"testing"
 )
 
-func TestTypedResourceRetryIndependentOfRejectedValidationEvidenceOrder(t *testing.T) {
+func ScenarioTypedResourceRetryIndependentOfRejectedValidationEvidenceOrder(t *testing.T, constructors HTTPConstructors) {
 	for _, before := range []bool{true, false} {
 		name := "validation-after"
 		if before {
 			name = "validation-before"
 		}
 		t.Run(name, func(t *testing.T) {
-			f := setup(t)
+			f := setup(t, constructors)
 			f.stopValidation()
 			ctx := context.Background()
 			s := oneSubmission("evidence-order")

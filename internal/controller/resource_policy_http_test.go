@@ -11,9 +11,9 @@ import (
 	"hermes/internal/contracts"
 )
 
-func TestResourcePolicyHTTPPreservesOperatorReplayAndWire(t *testing.T) {
+func ScenarioResourcePolicyHTTPPreservesOperatorReplayAndWire(t *testing.T, constructors HTTPConstructors) {
 	c, cfg := ingressFixture(t)
-	wire := fcpWire(t, c.Handler())
+	wire := fcpWire(t, constructors.Plain(c))
 	ctx := context.Background()
 	request := nextResourcePolicyRequest(t, c, "http-policy")
 	fcpStatus(t, wire.generatedWorker.Do(ctx, "GET", "/v1/resource-policy", nil, nil), http.StatusForbidden)

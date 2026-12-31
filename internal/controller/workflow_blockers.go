@@ -13,6 +13,13 @@ import (
 
 const workflowReasonLimit = 4096
 
+// WorkflowStatusForServer projects the current waiting reason using server-local
+// approval availability. The projection never changes recorded workflow state or
+// cached request outcomes.
+func (c *Controller) WorkflowStatusForServer(ctx context.Context, id string, approvalAvailable bool) (contracts.WorkflowStatus, error) {
+	return c.readWorkflowStatus(ctx, id, !approvalAvailable)
+}
+
 // The response view is deliberately separate from workflowStatus: request
 // outcomes and continuation intents must never cache transient waiting reasons.
 func (c *Controller) readWorkflowStatus(ctx context.Context, id string, approvalUnavailable bool) (contracts.WorkflowStatus, error) {

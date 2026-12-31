@@ -1193,13 +1193,122 @@ cmd/hermes/                 operator CLI
 cmd/hermes-controller/      controller service
 cmd/hermes-agent/           connected and finite agent modes
 internal/contracts/        versioned metadata and executable protocol
-internal/controller/       transactions, scheduling, reconciliation, API
+internal/controller/       transactions, scheduling, reconciliation, operations
+internal/controllerhttp/   inbound authentication, routing, decoding, response IO
+internal/controllerclient/ shared outbound HTTPS/mTLS client
 internal/agent/            journal, start gate, spool, execution loop
 internal/artifacts/        immutable publication and streaming transfer
 internal/platform/         qualified process-tree/resource backends
 ```
 
 Keep SQL/storage code close to controller/agent operations; do not invent repository abstractions for hypothetical alternate databases. The implemented agent-backed finite path reuses agent execution and manifests, not an independent runner. The selected agent-backed path and its compatibility limits are described in §12. Application adapters/runtimes live outside Hermes. Perry integration should implement these contracts explicitly, not move its controller wholesale.
+
+### Inbound HTTP transport
+
+`internal/controllerhttp` depends on the concrete `*controller.Controller`; the controller never
+imports its transport. HTTP cannot reach controller-private SQL, storage roots, replay callbacks
+or owner/source-binding machinery. There is one authority, not a backend interface or another
+service/store. Only inbound transport moved; outbound provider/cancellation IO stays with its owner.
+
+Composition uses package functions `controllerhttp.Handler(c)`,
+`HandlerWithWorkflows(c, approval)` and `HandlerWithApprovals(c, workflow, cpu, source...)`.
+The plain mode does not install workflow routes. Workflow-enabled modes with nil adapter approval
+still expose status/control but refuse registration. Nil CPU approval disables fresh planning, not
+existing finite read/import. CPU planning limits are copied at construction; more than one optional
+managed-log source is a programming error. The old controller handler methods are not forwarding
+compatibility APIs. Approval loading, TLS/listener/server settings, service loops, shutdown order and
+controller Close stay in the command composition root.
+
+Transport retains route matching/order, verified certificate roles, worker admission and body
+identity, bounded decoding, status/safe wording, headers, response encoding and streaming IO.
+Operations retain domain validation, original replay principals/bytes, transactions and lifecycle
+ownership. Authentication is not delegated to trusted in-process operations. No router replacement,
+new protocol/policy, payload scan or performance claim is part of this package boundary.
+
+### Shared controller client
+
+`internal/controllerclient` owns the shared concrete HTTPS/mTLS client used by agents, commands
+and integration fixtures. Metadata calls retain TLS 1.3, the ten-second client timeout, strict
+bounded decoding, HTTP-200-only success and operation-specific explicit ACK validation for a nil
+destination. With a nonnil destination, callers own semantic/identity validation. `ErrProtocol`
+has one identity in this package. `ResponseCloseError` preserves independent response-Close origin
+and its exact cause through wrapping/joins, with safe static wording; agent mutation retries
+refuse that marker before considering any retryable sibling error.
+
+Raw streaming callers retain the public `URL`/`HTTP` fields and their own read, cancellation and
+Close policies; they do not route streams through metadata decoding. Agent execution helpers and
+`agent.ID` remain with their existing owner, and commands still use controller-owned response
+types. This boundary does not remove every agent/controller import or claim a size/latency gain.
+
+### Controller operation boundaries
+
+Controller operations own metadata validation, transaction/replay composition and commit. Inbound
+HTTP retains authentication, role and certificate/body identity checks, bounded decoding and
+response IO. Trusted in-process operations are not authentication APIs; callers must establish
+that authority before invoking them. SQL and transaction-taking helpers remain controller-private.
+
+`Controller.Submit` uses the fixed `operator` replay namespace. `Controller.Receive` derives
+`worker:<worker_id>` from the receipt and binds fresh receipts to the original worker, session
+and assignment. Both return the original stored JSON outcome bytes without decoding/re-encoding.
+Exact replays precede fresh validation and commit no new mutation; changed bodies with an existing
+request ID remain conflicts. Submission, receipt effects and their replay outcomes retain the
+existing single-transaction commit boundary. Resource-policy reads/updates similarly use their
+existing explicit operations; no generic service or transaction-executor interface is introduced.
+
+| Other inbound operation | Replay/transaction ownership |
+|---|---|
+| `RegisterWorker`, `Poll` | Original request-derived worker namespace, unchanged historical registration replay and atomic assignment/member/owner/attempt/resource/spool issuance. Empty polls remain nonpersistent reads, so the same request can obtain work later. |
+| `ReportCandidate`, `ReportFinal`, `ReportResourceStop` | Original worker namespace, raw ACK/final/resource evidence and accounting committed with the stored outcome. Receipt/raw publication is not validation/acceptance; original retry, refund and every-member redundant-drain policy remain unchanged. |
+| `RequestControl`, `ResolveLostSpool` | Fixed operator namespace and existing control/reconciliation transaction. |
+| `AcknowledgeControl`, `Reconcile` | Original worker namespace, unchanged revision, binding and durable accounting semantics. |
+| `PollControl` | Original-assignment-bound read with rollback, no replay outcome or authority mutation. |
+| `WorkerBudget` | Read-only transaction over the original native registration/reservation; lookup failures retain their exact cause inside `WorkerBudgetLookupError`. HTTP maps that stage to safe 403, independently of cause; transaction begin/commit failures remain safe 503. |
+
+Artifact transport checks a worker's original assignment owner through `CheckArtifactAssignment`
+before method dispatch or upload-size parsing. `OpenArtifactDownload` then owns GET-only assigned
+preparation/input scope, transfer admission and content acquisition. A nonempty assignment passed
+to it must already be authorized for the authenticated worker; empty assignment is trusted operator
+access. PUT keeps its independent publication/admission/output-accounting checks: a new output digest
+need not be an assigned input. Operator access is unchanged.
+
+An admitted `ArtifactDownload` provides seekable/closable content, name, modification time and
+transfer cancellation context, not a database or store root. HTTP owns response/range IO and its
+interruption callback; after IO it closes content, stops that callback, then calls the separate
+idempotent `Release`. The operation cleans partial acquisition before returning no handle. Content
+Close does not release admission; Release does not close content or promise durable metadata cleanup.
+Existing failed-cleanup logging and retained charges remain authoritative, without rewriting an
+already streamed response or retrying release through the new handle.
+
+`RecordJobLogs` binds validated native batches to the original assignment, rolls back its read
+transaction, then emits observation-only logs. Late/repeated batches stay allowed; no logging store,
+mutation replay, result acceptance or execution authority is added. HTTP retains validation and
+certificate/body checks; binding failures and transaction-acquisition failures keep distinct safe
+403/503 responses and original causes.
+
+Server-local projections remain narrow operations, not new authority. `WorkerAllowed` observes the
+controller's configured allowlist; `WorkflowStatusForServer` projects adapter availability without
+persisting a waiting reason or altering stored registration/control outcomes. `ManagedMemoryStatus`
+loads one owner, then projects that owner. `ManagedMemoryStatusError` preserves the exact cause and
+whether owner loading or memory projection failed: HTTP maps missing owner to safe 404, other owner
+failures to safe session-metadata 500, and every projection failure (including a missing dependency's
+`sql.ErrNoRows`) to safe memory-metadata 500. Optional diagnostic absence is still successful
+`not_collected`, not a missing-owner/dependency error.
+
+`LifetimeCanceled` exposes only the existing controller lifetime's cancellation observation for
+streaming grace decisions, not the earlier admission-closing flag or a new shutdown owner.
+`ManagedLogOnlyDeadline` remains the single controller-owned error-origin classifier shared with
+the background observer; independent Close/protocol failures and mixed cancellation never become
+a normal observation timeout. Controller Close still cancels and joins admitted transfers before
+releasing state-root authority.
+
+`ReadManagedLogs` owns original managed-owner validation, an exact execution snapshot and detached
+source-callback metadata before reading the concrete provider. Its owner/source/pre-source-cancel
+failure stages remain distinct; provider read/callback errors are returned with their original
+identity and error tree. `OpenManagedOutputArchive` similarly owns original action/source binding
+and provider opening, returning only content plus the original publication prefix/diagnostic version.
+Its binding/source/download failures preserve safe route mappings and exact causes. Neither operation
+admits a new execution, mutates the owner, owns HTTP response IO or adds a transfer authority. HTTP
+retains transfer admission, interruption, bounded framing, Close and completion-trailer/abort rules.
 
 ### Optional implementation reuse
 

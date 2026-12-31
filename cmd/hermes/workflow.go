@@ -9,13 +9,13 @@ import (
 	"net/url"
 	"os"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 // Workflow commands only submit application metadata. Executable approval stays
 // in controller-local configuration, never in these requests.
-func runWorkflowCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runWorkflowCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}
@@ -64,7 +64,7 @@ func runWorkflowCommand(ctx context.Context, client *agent.Client, args []string
 		}
 	}
 	if status.SchemaVersion != 1 || status.WorkflowID != id || status.Revision < 1 {
-		return true, fmt.Errorf("%w: incompatible workflow status or identity", agent.ErrProtocol)
+		return true, fmt.Errorf("%w: incompatible workflow status or identity", controllerclient.ErrProtocol)
 	}
 	return true, json.NewEncoder(out).Encode(status)
 }

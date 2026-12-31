@@ -52,10 +52,10 @@ func captureJobLogs(t *testing.T) *jobLogCapture {
 	return b
 }
 
-func TestJobLogsAuthenticatedOriginalBindingAndNoAuthorityMutation(t *testing.T) {
+func ScenarioJobLogsAuthenticatedOriginalBindingAndNoAuthorityMutation(t *testing.T, constructors HTTPConstructors) {
 	c, _ := ingressFixture(t)
 	a := ingressAssignment(t, c, "logged-job")
-	wire := fcpWire(t, c.Handler())
+	wire := fcpWire(t, constructors.Plain(c))
 	logs := captureJobLogs(t)
 	batch := contracts.JobLogBatch{SchemaVersion: 1, AssignmentID: a.AssignmentID, WorkerID: a.WorkerID, SessionID: a.SessionID,
 		Entries: []contracts.JobLogEntry{{Time: time.Now().UTC(), Data: "progress 50%\nforged infrastructure line\r\x1b[31m"}}, Dropped: 5}
@@ -80,10 +80,10 @@ func TestJobLogsAuthenticatedOriginalBindingAndNoAuthorityMutation(t *testing.T)
 	}
 }
 
-func TestJobLogsRejectForeignAndMalformedBatches(t *testing.T) {
+func ScenarioJobLogsRejectForeignAndMalformedBatches(t *testing.T, constructors HTTPConstructors) {
 	c, _ := ingressFixture(t)
 	a := ingressAssignment(t, c, "logs-guards")
-	wire := fcpWire(t, c.Handler())
+	wire := fcpWire(t, constructors.Plain(c))
 	logs := captureJobLogs(t)
 	batch := contracts.JobLogBatch{SchemaVersion: 1, AssignmentID: a.AssignmentID, WorkerID: a.WorkerID, SessionID: a.SessionID, Entries: []contracts.JobLogEntry{{Time: time.Now().UTC(), Data: "private text"}}}
 	var ack contracts.Acknowledgment

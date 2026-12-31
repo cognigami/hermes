@@ -32,10 +32,10 @@ func liveUnknownChild(t *testing.T, c *Controller, reference string) *ChildClaim
 	}
 	return claim
 }
-func TestLivePreparationHTTPClosedPresenceAndOperatorBoundary(t *testing.T) {
+func ScenarioLivePreparationHTTPClosedPresenceAndOperatorBoundary(t *testing.T, constructors HTTPConstructors) {
 	f, _, _ := preparationFixture(t, true, true)
 	s := setManagedGate(t, f.c, true)
-	wire := workflowWire(t, f.c, nil)
+	wire := workflowWire(t, constructors, f.c, nil)
 	for _, tail := range []string{"", `,"closed":null`, `,"closed":false,"closed":true`, `,"closed":false,"unknown":1`} {
 		body := json.RawMessage(fmt.Sprintf(`{"schema_version":1,"request_id":"bad-control","generation":%q,"expected_revision":%d%s}`, s.Generation, s.Revision, tail))
 		if err := wire.operator.Do(context.Background(), "POST", "/v1/managed-preparation", body, nil); err == nil {
@@ -56,7 +56,7 @@ func TestLivePreparationHTTPClosedPresenceAndOperatorBoundary(t *testing.T) {
 	}
 }
 
-func TestLivePreparationProjectionRetirementPreservesUnrelatedUnknownAndSecrets(t *testing.T) {
+func ScenarioLivePreparationProjectionRetirementPreservesUnrelatedUnknownAndSecrets(t *testing.T, constructors HTTPConstructors) {
 	for _, prior := range []bool{false, true} {
 		name := "inactive"
 		if prior {
@@ -92,7 +92,7 @@ func TestLivePreparationProjectionRetirementPreservesUnrelatedUnknownAndSecrets(
 				t.Fatal(err)
 			}
 			setManagedGate(t, f.c, true)
-			wire := workflowWire(t, f.c, nil)
+			wire := workflowWire(t, constructors, f.c, nil)
 			var view contracts.PreparationInspection
 			if err := wire.operator.Do(context.Background(), "GET", "/v1/preparations/"+owner.ID, nil, &view); err != nil {
 				t.Fatal(err)

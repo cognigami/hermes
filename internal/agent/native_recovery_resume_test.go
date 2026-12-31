@@ -6,6 +6,7 @@ import (
 	"errors"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func TestNativeRecoveryCallerCancelRetainsProofAndResumes(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cfg := recoveryConfig(f, p)
-	cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Path != "/v1/reconcile" {
 			t.Errorf("delivery preceded reconciliation: %s", req.URL.Path)
 		}

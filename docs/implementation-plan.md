@@ -16,16 +16,11 @@ authority. Historical or completed permissions are not a new operation grant.
 
 ## Current work
 
-The [boundary-refactoring coordinator plan](boundaries-implementaion.md) owns the proposed
-client/operation sequence and conditional HTTP-extraction work, including its temporary status.
-Preparing that plan does not start implementation or authorize operational work; this handoff
-links to it rather than maintaining a second boundary-task ledger.
-
-No engineering implementation, gate, build or cleanup task is active. Full-ledger fresh connected
-admission and the controller-only normal-path build mechanism are delivered; their contracts and
-qualification boundaries are in the authoritative guides above. The operational owner reports
-same-root closed-start verification and explicit reopening. Completed implementation/review/gate
-instructions are removed here rather than becoming a continuing execution authorization.
+The [boundary-refactoring handoff](boundaries-implementation.md) records the source stopping point
+and deferred normal-output build. No boundary source slice remains queued. The operator explicitly
+held `dist/local` replacement; this handoff does not reopen that authority or maintain a second
+boundary ledger. No deployment, service/provider execution, research-data access or operational
+cleanup is selected.
 
 Retained original request/owner/source/result/ACK/checkpoint recovery and current diagnostics-off
 contracts remain supported. No blanket legacy-free claim or additional retirement is selected.

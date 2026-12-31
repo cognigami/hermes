@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 // A separate command intentionally has no runtime, poll, registration or resume
@@ -42,7 +43,7 @@ func runNativeRecoveryCommand(args []string, out io.Writer) error {
 	if err := request.Validate(); err != nil {
 		return err
 	}
-	client, err := agent.NewClient(*url, *ca, *cert, *key)
+	client, err := controllerclient.NewClient(*url, *ca, *cert, *key)
 	if err != nil {
 		return err
 	}

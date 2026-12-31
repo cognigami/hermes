@@ -20,8 +20,8 @@ import (
 // first member, starts its second asynchronously, then wins the final needed
 // validation while that second member is already canonical from inert CPU A.
 // A is local TLS/inert metadata; D and independent E are actual native leaves.
-func TestRereviewMixedWinnerSourceDrainsRunningDuplicate(t *testing.T) {
-	c, wire, cpu := demandNativeFixture(t, true)
+func ScenarioRereviewMixedWinnerSourceDrainsRunningDuplicate(t *testing.T, constructors HTTPConstructors) {
+	c, wire, cpu := demandNativeFixture(t, constructors, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})

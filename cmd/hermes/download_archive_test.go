@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 	"hermes/internal/operatoractions"
 )
 
@@ -120,7 +120,7 @@ func TestDownloadOutputProducesDirectoryForSeparateOrdinaryFiniteImport(t *testi
 		}
 	}))
 	defer server.Close()
-	client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+	client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	before, _ := os.ReadFile(actionFile)
 	var out bytes.Buffer
 	handled, err := runDownloadCommand(context.Background(), client, []string{"download-output", actionFile, a.ID, limitFile}, &out)
@@ -190,7 +190,7 @@ func TestDownloadOutputUncertainOrMalformedArchiveNeverPublishes(t *testing.T) {
 			}))
 			defer server.Close()
 			var out bytes.Buffer
-			_, err := runDownloadCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"download-output", actionFile, a.ID, limitFile}, &out)
+			_, err := runDownloadCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"download-output", actionFile, a.ID, limitFile}, &out)
 			if err == nil || out.Len() != 0 {
 				t.Fatal("uncertain archive emitted completed import path", err)
 			}

@@ -1,4 +1,4 @@
-package controller
+package controllerhttp
 
 import (
 	"database/sql"
@@ -8,9 +8,10 @@ import (
 	"strings"
 
 	"hermes/internal/contracts"
+	"hermes/internal/controller"
 )
 
-func (c *Controller) preparationRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
+func (s *server) preparationRoute(w http.ResponseWriter, r *http.Request, operator bool) bool {
 	path := r.URL.Path
 	if path != "/v1/managed-preparation" && path != "/v1/preparation-retire" && !strings.HasPrefix(path, "/v1/preparations/") {
 		return false
@@ -23,7 +24,7 @@ func (c *Controller) preparationRoute(w http.ResponseWriter, r *http.Request, op
 	var err error
 	switch {
 	case path == "/v1/managed-preparation" && r.Method == http.MethodGet:
-		result, err = c.ManagedPreparationStatus(r.Context())
+		result, err = s.controller.ManagedPreparationStatus(r.Context())
 	case path == "/v1/managed-preparation" && r.Method == http.MethodPost:
 		var request contracts.ManagedPreparationControl
 		r.Body = http.MaxBytesReader(w, r.Body, contracts.MaxMetadataBytes)
@@ -32,7 +33,7 @@ func (c *Controller) preparationRoute(w http.ResponseWriter, r *http.Request, op
 			err = request.Validate()
 		}
 		if err == nil {
-			result, err = c.ControlManagedPreparation(r.Context(), request)
+			result, err = s.controller.ControlManagedPreparation(r.Context(), request)
 		}
 	case path == "/v1/preparation-retire" && r.Method == http.MethodPost:
 		var request contracts.PreparationRetireRequest
@@ -42,17 +43,17 @@ func (c *Controller) preparationRoute(w http.ResponseWriter, r *http.Request, op
 			err = request.Validate()
 		}
 		if err == nil {
-			result, err = c.RetireManagedPreparation(r.Context(), request)
+			result, err = s.controller.RetireManagedPreparation(r.Context(), request)
 		}
 	case strings.HasPrefix(path, "/v1/preparations/") && r.Method == http.MethodGet:
-		result, err = c.InspectManagedPreparation(r.Context(), strings.TrimPrefix(path, "/v1/preparations/"))
+		result, err = s.controller.InspectManagedPreparation(r.Context(), strings.TrimPrefix(path, "/v1/preparations/"))
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return true
 	}
 	if err != nil {
 		status := http.StatusBadRequest
-		if errors.Is(err, ErrManagedPreparationConflict) {
+		if errors.Is(err, controller.ErrManagedPreparationConflict) {
 			status = http.StatusConflict
 		}
 		if errors.Is(err, sql.ErrNoRows) {

@@ -119,8 +119,8 @@ func TestClaimedLeafObservedExitSurvivesMetadataContention(t *testing.T) {
 	}
 }
 
-func TestClaimedLeafCopyErrorPreservesOperationalFailureButReleasesKnownExit(t *testing.T) {
-	f := setup(t)
+func ScenarioClaimedLeafCopyErrorPreservesOperationalFailureButReleasesKnownExit(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -146,8 +146,8 @@ func TestClaimedLeafCopyErrorPreservesOperationalFailureButReleasesKnownExit(t *
 		t.Fatal("copy error accepted science", accepted, err)
 	}
 }
-func TestClaimedLeafEnvironmentIsExplicitAndResourceBounded(t *testing.T) {
-	f := setup(t)
+func ScenarioClaimedLeafEnvironmentIsExplicitAndResourceBounded(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	t.Setenv("HERMES_CREDENTIAL_SENTINEL", "must-not-inherit")
 	t.Setenv("OMP_NUM_THREADS", "999")

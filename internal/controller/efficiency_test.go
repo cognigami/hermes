@@ -31,11 +31,11 @@ type r9Fixture struct {
 	opens atomic.Int64
 }
 
-func r9New(t *testing.T, validator []string) *r9Fixture {
+func r9New(t *testing.T, constructors HTTPConstructors, validator []string) *r9Fixture {
 	t.Helper()
 	// Reuse the existing native build fixture once, but give this workload its
 	// own explicit byte allowances and observer before the authority is opened.
-	base := setup(t)
+	base := setup(t, constructors)
 	base.stop()
 	p := fixtureResourcePolicy([]string{"worker"})
 	p.Hosts[0].Limits.SpoolBytes = 256 << 20
@@ -61,7 +61,7 @@ func r9New(t *testing.T, validator []string) *r9Fixture {
 		}
 	})
 	seedFixtureInventory(t, f.c)
-	f.wire = workflowWire(t, f.c, nil)
+	f.wire = workflowWire(t, constructors, f.c, nil)
 	return f
 }
 
@@ -190,8 +190,8 @@ func r9Metadata(t *testing.T, f *r9Fixture, ctx context.Context, corpus r9Corpus
 	}
 }
 
-func TestControllerRepresentativeMetadataHasNoPayloadOpens(t *testing.T) {
-	f := r9New(t, nil)
+func ScenarioControllerRepresentativeMetadataHasNoPayloadOpens(t *testing.T, constructors HTTPConstructors) {
+	f := r9New(t, constructors, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	payload := bytes.Repeat([]byte("R9-data-"), r9PayloadBytes/8)
@@ -240,7 +240,7 @@ func TestControllerRepresentativeMetadataHasNoPayloadOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.c = reopened
-	f.wire = workflowWire(t, f.c, nil)
+	f.wire = workflowWire(t, constructors, f.c, nil)
 	r9Metadata(t, f, ctx, corpus, "after-reopen")
 	if f.opens.Load() != 0 || r9Attempts(t, f.c, corpus.submission.RunID) != r9AcceptedUnits {
 		t.Fatal("status/completion/recovery opened retained payloads or repeated validation", f.opens.Load())
@@ -333,7 +333,7 @@ func (op *r9Operation) wait(t *testing.T) error {
 	}
 }
 
-func TestControllerMetadataResponsiveDuringTransferValidationAndScan(t *testing.T) {
+func ScenarioControllerMetadataResponsiveDuringTransferValidationAndScan(t *testing.T, constructors HTTPConstructors) {
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})
 	if err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func TestControllerMetadataResponsiveDuringTransferValidationAndScan(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := r9New(t, []string{executable, "-test.run=^TestR9HeldNativeValidatorHelper$", "--", "--r9-held-validator", listener.Addr().String()})
+	f := r9New(t, constructors, []string{executable, "-test.run=^TestR9HeldNativeValidatorHelper$", "--", "--r9-held-validator", listener.Addr().String()})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	corpus := r9Queue(t, f, ctx, r9Submission("r9-held", 1, nil))

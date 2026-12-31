@@ -15,8 +15,8 @@ import (
 
 // This exercises the actual operator binary and mTLS HTTP route, not the local
 // ImportFiniteDirectory convenience or a fake publication response.
-func TestFiniteOperatorCLIIngressCreditAndIssuedTransportMinimum(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteOperatorCLIIngressCreditAndIssuedTransportMinimum(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	ctx := context.Background()
 	root := finiteTestOutput(t, env)
@@ -125,8 +125,8 @@ func TestFiniteOperatorCLIIngressCreditAndIssuedTransportMinimum(t *testing.T) {
 	}
 }
 
-func TestFiniteOperatorArtifactBindingRejectedBeforeIngress(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteOperatorArtifactBindingRejectedBeforeIngress(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	m := env.Bundle.Members[0]
 	body := []byte("unpublished synthetic bytes")

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -55,7 +56,7 @@ func reservationRunner(t *testing.T, size int64) (*host, *runner, contracts.Arti
 		t.Fatal(err)
 	}
 	calls := new(atomic.Int64)
-	r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		calls.Add(1)
 		return nil, errors.New("input should not be fetched")
 	})}}
@@ -80,7 +81,7 @@ func TestColdKnownInputSpoolShortfallBeforeNetworkOrMaterialization(t *testing.T
 		t.Fatal("failed preflight committed impossible reservation", err)
 	}
 	var final contracts.FinalReport
-	r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
 		case "/v1/receipt", "/v1/resource-stop":
 			return shutdownResponse(contracts.Acknowledgment{SchemaVersion: 1, Received: true})
@@ -164,7 +165,7 @@ func TestInputAcquisitionRetriesReadOnlyFailuresButKeepsIndependentCloseFatal(t 
 			body := bytes.Repeat([]byte("x"), 1<<20)
 			calls := 0
 			fatal := errors.New("independent input response close failure")
-			r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				calls++
 				if calls == 1 && mode == "transport" {
 					return nil, io.ErrUnexpectedEOF
@@ -198,7 +199,7 @@ func TestInputAcquisitionRetriesReadOnlyFailuresButKeepsIndependentCloseFatal(t 
 func TestPrelaunchDeniedInputFinalizesNoChildWithoutRefundOrHostFailure(t *testing.T) {
 	_, r, _, _ := reservationRunner(t, 1<<20)
 	var final contracts.FinalReport
-	r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
 		case "/v1/receipt":
 			return shutdownResponse(contracts.Acknowledgment{SchemaVersion: 1, Received: true})
@@ -219,7 +220,7 @@ func TestPrelaunchDeniedInputFinalizesNoChildWithoutRefundOrHostFailure(t *testi
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	err := r.assignment(ctx)
-	var denied *HTTPError
+	var denied *controllerclient.HTTPError
 	if !completedAssignment(err) || !errors.As(err, &denied) || denied.Status != 403 || !r.j.FinalSent || !r.j.Quiescent || r.j.ProcessStarted || !final.LaunchFailed || len(final.NeverStarted) != 1 || r.j.ResourceStop != nil {
 		t.Fatal("no-child acquisition denial lost final/cause or invented resource/refund authority", err)
 	}

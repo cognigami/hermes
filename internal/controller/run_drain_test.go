@@ -3,20 +3,20 @@ package controller
 import (
 	"context"
 	"fmt"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"testing"
 	"time"
 )
 
-func TestRunDrainFansOutToTwoReservedWorkers(t *testing.T) {
-	f := setup(t)
+func ScenarioRunDrainFansOutToTwoReservedWorkers(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := independentSubmission()
 	if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {
 		t.Fatal(e)
 	}
-	clients := []*agent.Client{f.worker, f.other}
+	clients := []*controllerclient.Client{f.worker, f.other}
 	ids := []string{"local", "other"}
 	var work [2]contracts.Work
 	var receipts [2]contracts.Receipt

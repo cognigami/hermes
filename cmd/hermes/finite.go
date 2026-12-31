@@ -10,6 +10,7 @@ import (
 	"hermes/internal/agent"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"net/url"
@@ -21,7 +22,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func runFiniteCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runFiniteCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}
@@ -175,7 +176,7 @@ func finiteCLIWrite(root *os.Root, name string, body []byte, replace bool) error
 	defer dir.Close()
 	return dir.Sync()
 }
-func writeFiniteExport(ctx context.Context, client *agent.Client, envelope contracts.FiniteBundleEnvelope, destination string) error {
+func writeFiniteExport(ctx context.Context, client *controllerclient.Client, envelope contracts.FiniteBundleEnvelope, destination string) error {
 	if e := os.MkdirAll(destination, 0700); e != nil {
 		return e
 	}
@@ -345,7 +346,7 @@ func mergeFiniteAck(envelope contracts.FiniteBundleEnvelope, old, next contracts
 
 // Finite output uploads carry their immutable export/member authority. Generic
 // operator artifact-put deliberately has no assignment-credit semantics.
-func publishFiniteCLIArtifact(ctx context.Context, client *agent.Client, bundleDigest, memberDigest, assignmentID string, artifact contracts.Artifact, body io.Reader) error {
+func publishFiniteCLIArtifact(ctx context.Context, client *controllerclient.Client, bundleDigest, memberDigest, assignmentID string, artifact contracts.Artifact, body io.Reader) error {
 	query := url.Values{"bundle": {bundleDigest}, "member": {memberDigest}, "assignment": {assignmentID}}
 	request, e := http.NewRequestWithContext(ctx, "PUT", client.URL+"/v1/finite/artifacts/"+artifact.Digest+"?"+query.Encode(), body)
 	if e != nil {
@@ -359,19 +360,19 @@ func publishFiniteCLIArtifact(ctx context.Context, client *agent.Client, bundleD
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		return &agent.HTTPError{Status: response.StatusCode, Body: string(b)}
+		return &controllerclient.HTTPError{Status: response.StatusCode, Body: string(b)}
 	}
 	var ack contracts.Acknowledgment
 	if e = contracts.Decode(response.Body, &ack); e != nil {
-		return fmt.Errorf("%w: %v", agent.ErrProtocol, e)
+		return fmt.Errorf("%w: %v", controllerclient.ErrProtocol, e)
 	}
 	if ack.SchemaVersion != contracts.Version || !ack.Published {
-		return fmt.Errorf("%w: missing explicit finite artifact publication ACK", agent.ErrProtocol)
+		return fmt.Errorf("%w: missing explicit finite artifact publication ACK", controllerclient.ErrProtocol)
 	}
 	return nil
 }
 
-func importFiniteOutput(ctx context.Context, client *agent.Client, path string, out io.Writer) (result error) {
+func importFiniteOutput(ctx context.Context, client *controllerclient.Client, path string, out io.Writer) (result error) {
 	root, e := os.OpenRoot(path)
 	if e != nil {
 		return e

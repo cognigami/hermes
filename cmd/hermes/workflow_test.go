@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
-func workflowCLIClient(t *testing.T, handler http.HandlerFunc) *agent.Client {
+func workflowCLIClient(t *testing.T, handler http.HandlerFunc) *controllerclient.Client {
 	t.Helper()
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
-	return &agent.Client{URL: server.URL, HTTP: server.Client()}
+	return &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 }
 func workflowCLIFile(t *testing.T, value any) string {
 	t.Helper()
@@ -170,7 +170,7 @@ func TestWorkflowCLIRejectsWrongResponse(t *testing.T) {
 		client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(status) })
 		var out bytes.Buffer
 		handled, err := runWorkflowCommand(context.Background(), client, []string{"workflow-status", "workflow"}, &out)
-		if !handled || !errors.Is(err, agent.ErrProtocol) || out.Len() != 0 {
+		if !handled || !errors.Is(err, controllerclient.ErrProtocol) || out.Len() != 0 {
 			t.Fatalf("status=%+v handled=%v err=%v", status, handled, err)
 		}
 	}
@@ -179,7 +179,7 @@ func TestWorkflowCLIRejectsWrongResponse(t *testing.T) {
 	})
 	var out bytes.Buffer
 	_, err := runWorkflowCommand(context.Background(), client, []string{"workflow-register", workflowCLIFile(t, workflowCLIRegistration())}, &out)
-	var httpError *agent.HTTPError
+	var httpError *controllerclient.HTTPError
 	if !errors.As(err, &httpError) || httpError.Status != http.StatusServiceUnavailable || out.Len() != 0 {
 		t.Fatalf("missing server error: %v", err)
 	}

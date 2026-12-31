@@ -63,7 +63,7 @@ func terminalOverlapRequest(t *testing.T, c *Controller, a contracts.Assignment)
 	}
 	return contracts.UnitRepairRequest{SchemaVersion: 1, RequestID: "explicit-overlap-" + u.UnitID, RunID: a.RunID, UnitID: u.UnitID, SpecDigest: u.SpecDigest, ExpectedInspectionToken: s.InspectionToken, GrantAttempts: 0, Reason: "operator requests missing-only completion and accepts possible duplicate execution", TerminalFiniteOverlap: approval}
 }
-func TestTerminalFiniteOverlapExplicitMissingOnlyAndSingleConsumption(t *testing.T) {
+func ScenarioTerminalFiniteOverlapExplicitMissingOnlyAndSingleConsumption(t *testing.T, constructors HTTPConstructors) {
 	for _, uncertain := range []bool{false, true} {
 		name := "no-lifecycle"
 		if uncertain {
@@ -77,7 +77,7 @@ func TestTerminalFiniteOverlapExplicitMissingOnlyAndSingleConsumption(t *testing
 			}
 			a := *env.Bundle.Members[0].Work.Assignment
 			request := terminalOverlapRequest(t, f.c, a)
-			wire := workflowWire(t, f.c, nil)
+			wire := workflowWire(t, constructors, f.c, nil)
 			var result contracts.UnitStatus
 			if err := wire.operator.Do(ctx, "POST", "/v1/unit-repair", request, &result); err != nil {
 				t.Fatal(err)

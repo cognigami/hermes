@@ -39,8 +39,8 @@ func activeSnapshots(root string) []agentSnapshot {
 	}
 	return result
 }
-func TestOneHostRunsTwoAssignmentsWithIndependentGates(t *testing.T) {
-	f := setup(t)
+func ScenarioOneHostRunsTwoAssignmentsWithIndependentGates(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.c.cfg.MaxConcurrent = 2
 	ctx := context.Background()
 	for _, id := range []string{"a", "b"} {
@@ -105,8 +105,8 @@ func TestOneHostRunsTwoAssignmentsWithIndependentGates(t *testing.T) {
 		t.Fatal("host replayed or duplicated assignments", assignments, e)
 	}
 }
-func TestRetainedSnapshotAllowsOnlyExactKnownTerminalExtras(t *testing.T) {
-	f := setup(t)
+func ScenarioRetainedSnapshotAllowsOnlyExactKnownTerminalExtras(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := oneSubmission("inventory")
 	if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {

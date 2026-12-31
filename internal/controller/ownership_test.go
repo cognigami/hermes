@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -63,7 +64,7 @@ func workspaceFiles(root string, suffix ...string) ([]string, error) {
 	return result, nil
 }
 
-func launchAgent(t *testing.T, f *fixture, client *agent.Client, worker, root string, delay int) func() {
+func launchAgent(t *testing.T, f *fixture, client *controllerclient.Client, worker, root string, delay int) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -115,8 +116,8 @@ func independentSubmission() contracts.Submission {
 	}
 	return s
 }
-func TestTwoLogicalWorkersDrainAndResume(t *testing.T) {
-	f := setup(t)
+func ScenarioTwoLogicalWorkersDrainAndResume(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := independentSubmission()
 	if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {
@@ -210,8 +211,8 @@ func TestTwoLogicalWorkersDrainAndResume(t *testing.T) {
 		t.Fatal("pause lost across controller reopen", control, e)
 	}
 }
-func TestReconcileRevisionsAndLostSpool(t *testing.T) {
-	f := setup(t)
+func ScenarioReconcileRevisionsAndLostSpool(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	s := oneSubmission("loss")

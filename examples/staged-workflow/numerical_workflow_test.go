@@ -29,6 +29,8 @@ import (
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
+	"hermes/internal/controllerhttp"
 	numerical "hermes/testdata/numerical-workflow"
 )
 
@@ -39,7 +41,7 @@ type numericalHarness struct {
 	approval                                                    controller.WorkflowAdapterConfig
 	c                                                           *controller.Controller
 	server                                                      *httptest.Server
-	op, worker                                                  *agent.Client
+	op, worker                                                  *controllerclient.Client
 	pair                                                        tls.Certificate
 	caPool                                                      *x509.CertPool
 	ca, opCert, opKey, workerCert, workerKey, agentRoot, binary string
@@ -146,14 +148,14 @@ func (n *numericalHarness) start(continuation bool) {
 	if err = n.c.InstallWorkflows(n.ctx); err != nil {
 		n.t.Fatal(err)
 	}
-	n.server = httptest.NewUnstartedServer(n.c.HandlerWithWorkflows(&n.approval))
+	n.server = httptest.NewUnstartedServer(controllerhttp.HandlerWithWorkflows(n.c, &n.approval))
 	n.server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{n.pair}, ClientCAs: n.caPool, ClientAuth: tls.RequireAndVerifyClientCert}
 	n.server.StartTLS()
-	n.op, err = agent.NewClient(n.server.URL, n.ca, n.opCert, n.opKey)
+	n.op, err = controllerclient.NewClient(n.server.URL, n.ca, n.opCert, n.opKey)
 	if err != nil {
 		n.t.Fatal(err)
 	}
-	n.worker, err = agent.NewClient(n.server.URL, n.ca, n.workerCert, n.workerKey)
+	n.worker, err = controllerclient.NewClient(n.server.URL, n.ca, n.workerCert, n.workerKey)
 	if err != nil {
 		n.t.Fatal(err)
 	}

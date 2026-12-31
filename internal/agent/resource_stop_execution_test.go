@@ -5,6 +5,7 @@ import (
 	"errors"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"os/exec"
@@ -107,7 +108,7 @@ func TestTypedResourceStopNeedsResourceAndFinalAcknowledgmentsWithoutCloseFatal(
 			r := resourceExecutionRunner(t)
 			fatal := errors.New("independent typed-stop response close failure")
 			var resourceCalls, finalCalls atomic.Int64
-			r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				var ack any = contracts.Acknowledgment{SchemaVersion: 1, Received: true}
 				closeFatal := false
 				switch req.URL.Path {

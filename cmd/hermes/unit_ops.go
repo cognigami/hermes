@@ -9,9 +9,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 )
 
 func readUnitOpsRequest(path string, dst any) error {
@@ -22,7 +22,7 @@ func readUnitOpsRequest(path string, dst any) error {
 	defer root.Close()
 	return finiteCLIMetadata(root, filepath.Base(path), dst)
 }
-func runUnitOpsCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runUnitOpsCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}

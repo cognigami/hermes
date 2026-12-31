@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-func TestAgentRejectsMalformedIdleWork(t *testing.T) {
-	f := setup(t)
+func ScenarioAgentRejectsMalformedIdleWork(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	for _, body := range []string{`null`, `{}`, `{"schema_version":2}`, `{"schema_version":1,"package":{}}`, `{"schema_version":1,"units":[]}`} {
 		t.Run(body, func(t *testing.T) {
 			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

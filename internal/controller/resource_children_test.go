@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-func TestControllerHelperStagingCountsEveryPathBeforeLaunch(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerHelperStagingCountsEveryPathBeforeLaunch(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	v := contracts.Candidate{}
 	for i := 0; i < 1024; i++ {
@@ -29,8 +29,8 @@ func TestControllerHelperStagingCountsEveryPathBeforeLaunch(t *testing.T) {
 		t.Fatal("capacity refusal left a claim", claims, e)
 	}
 }
-func TestControllerUnknownChildHoldsSlotAndScratchAcrossRestart(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerUnknownChildHoldsSlotAndScratchAcrossRestart(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	unknown, e := f.c.ReserveControllerChild(ctx, "validator", "unknown-exit", contracts.ResourceVector{})
@@ -86,8 +86,8 @@ func TestControllerUnknownChildHoldsSlotAndScratchAcrossRestart(t *testing.T) {
 		t.Fatal("unknown child lost retained scratch", e)
 	}
 }
-func TestControllerObservedWaitDoesNotFreeScratchUntilCleanup(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerObservedWaitDoesNotFreeScratchUntilCleanup(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	claim, e := f.c.ReserveControllerChild(ctx, "validator", "observed", contracts.ResourceVector{SpoolBytes: 1024})
@@ -130,8 +130,8 @@ func TestControllerObservedWaitDoesNotFreeScratchUntilCleanup(t *testing.T) {
 		t.Fatal(rows, e)
 	}
 }
-func TestControllerRuntimeCopiesAreChargedPerPath(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerRuntimeCopiesAreChargedPerPath(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	for _, path := range []string{"workflow-runtime-one/binary", "workflow-runtime-two/binary"} {
@@ -148,8 +148,8 @@ func TestControllerRuntimeCopiesAreChargedPerPath(t *testing.T) {
 	}
 }
 
-func TestFailedStartHasPositiveNoChildProofAndRetainsScratchUntilCleanup(t *testing.T) {
-	f := setup(t)
+func ScenarioFailedStartHasPositiveNoChildProofAndRetainsScratchUntilCleanup(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	for _, name := range []string{"missing", "nonexec"} {

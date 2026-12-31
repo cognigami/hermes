@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-func TestDrainDuringRealFixturePreparation(t *testing.T) {
-	f := setup(t)
+func ScenarioDrainDuringRealFixturePreparation(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := submission("preparation")
 	s.Units = s.Units[:2]
@@ -47,8 +47,8 @@ func TestDrainDuringRealFixturePreparation(t *testing.T) {
 		t.Fatal("preparation drain did not hand back never-started inventory", j)
 	}
 }
-func TestQuiescentDrainRemainsPendingUntilResultInventoryDelivered(t *testing.T) {
-	f := setup(t)
+func ScenarioQuiescentDrainRemainsPendingUntilResultInventoryDelivered(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := submission("pending-delivery")
 	s.Units = s.Units[:2]
@@ -63,7 +63,7 @@ func TestQuiescentDrainRemainsPendingUntilResultInventoryDelivered(t *testing.T)
 			http.Error(w, "synthetic transfer outage", 503)
 			return
 		}
-		f.c.Handler().ServeHTTP(w, r)
+		constructors.Plain(f.c).ServeHTTP(w, r)
 	}))
 	proxy.TLS = f.server.TLS.Clone()
 	proxy.StartTLS()

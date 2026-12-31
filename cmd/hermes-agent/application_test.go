@@ -27,9 +27,10 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
+	"hermes/internal/controllerhttp"
 )
 
 var applicationLiteralArguments = []string{"-B", "fixture application with spaces.py", "$(not-a-command); literal", "", "repeated", "repeated"}
@@ -250,7 +251,7 @@ func applicationProcess(role string, args []string) error {
 	return send("finished", "", "")
 }
 
-func applicationTLS(t *testing.T, dir, url string) (string, string, string, *agent.Client, *agent.Client) {
+func applicationTLS(t *testing.T, dir, url string) (string, string, string, *controllerclient.Client, *controllerclient.Client) {
 	t.Helper()
 	now := time.Now()
 	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -313,10 +314,10 @@ func applicationTLS(t *testing.T, dir, url string) (string, string, string, *age
 	pair(2, "server", x509.ExtKeyUsageServerAuth)
 	pool := x509.NewCertPool()
 	pool.AddCert(ca)
-	client := func(cert tls.Certificate) *agent.Client {
+	client := func(cert tls.Certificate) *controllerclient.Client {
 		transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool, Certificates: []tls.Certificate{cert}}}
 		t.Cleanup(transport.CloseIdleConnections)
-		return &agent.Client{URL: url, HTTP: &http.Client{Transport: transport, Timeout: time.Second}}
+		return &controllerclient.Client{URL: url, HTTP: &http.Client{Transport: transport, Timeout: time.Second}}
 	}
 	return caPath, filepath.Join(dir, "server.pem"), filepath.Join(dir, "server-key.pem"), client(pair(3, "operator", x509.ExtKeyUsageClientAuth)), client(pair(4, "worker:synthetic-local", x509.ExtKeyUsageClientAuth))
 }
@@ -366,7 +367,7 @@ func TestApplicationAgentCLIUsesIdentitiesArgumentsAndArtifactLimit(t *testing.T
 			if !roots.AppendCertsFromPEM(caBytes) {
 				t.Fatal("fixture CA invalid")
 			}
-			server := httptest.NewUnstartedServer(c.Handler())
+			server := httptest.NewUnstartedServer(controllerhttp.Handler(c))
 			server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{serverCert}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
 			server.StartTLS()
 			t.Cleanup(server.Close)

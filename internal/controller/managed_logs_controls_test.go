@@ -28,7 +28,7 @@ type managedLogsCloseBody struct {
 
 func (b *managedLogsCloseBody) Close() error { b.closed.Add(1); return b.cause }
 
-func TestManagedLogsCloseFailureCannotBecomeSuccessfulEnd(t *testing.T) {
+func ScenarioManagedLogsCloseFailureCannotBecomeSuccessfulEnd(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	fatal := errors.New("https://private/DO-NOT-LOG-CAPABILITY")
 	body := &managedLogsCloseBody{Reader: strings.NewReader(`[{"data":"published diagnostic","time":1}]`), cause: fatal}
@@ -38,7 +38,7 @@ func TestManagedLogsCloseFailureCannotBecomeSuccessfulEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
 	code, raw := managedLogsGet(t, wire.operator, "/v1/managed-sessions/"+owner.ID+"/logs")
 	if code != 200 || strings.Contains(string(raw), "DO-NOT-LOG") {
 		t.Fatal(code, string(raw))
@@ -59,7 +59,7 @@ func TestManagedLogsDeadlineCloseOriginIsNotNormalTimeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = provider.ReadLogs(context.Background(), *owner.Execution, func(kaggle.CPULogEntry) error { return nil })
-	if !errors.Is(err, context.DeadlineExceeded) || managedLogOnlyDeadline(errors.Join(context.DeadlineExceeded, err)) {
+	if !errors.Is(err, context.DeadlineExceeded) || ManagedLogOnlyDeadline(errors.Join(context.DeadlineExceeded, err)) {
 		t.Fatal("close-origin deadline hidden by observation cutoff", err)
 	}
 	if ingressCount(t, f.c, "ingress_transfers") != 0 {
@@ -67,7 +67,7 @@ func TestManagedLogsDeadlineCloseOriginIsNotNormalTimeLimit(t *testing.T) {
 	}
 }
 
-func TestManagedLogsOriginalMetadataGuardsBeforeSourceIO(t *testing.T) {
+func ScenarioManagedLogsOriginalMetadataGuardsBeforeSourceIO(t *testing.T, constructors HTTPConstructors) {
 	for _, tc := range []struct {
 		name   string
 		change func(*ManagedSession)
@@ -99,7 +99,7 @@ func TestManagedLogsOriginalMetadataGuardsBeforeSourceIO(t *testing.T) {
 				t.Fatal(err)
 			}
 			var sourceCalls atomic.Int64
-			wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
+			wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
 				sourceCalls.Add(1)
 				return nil, ErrManagedUnavailable
 			}))
@@ -111,7 +111,7 @@ func TestManagedLogsOriginalMetadataGuardsBeforeSourceIO(t *testing.T) {
 	}
 }
 
-func TestManagedLogsControllerShutdownJoinsOwnedProviderRead(t *testing.T) {
+func ScenarioManagedLogsControllerShutdownJoinsOwnedProviderRead(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	providerDone := make(chan struct{})
 	provider := managedLogsProvider(t, owner, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +121,7 @@ func TestManagedLogsControllerShutdownJoinsOwnedProviderRead(t *testing.T) {
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
 	response, err := wire.operator.HTTP.Get(wire.operator.URL + "/v1/managed-sessions/" + owner.ID + "/logs")
 	if err != nil {
 		t.Fatal(err)

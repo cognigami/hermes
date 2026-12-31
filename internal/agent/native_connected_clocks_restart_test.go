@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,7 +93,7 @@ func TestNativeBoundedReconciliationCannotAcquireOmissionPermission(t *testing.T
 	a.StopNewUnitsAt, a.TerminateAt, a.HandoffDeadline = now.Add(time.Hour), now.Add(2*time.Hour), now.Add(3*time.Hour)
 	// The fake peer returns a malicious positive bit for the exact bounded work.
 	p.work = r.j.Work
-	if err := r.reportReconciliation(context.Background()); err == nil || !errors.Is(err, ErrProtocol) {
+	if err := r.reportReconciliation(context.Background()); err == nil || !errors.Is(err, controllerclient.ErrProtocol) {
 		t.Fatal("bounded assignment consumed native omission permission", err)
 	}
 	if r.j.NativeClockAssignmentDigest != "" {

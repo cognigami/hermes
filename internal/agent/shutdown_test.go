@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -65,7 +66,7 @@ func TestRunCancellationJoinsAllOutstandingAssignmentErrorsBeforeHostClose(t *te
 	}
 	budget := admissionBudget()
 	budget.Approval.MaxAssignments = 3
-	fatal := map[string]*HTTPError{"first": {Status: 400, Body: "first reconciliation failure"}, "second": {Status: 403, Body: "second reconciliation failure"}}
+	fatal := map[string]*controllerclient.HTTPError{"first": {Status: 400, Body: "first reconciliation failure"}, "second": {Status: 403, Body: "second reconciliation failure"}}
 	ready := map[string]chan struct{}{"first": make(chan struct{}), "second": make(chan struct{})}
 	release := map[string]chan struct{}{"first": make(chan struct{}), "second": make(chan struct{})}
 	var releaseFirst, releaseSecond sync.Once
@@ -76,7 +77,7 @@ func TestRunCancellationJoinsAllOutstandingAssignmentErrorsBeforeHostClose(t *te
 	pollEntered := make(chan struct{})
 	var pollOnce sync.Once
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
+	cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/v1/register":
 			return shutdownResponse(budget)
@@ -168,14 +169,14 @@ func TestAssignmentJoinsPrimaryAndOwnedControlDeliveryErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	primary := &HTTPError{Status: 400, Body: "reconciliation failure"}
-	control := &HTTPError{Status: 403, Body: "control failure"}
-	delivery := &HTTPError{Status: 409, Body: "delivery failure"}
+	primary := &controllerclient.HTTPError{Status: 400, Body: "reconciliation failure"}
+	control := &controllerclient.HTTPError{Status: 403, Body: "control failure"}
+	delivery := &controllerclient.HTTPError{Status: 409, Body: "delivery failure"}
 	controlReady, deliveryReady, reportReady := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
 	unblock := func() { once.Do(func() { close(release) }) }
-	client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
+	client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/v1/reconcile":
 			close(reportReady)
@@ -235,7 +236,7 @@ func TestAssignmentKeepsExecutionFailureWhenReportingIsCanceled(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
-			client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
+			client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
 				if request.URL.Path == cancellationPath {
 					cancel() // Cancel the actual caller at the selected report boundary.
 					return nil, context.Canceled
@@ -267,7 +268,7 @@ func TestSuccessfulAssignmentDoesNotReturnOwnedControlCancellation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
+	client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/v1/reconcile":
 			return shutdownResponse(contracts.ReconcileResult{SchemaVersion: 1, State: "owned"})

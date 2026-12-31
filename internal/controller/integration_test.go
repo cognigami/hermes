@@ -13,6 +13,7 @@ import (
 	"errors"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"hermes/testdata/synthetic"
 	"io"
 	"math/big"
@@ -33,8 +34,8 @@ type fixture struct {
 	c                       *Controller
 	cfg                     Config
 	server                  *httptest.Server
-	operator, worker        *agent.Client
-	other                   *agent.Client
+	operator, worker        *controllerclient.Client
+	other                   *controllerclient.Client
 	ca, cert, key, app, cli string
 	cancel                  context.CancelFunc
 	done                    chan error
@@ -90,7 +91,12 @@ func certificate(t *testing.T, dir, name string, ca *x509.Certificate, signer *e
 	}
 	return pair, parsed, key, cp, kp
 }
-func setup(t *testing.T) *fixture {
+func setup(t *testing.T, constructors HTTPConstructors) *fixture {
+	t.Helper()
+	return setupWithHTTP(t, constructors.Plain)
+}
+
+func setupWithHTTP(t *testing.T, handler func(*Controller) http.Handler) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	root, e := filepath.Abs("../..")
@@ -119,21 +125,21 @@ func setup(t *testing.T) *fixture {
 	}
 	seedFixtureInventory(t, c)
 	saveFixturePolicy(t, cfg.Root, cfg.ResourcePolicy)
-	server := httptest.NewUnstartedServer(c.Handler())
+	server := httptest.NewUnstartedServer(handler(c))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
 	server.StartTLS()
-	op, e := agent.NewClient(server.URL, caPath, oc, ok)
+	op, e := controllerclient.NewClient(server.URL, caPath, oc, ok)
 	if e != nil {
 		t.Fatal(e)
 	}
-	worker, e := agent.NewClient(server.URL, caPath, wc, wk)
+	worker, e := controllerclient.NewClient(server.URL, caPath, wc, wk)
 	if e != nil {
 		t.Fatal(e)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- c.RunValidators(ctx) }()
-	other, e := agent.NewClient(server.URL, caPath, otherCert, otherKey)
+	other, e := controllerclient.NewClient(server.URL, caPath, otherCert, otherKey)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -210,8 +216,8 @@ func (b *blockPublication) RoundTrip(r *http.Request) (*http.Response, error) {
 	return b.base.RoundTrip(r)
 }
 
-func TestConnectedAcceptance(t *testing.T) {
-	f := setup(t)
+func ScenarioConnectedAcceptance(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	if other, e := Open(f.cfg); e == nil {
 		other.Close()
 		t.Fatal("second authority acquired lock")
@@ -323,8 +329,8 @@ func TestConnectedAcceptance(t *testing.T) {
 		t.Fatal(v, e)
 	}
 }
-func TestValidationBoundary(t *testing.T) {
-	f := setup(t)
+func ScenarioValidationBoundary(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := submission("manual")
 	s.Units = s.Units[:1]

@@ -1,4 +1,5 @@
-package agent
+// Package controllerclient provides the shared controller HTTP client.
+package controllerclient
 
 import (
 	"bytes"
@@ -18,12 +19,12 @@ import (
 
 var ErrProtocol = errors.New("controller protocol failure")
 
-// A response close is an independent owned IO result, not a retryable remote
-// operation. Keep its origin through outer joins and preserve the exact cause.
-type clientResponseCloseError struct{ cause error }
+// ResponseCloseError marks an independent owned response-close failure, not a
+// retryable remote operation. It preserves its exact cause through outer joins.
+type ResponseCloseError struct{ cause error }
 
-func (e *clientResponseCloseError) Error() string { return "controller response closure failed" }
-func (e *clientResponseCloseError) Unwrap() error { return e.cause }
+func (e *ResponseCloseError) Error() string { return "controller response closure failed" }
+func (e *ResponseCloseError) Unwrap() error { return e.cause }
 
 type HTTPError struct {
 	Status int
@@ -78,7 +79,7 @@ func (c *Client) send(req *http.Request, dst any) (resultErr error) {
 	}
 	defer func() {
 		if err := r.Body.Close(); err != nil {
-			resultErr = errors.Join(resultErr, &clientResponseCloseError{cause: err})
+			resultErr = errors.Join(resultErr, &ResponseCloseError{cause: err})
 		}
 	}()
 	if r.StatusCode != 200 {

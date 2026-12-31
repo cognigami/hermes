@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 )
 
 func TestManagedMemoryCLIExactReadOnlyAndSafe(t *testing.T) {
@@ -46,7 +46,7 @@ func TestManagedMemoryCLIRejectsUntrustedDiagnosticStrings(t *testing.T) {
 		if err == nil || out.Len() != 0 || strings.Contains(err.Error(), "PRIVATE-CAPABILITY") {
 			t.Fatal("unvalidated diagnostic escaped protocol boundary", err)
 		}
-		if body == `{}` && !errors.Is(err, agent.ErrProtocol) {
+		if body == `{}` && !errors.Is(err, controllerclient.ErrProtocol) {
 			t.Fatal("invalid memory identity lost protocol classification", err)
 		}
 	}

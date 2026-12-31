@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -140,8 +141,8 @@ type nativeRecoveryPeer struct {
 	failFinal bool
 }
 
-func (p *nativeRecoveryPeer) client() *Client {
-	return &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+func (p *nativeRecoveryPeer) client() *controllerclient.Client {
+	return &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		p.calls[req.URL.Path]++

@@ -138,8 +138,8 @@ func mcCandidate(t *testing.T, p *mcProvider, root string, m contracts.FiniteMem
 	p.files["blobs/"+file.Artifact.Digest] = data
 	return mcFile(t, p, "candidates/"+digest+".json", encoded(report)), "blobs/" + file.Artifact.Digest
 }
-func TestManagedCollectionGoodPrefixRateLimitRestartAndReplay(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedCollectionGoodPrefixRateLimitRestartAndReplay(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	original, envelope := mcOwner(t, f)
 	p := mcFake()
 	root := finiteTestOutput(t, envelope)
@@ -198,10 +198,10 @@ func TestManagedCollectionGoodPrefixRateLimitRestartAndReplay(t *testing.T) {
 		t.Fatal("platform completion released ownership or fabricated acceptance")
 	}
 }
-func TestManagedCollectionRejectsUnboundInventoryBeforeOpening(t *testing.T) {
+func ScenarioManagedCollectionRejectsUnboundInventoryBeforeOpening(t *testing.T, constructors HTTPConstructors) {
 	for _, kind := range []string{"path", "oversize", "wrong-version", "latest", "stale-operation", "wrong-bundle"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newFiniteFixture(t)
+			f := newFiniteFixture(t, constructors)
 			_, env := mcOwner(t, f)
 			p := mcFake()
 			root := finiteTestOutput(t, env)
@@ -238,8 +238,8 @@ func TestManagedCollectionRejectsUnboundInventoryBeforeOpening(t *testing.T) {
 		})
 	}
 }
-func TestManagedCollectionCancellationClosesMetadataBeforeReturn(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioManagedCollectionCancellationClosesMetadataBeforeReturn(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	_, env := mcOwner(t, f)
 	p := mcFake()
 	root := finiteTestOutput(t, env)
@@ -267,10 +267,10 @@ func TestManagedCollectionCancellationClosesMetadataBeforeReturn(t *testing.T) {
 	}
 }
 
-func TestManagedCollectionTruncationAndForeignCandidateHaveNoAck(t *testing.T) {
+func ScenarioManagedCollectionTruncationAndForeignCandidateHaveNoAck(t *testing.T, constructors HTTPConstructors) {
 	for _, kind := range []string{"truncated", "foreign", "bundle-mismatch"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newFiniteFixture(t)
+			f := newFiniteFixture(t, constructors)
 			_, env := mcOwner(t, f)
 			p := mcFake()
 			root := finiteTestOutput(t, env)
@@ -310,7 +310,7 @@ func TestManagedCollectionTruncationAndForeignCandidateHaveNoAck(t *testing.T) {
 
 // The only provider here is a local scripted view over actual SDK exchange
 // files. No remote API, fabricated execution inventory or acceptance is used.
-func TestManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T) {
+func ScenarioManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T, constructors HTTPConstructors) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("actual native Darwin registration required")
 	}
@@ -326,7 +326,7 @@ func TestManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T) {
 	}
 	// Use the existing native fixture, but instantiate a separate authority with
 	// explicitly sufficient byte/transfer policy for its real compiled runtime.
-	base := newFiniteFixture(t)
+	base := newFiniteFixture(t, constructors)
 	base.c.Close()
 	pcy := *base.cfg.ResourcePolicy
 	pcy.Hosts = append([]contracts.HostApproval(nil), pcy.Hosts...)
@@ -343,7 +343,7 @@ func TestManagedCollectionActualSDKFinalFirstSharedOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	wire := workflowWire(t, c, nil)
+	wire := workflowWire(t, constructors, c, nil)
 	native := agent.Config{Root: filepath.Join(t.TempDir(), "native"), WorkerID: "worker", SessionID: "sdk-collection", HostID: "controller", Client: wire.worker, MaxArtifactBytes: 32 << 20, MaxConcurrent: 2}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

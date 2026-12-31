@@ -10,8 +10,8 @@ import (
 	"hermes/internal/contracts"
 )
 
-func TestNativeControlOnlyOriginalAssignmentSidecar(t *testing.T) {
-	f, report := nativeAuthorityWork(t, false)
+func ScenarioNativeControlOnlyOriginalAssignmentSidecar(t *testing.T, constructors HTTPConstructors) {
+	f, report := nativeAuthorityWork(t, constructors, false)
 	f.stopValidation()
 	ctx := context.Background()
 	var result contracts.ReconcileResult

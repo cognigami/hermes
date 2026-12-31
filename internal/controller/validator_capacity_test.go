@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"testing"
 )
 
-func TestOversizedPerPathValidatorWorkDoesNotStarveIndependentCandidate(t *testing.T) {
-	f := setup(t)
+func ScenarioOversizedPerPathValidatorWorkDoesNotStarveIndependentCandidate(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	for _, run := range []string{"big-staging", "small-staging"} {
@@ -18,7 +18,7 @@ func TestOversizedPerPathValidatorWorkDoesNotStarveIndependentCandidate(t *testi
 			t.Fatal(e)
 		}
 	}
-	publish := func(client *agent.Client, worker, run string, big bool) {
+	publish := func(client *controllerclient.Client, worker, run string, big bool) {
 		var work contracts.Work
 		for tries := 0; tries < 4 && work.Assignment == nil; tries++ {
 			if e := client.Do(ctx, "POST", "/v1/poll", contracts.PollRequest{SchemaVersion: 1, RequestID: fmt.Sprintf("poll-%s-%d", worker, tries), WorkerID: worker, SessionID: "session"}, &work); e != nil {

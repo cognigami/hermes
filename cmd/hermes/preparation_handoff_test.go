@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 func handoffRequestFile(t *testing.T, closed bool) (string, contracts.ManagedPreparationControl) {
@@ -67,7 +67,7 @@ func TestManagedHandoffCLIWaitsForExactDrain(t *testing.T) {
 	}))
 	defer server.Close()
 	var out bytes.Buffer
-	handled, err := runPreparationOpsCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
+	handled, err := runPreparationOpsCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
 	if !handled || err != nil || posts.Load() != 2 || gets.Load() != 2 {
 		t.Fatal("handoff did not close, observe drain, and reconfirm the exact original close", handled, err, posts.Load(), gets.Load())
 	}
@@ -107,7 +107,7 @@ func TestManagedHandoffCLIRefusesChangedFenceOrUncertainObservation(t *testing.T
 			}))
 			defer server.Close()
 			var out bytes.Buffer
-			handled, err := runPreparationOpsCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
+			handled, err := runPreparationOpsCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
 			if !handled || err == nil || out.Len() != 0 || posts.Load() != 1 || gets.Load() != 1 {
 				t.Fatal("uncertain handoff succeeded, retried control, or resumed", handled, err, out.String(), posts.Load(), gets.Load())
 			}
@@ -132,7 +132,7 @@ func TestManagedHandoffCLICancellationNeverResumes(t *testing.T) {
 	}))
 	defer server.Close()
 	var out bytes.Buffer
-	handled, err := runPreparationOpsCommand(ctx, &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
+	handled, err := runPreparationOpsCommand(ctx, &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
 	if !handled || !errors.Is(err, context.Canceled) || out.Len() != 0 || posts.Load() != 1 || gets.Load() != 1 {
 		t.Fatal("cancellation changed admission or claimed drain", handled, err, posts.Load(), gets.Load())
 	}

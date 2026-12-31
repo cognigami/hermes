@@ -12,7 +12,7 @@ import (
 	"hermes/internal/controller/kaggle"
 )
 
-func TestManagedFailureReasonSafeDurableAndSeparateView(t *testing.T) {
+func ScenarioManagedFailureReasonSafeDurableAndSeparateView(t *testing.T, constructors HTTPConstructors) {
 	for _, tc := range []struct {
 		name, message string
 		want          kaggle.NotebookFailureReason
@@ -70,7 +70,7 @@ func TestManagedFailureReasonSafeDurableAndSeparateView(t *testing.T) {
 			if err != nil || !bytes.Equal(encoded(reopened), encoded(status)) {
 				t.Fatal("failure reason changed after restart", err)
 			}
-			wire := fcpWire(t, f.f.c.Handler())
+			wire := fcpWire(t, constructors.Plain(f.f.c))
 			path := "/v1/managed-sessions/" + f.owner.ID
 			var got ManagedFailureStatus
 			if err = wire.operator.Do(context.Background(), "GET", path+"/failure-status", nil, &got); err != nil || got.Validate(f.owner.ID) != nil || !bytes.Equal(encoded(got), encoded(status)) {

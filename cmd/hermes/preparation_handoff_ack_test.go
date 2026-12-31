@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"hermes/internal/agent"
+	"hermes/internal/controllerclient"
 )
 
 func TestManagedHandoffCLIReconfirmsDurableCloseAfterDrainObservation(t *testing.T) {
@@ -43,7 +43,7 @@ func TestManagedHandoffCLIReconfirmsDurableCloseAfterDrainObservation(t *testing
 			}))
 			defer server.Close()
 			var out bytes.Buffer
-			handled, err := runPreparationOpsCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
+			handled, err := runPreparationOpsCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
 			if !handled || err == nil || out.Len() != 0 || posts.Load() != 2 || gets.Load() != 1 {
 				t.Fatal("raw drain status bypassed final durable-intent proof", handled, err, out.String(), posts.Load(), gets.Load())
 			}
@@ -77,7 +77,7 @@ func TestManagedHandoffCLINeverSkipsOrTrustsUnboundClose(t *testing.T) {
 			}))
 			defer server.Close()
 			var out bytes.Buffer
-			handled, err := runPreparationOpsCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
+			handled, err := runPreparationOpsCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"managed-preparation-handoff", file}, &out)
 			if !handled || err == nil || out.Len() != 0 || calls.Load() != 1 {
 				t.Fatal("unbound/unknown close claimed handoff", handled, err, out.String(), calls.Load())
 			}

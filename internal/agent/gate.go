@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"os"
 	"os/exec"
 	"strconv"
@@ -45,10 +46,10 @@ func (r *runner) reportReconciliation(ctx context.Context) error {
 		e := r.cfg.Client.Do(ctx, "POST", "/v1/reconcile", report, &response)
 		if e == nil {
 			if response.SchemaVersion != 1 || (response.State != "owned" && response.State != "terminal" && response.State != "uncertain" && response.State != "quiescent_pending_delivery") {
-				return fmt.Errorf("%w: invalid reconcile response", ErrProtocol)
+				return fmt.Errorf("%w: invalid reconcile response", controllerclient.ErrProtocol)
 			}
 			if response.NativeClockOmission && !a.ExecutionClocksOmitted() {
-				return fmt.Errorf("%w: native clock attestation on bounded assignment", ErrProtocol)
+				return fmt.Errorf("%w: native clock attestation on bounded assignment", controllerclient.ErrProtocol)
 			}
 			if a.ExecutionClocksOmitted() {
 				if !response.NativeClockOmission {

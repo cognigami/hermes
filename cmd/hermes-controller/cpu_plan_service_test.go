@@ -23,6 +23,7 @@ import (
 
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerhttp"
 	"hermes/internal/platform"
 )
 
@@ -66,7 +67,7 @@ func cpsSubmit(t *testing.T, c *controller.Controller, run string, units int) {
 	cert := &x509.Certificate{Subject: pkix.Name{CommonName: "operator"}}
 	r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}, VerifiedChains: [][]*x509.Certificate{{cert}}}
 	w := httptest.NewRecorder()
-	c.Handler().ServeHTTP(w, r)
+	controllerhttp.Handler(c).ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
 		t.Fatal("public synthetic submission failed", w.Code, w.Body.String())
 	}

@@ -4,16 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"hermes/internal/contracts"
+	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
 )
 
-func TestWorkerBudgetReadsOnlyCurrentHeldOwnNativeReservation(t *testing.T) {
-	f, report := nativeAuthorityWork(t, true)
+func ScenarioWorkerBudgetReadsOnlyCurrentHeldOwnNativeReservation(t *testing.T, constructors HTTPConstructors) {
+	f, report := nativeAuthorityWork(t, constructors, true)
 	f.stopValidation()
 	query := url.Values{"session": {report.SessionID}, "assignment": {report.AssignmentID}}
 	path := "/v1/worker-budget?" + query.Encode()
@@ -56,7 +57,7 @@ func TestWorkerBudgetReadsOnlyCurrentHeldOwnNativeReservation(t *testing.T) {
 	}
 	for _, mode := range []string{"stale-session", "foreign-assignment", "missing-allocation", "different-allocation", "different-flags", "final", "terminal", "missing-registration", "foreign-registration", "finite"} {
 		t.Run(mode, func(t *testing.T) {
-			f, report := nativeAuthorityWork(t, true)
+			f, report := nativeAuthorityWork(t, constructors, true)
 			f.stopValidation()
 			query := url.Values{"session": {report.SessionID}, "assignment": {report.AssignmentID}}
 			switch mode {
@@ -124,8 +125,8 @@ func TestWorkerBudgetReadsOnlyCurrentHeldOwnNativeReservation(t *testing.T) {
 	}
 }
 
-func TestWorkerBudgetClosedSelectionUsesOrdinaryReconciliationPublicationAndFinal(t *testing.T) {
-	f, report := nativeAuthorityWork(t, true)
+func ScenarioWorkerBudgetClosedSelectionUsesOrdinaryReconciliationPublicationAndFinal(t *testing.T, constructors HTTPConstructors) {
+	f, report := nativeAuthorityWork(t, constructors, true)
 	f.stopValidation()
 	var body []byte
 	if err := f.c.db.QueryRow("SELECT manifest FROM assignments WHERE id=?", report.AssignmentID).Scan(&body); err != nil {
@@ -169,19 +170,38 @@ func TestWorkerBudgetClosedSelectionUsesOrdinaryReconciliationPublicationAndFina
 }
 
 func TestWorkerBudgetConnectionAcquisitionHonorsCallerCancellation(t *testing.T) {
-	f, report := nativeAuthorityWork(t, true)
-	f.stopValidation()
-	conn, err := f.c.db.Conn(context.Background())
+	c, _ := ingressFixture(t)
+	conn, err := c.db.Conn(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	query := url.Values{"session": {report.SessionID}, "assignment": {report.AssignmentID}}
-	req := httptest.NewRequest(http.MethodGet, "/v1/worker-budget?"+query.Encode(), nil).WithContext(ctx)
-	response := httptest.NewRecorder()
-	if !f.c.workerBudgetRoute(response, req, report.WorkerID, true) || response.Code != http.StatusServiceUnavailable || ctx.Err() == nil {
-		t.Fatal("read waited outside original caller context", response.Code, ctx.Err())
+	_, err = c.WorkerBudget(ctx, "local", "session", "assignment")
+	var lookup *WorkerBudgetLookupError
+	if !errors.Is(err, context.DeadlineExceeded) || errors.As(err, &lookup) || ctx.Err() == nil {
+		t.Fatal("read waited outside original caller context or changed failure stage", err, ctx.Err())
+	}
+}
+
+func ScenarioWorkerBudgetHTTPBeginFailureReturnsUnavailable(t *testing.T, constructors HTTPConstructors) {
+	c, _ := ingressFixture(t)
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	wire := fcpWire(t, constructors.Plain(c))
+	path := "/v1/worker-budget?" + url.Values{"session": {"session"}, "assignment": {"assignment"}}.Encode()
+	response, err := wire.generatedWorker.HTTP.Get(wire.generatedWorker.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, contracts.MaxMetadataBytes+1))
+	closeErr := response.Body.Close()
+	if readErr != nil || closeErr != nil {
+		t.Fatal("budget unavailable response did not complete", readErr, closeErr)
+	}
+	if response.StatusCode != http.StatusServiceUnavailable || string(body) != "worker budget unavailable\n" {
+		t.Fatal("budget begin failure changed its wire mapping", response.StatusCode, string(body))
 	}
 }

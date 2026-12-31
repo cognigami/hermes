@@ -17,8 +17,8 @@ import (
 // Real native registration, original controller attestation, producer child,
 // validation, worker control and same-session reopen compose through normal APIs.
 // No provider, study payload or production state is involved.
-func TestNativeControlOnlyCompositionDrainAndReopenPreservesAcceptedPrefix(t *testing.T) {
-	f := setup(t)
+func ScenarioNativeControlOnlyCompositionDrainAndReopenPreservesAcceptedPrefix(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	submission := submission("native-control-only")
 	if err := f.operator.Do(ctx, "POST", "/v1/runs", submission, nil); err != nil {

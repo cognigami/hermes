@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"hermes/internal/agent"
+	"hermes/internal/controllerclient"
 	"hermes/internal/platform"
 	"os"
 	"os/signal"
@@ -78,7 +79,7 @@ func run() error {
 	if *maximum <= 0 || *maximum == 1<<63-1 {
 		return errors.New("max-artifact-bytes must be positive and leave room for overflow-safe length checking")
 	}
-	client, e := agent.NewClient(*url, *ca, *cert, *key)
+	client, e := controllerclient.NewClient(*url, *ca, *cert, *key)
 	if e != nil {
 		return e
 	}

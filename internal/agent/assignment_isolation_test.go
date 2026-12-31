@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"hermes/internal/platform"
 	"io"
 	"net"
@@ -180,8 +181,8 @@ func TestRunIsolatesFinalAcknowledgedFailureButNotFatalSiblingOrMissingFinal(t *
 			controlReturned := make(chan struct{})
 			var aOnce, bOnce sync.Once
 			var aFinalCalls atomic.Int64
-			fatal := &HTTPError{Status: 403, Body: "independent owned control failure"}
-			cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			fatal := &controllerclient.HTTPError{Status: 403, Body: "independent owned control failure"}
+			cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				switch req.URL.Path {
 				case "/v1/register":
 					return shutdownResponse(budget)

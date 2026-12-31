@@ -1,13 +1,11 @@
-package controller
+package controllerhttp
 
 import (
-	"database/sql"
-	"encoding/json"
 	"hermes/internal/contracts"
 	"net/http"
 )
 
-func (c *Controller) controlRoute(w http.ResponseWriter, r *http.Request, principal string, operator, worker bool) bool {
+func (s *server) controlRoute(w http.ResponseWriter, r *http.Request, operator, worker bool) bool {
 	operatorRoute := r.URL.Path == "/v1/control" || r.URL.Path == "/v1/lost-spool"
 	workerRoute := r.URL.Path == "/v1/control/poll" || r.URL.Path == "/v1/control/ack" || r.URL.Path == "/v1/reconcile"
 	if !operatorRoute && !workerRoute {
@@ -23,36 +21,27 @@ func (c *Controller) controlRoute(w http.ResponseWriter, r *http.Request, princi
 	case "/v1/control":
 		var p contracts.ControlRequest
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			b, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.control(tx, p) })
+			b, e = s.controller.RequestControl(r.Context(), p)
 		}
 	case "/v1/lost-spool":
 		var p contracts.LostSpoolResolution
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			b, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.resolveLostSpool(tx, p) })
+			b, e = s.controller.ResolveLostSpool(r.Context(), p)
 		}
 	case "/v1/control/ack":
 		var p contracts.ControlAck
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			b, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.ackControl(tx, p) })
+			b, e = s.controller.AcknowledgeControl(r.Context(), p)
 		}
 	case "/v1/reconcile":
 		var p contracts.ReconcileRequest
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			b, e = c.mutate(r.Context(), principal, p.RequestID, p, func(tx *sql.Tx) (any, error) { return c.reconcile(tx, p) })
+			b, e = s.controller.Reconcile(r.Context(), p)
 		}
 	case "/v1/control/poll":
 		var p contracts.Receipt
 		if e = contracts.Decode(r.Body, &p); e == nil {
-			var tx *sql.Tx
-			tx, e = c.db.BeginTx(r.Context(), nil)
-			if e == nil {
-				var result contracts.AssignmentControl
-				result, e = c.assignmentControl(tx, p)
-				tx.Rollback()
-				if e == nil {
-					b, e = json.Marshal(result)
-				}
-			}
+			b, e = s.controller.PollControl(r.Context(), p)
 		}
 	}
 	if e != nil {

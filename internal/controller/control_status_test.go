@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func TestControlStatusRejectsUnknownTargets(t *testing.T) {
-	f := setup(t)
+func ScenarioControlStatusRejectsUnknownTargets(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	for _, kind := range []string{"worker", "run"} {
 		var status contracts.ControlStatus

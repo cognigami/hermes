@@ -11,8 +11,8 @@ import (
 	"hermes/internal/contracts"
 )
 
-func TestFreshRegistrationRequiresFullSpoolTotal(t *testing.T) {
-	f := setup(t)
+func ScenarioFreshRegistrationRequiresFullSpoolTotal(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	var stored []byte
 	if err := f.c.db.QueryRow("SELECT manifest FROM host_observations WHERE host_id='local'").Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -113,20 +113,20 @@ func TestHistoricalRegistrationReplayPreservesOriginalOutcome(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = ingressOpen(t, cfg)
-	replay, err := c.mutate(ctx, "worker:local", legacy.RequestID, legacy, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, legacy) })
+	replay, err := c.RegisterWorker(ctx, legacy)
 	if err != nil || !bytes.Equal(prior, replay) {
 		t.Fatal("original registration receipt did not survive restart", err)
 	}
 	current := legacy
 	current.TotalSpoolBytes = new(int64)
-	if _, err := c.mutate(ctx, "worker:local", current.RequestID, current, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, current) }); err == nil || !strings.Contains(err.Error(), "request ID reused with different body") {
+	if _, err := c.RegisterWorker(ctx, current); err == nil || !strings.Contains(err.Error(), "request ID reused with different body") {
 		t.Fatal("nil-to-zero changed-body replay accepted", err)
 	}
 	current.RequestID = "current-full-ledger-registration"
-	if _, err := c.mutate(ctx, "worker:local", current.RequestID, current, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, current) }); err != nil {
+	if _, err := c.RegisterWorker(ctx, current); err != nil {
 		t.Fatal(err)
 	}
-	replay, err = c.mutate(ctx, "worker:local", legacy.RequestID, legacy, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, legacy) })
+	replay, err = c.RegisterWorker(ctx, legacy)
 	if err != nil || !bytes.Equal(prior, replay) {
 		t.Fatal("later registration changed original cached outcome", err)
 	}
@@ -156,11 +156,11 @@ func TestHistoricalRegistrationCannotAdmitFreshWorkButPollReplayRemains(t *testi
 		t.Fatal(err)
 	}
 	submission := oneSubmission("registration-admission")
-	if _, err := c.mutate(ctx, "operator", submission.RequestID, submission, func(tx *sql.Tx) (any, error) { return c.submit(tx, submission) }); err != nil {
+	if _, err := c.Submit(ctx, submission); err != nil {
 		t.Fatal(err)
 	}
 	poll := contracts.PollRequest{SchemaVersion: 1, RequestID: "original-pending-poll", WorkerID: registered.WorkerID, SessionID: registered.SessionID}
-	outcome, err := c.mutate(ctx, "worker:local", poll.RequestID, poll, func(tx *sql.Tx) (any, error) { return c.poll(tx, poll) })
+	outcome, err := c.Poll(ctx, poll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,10 +180,10 @@ func TestHistoricalRegistrationCannotAdmitFreshWorkButPollReplayRemains(t *testi
 	}
 	registered.RequestID = "refresh-full-ledger"
 	registered.TotalSpoolBytes = new(int64)
-	if _, err := c.mutate(ctx, "worker:local", registered.RequestID, registered, func(tx *sql.Tx) (any, error) { return c.registerHost(tx, registered) }); err != nil {
+	if _, err := c.RegisterWorker(ctx, registered); err != nil {
 		t.Fatal(err)
 	}
-	outcome, err = c.mutate(ctx, "worker:local", poll.RequestID, poll, func(tx *sql.Tx) (any, error) { return c.poll(tx, poll) })
+	outcome, err = c.Poll(ctx, poll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestHistoricalRegistrationCannotAdmitFreshWorkButPollReplayRemains(t *testi
 	if _, err := c.db.Exec("UPDATE host_observations SET manifest=? WHERE host_id='local'", encoded(registered)); err != nil {
 		t.Fatal(err)
 	}
-	replay, err := c.mutate(ctx, "worker:local", poll.RequestID, poll, func(tx *sql.Tx) (any, error) { return c.poll(tx, poll) })
+	replay, err := c.Poll(ctx, poll)
 	if err != nil || !bytes.Equal(outcome, replay) || ingressCount(t, c, "assignments") != 1 {
 		t.Fatal("original cached poll was revoked or duplicated", err)
 	}

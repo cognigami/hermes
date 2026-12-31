@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/url"
 	"os"
@@ -21,7 +22,7 @@ import (
 // only. There is no runtime, execution admission or new-assignment configuration.
 type NativeRecoveryConfig struct {
 	Root             string
-	Client           *Client
+	Client           *controllerclient.Client
 	MaxArtifactBytes int64
 }
 

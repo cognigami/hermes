@@ -8,9 +8,9 @@ import (
 	"hermes/internal/contracts"
 )
 
-func TestPerryUnitHTTPUsesOperatorBoundaryAndCachedRepair(t *testing.T) {
+func ScenarioPerryUnitHTTPUsesOperatorBoundaryAndCachedRepair(t *testing.T, constructors HTTPConstructors) {
 	f, run, unit := perryUnitMetadata(t)
-	wire := fcpWire(t, f.c.Handler())
+	wire := fcpWire(t, constructors.Plain(f.c))
 	ctx := context.Background()
 	var status contracts.UnitStatus
 	path := "/v1/unit-status?run=" + url.QueryEscape(run) + "&unit=" + url.QueryEscape(unit)

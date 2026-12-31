@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 type managedArchiveRoundTrip func(*http.Request) (*http.Response, error)
@@ -65,7 +65,7 @@ func managedArchiveProvider(t *testing.T, owner ManagedSession, payload io.ReadC
 	return p
 }
 
-func managedArchivePost(t *testing.T, client *agent.Client, request contracts.OutputArchiveRequest) (*http.Response, error) {
+func managedArchivePost(t *testing.T, client *controllerclient.Client, request contracts.OutputArchiveRequest) (*http.Response, error) {
 	t.Helper()
 	body, err := json.Marshal(request)
 	if err != nil {
@@ -74,7 +74,7 @@ func managedArchivePost(t *testing.T, client *agent.Client, request contracts.Ou
 	return client.HTTP.Post(client.URL+"/v1/managed-sessions/"+request.Action.OwnerID+"/output-archive", "application/json", bytes.NewReader(body))
 }
 
-func TestManagedOutputArchiveExactMTLSReadOnlyAndCompleteTrailer(t *testing.T) {
+func ScenarioManagedOutputArchiveExactMTLSReadOnlyAndCompleteTrailer(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	request := managedArchiveRequest(t, owner)
 	before := encoded(owner)
@@ -82,7 +82,7 @@ func TestManagedOutputArchiveExactMTLSReadOnlyAndCompleteTrailer(t *testing.T) {
 	raw := "original archive entity bytes, not per-file payload"
 	provider := managedArchiveProvider(t, owner, io.NopCloser(strings.NewReader(raw)), &calls)
 	setManagedGate(t, f.c, true)
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
 	response, err := managedArchivePost(t, wire.operator, request)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestManagedOutputArchiveExactMTLSReadOnlyAndCompleteTrailer(t *testing.T) {
 	}
 }
 
-func TestManagedOutputArchiveRejectsUnboundActionBeforeProvider(t *testing.T) {
+func ScenarioManagedOutputArchiveRejectsUnboundActionBeforeProvider(t *testing.T, constructors HTTPConstructors) {
 	for _, field := range []string{"bundle", "source", "version", "slug", "owner", "no-budget"} {
 		t.Run(field, func(t *testing.T) {
 			f, owner, _ := drGraph(t)
@@ -120,7 +120,7 @@ func TestManagedOutputArchiveRejectsUnboundActionBeforeProvider(t *testing.T) {
 			r.Action.NotebookURL, _ = contracts.SavedOutputsPage(r.Action.ExecutionOwner, r.Action.ExecutionSlug)
 			r.Action.ID = r.Action.Identity()
 			var calls atomic.Int32
-			wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
+			wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
 				calls.Add(1)
 				return nil, ErrManagedUnavailable
 			}))
@@ -136,11 +136,11 @@ func TestManagedOutputArchiveRejectsUnboundActionBeforeProvider(t *testing.T) {
 	}
 }
 
-func TestManagedOutputArchiveWorkerForbiddenAndNoConfiguredSource(t *testing.T) {
+func ScenarioManagedOutputArchiveWorkerForbiddenAndNoConfiguredSource(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	r := managedArchiveRequest(t, owner)
 	var calls atomic.Int32
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) {
 		calls.Add(1)
 		return nil, ErrManagedUnavailable
 	}))
@@ -152,7 +152,7 @@ func TestManagedOutputArchiveWorkerForbiddenAndNoConfiguredSource(t *testing.T) 
 	if response.StatusCode != 403 || calls.Load() != 0 {
 		t.Fatal("worker invoked operator retrieval")
 	}
-	disabled := fcpWire(t, f.c.HandlerWithApprovals(nil, nil))
+	disabled := fcpWire(t, constructors.Approvals(f.c, nil, nil))
 	response, err = managedArchivePost(t, disabled.operator, r)
 	if err != nil {
 		t.Fatal(err)
@@ -163,12 +163,12 @@ func TestManagedOutputArchiveWorkerForbiddenAndNoConfiguredSource(t *testing.T) 
 	}
 }
 
-func TestManagedOutputArchiveCloseFailureNeverCompletesEvenParseableBytes(t *testing.T) {
+func ScenarioManagedOutputArchiveCloseFailureNeverCompletesEvenParseableBytes(t *testing.T, constructors HTTPConstructors) {
 	f, owner, _ := drGraph(t)
 	request := managedArchiveRequest(t, owner)
 	var calls atomic.Int32
 	provider := managedArchiveProvider(t, owner, &managedArchiveFaultBody{Reader: strings.NewReader("complete-looking archive bytes"), closeErr: errors.New("synthetic-private-capability-close-error")}, &calls)
-	wire := fcpWire(t, f.c.HandlerWithApprovals(nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
+	wire := fcpWire(t, constructors.Approvals(f.c, nil, nil, func(context.Context, ManagedSession) (*kaggle.CPUHTTP, error) { return provider, nil }))
 	response, err := managedArchivePost(t, wire.operator, request)
 	if err == nil {
 		_, readErr := io.ReadAll(response.Body)

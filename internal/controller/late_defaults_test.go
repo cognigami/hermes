@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-func TestIssuedCandidateRawACKSurvivesChangedControllerDefaults(t *testing.T) {
-	f := setup(t)
+func ScenarioIssuedCandidateRawACKSurvivesChangedControllerDefaults(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	s := oneSubmission("old-defaults")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"os/exec"
@@ -141,7 +142,7 @@ func TestConnectedReceiveReplaysOriginalPendingPollBeforeNoStartFinal(t *testing
 	}
 	polls := 0
 	var final contracts.FinalReport
-	cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
 		case "/v1/poll":
 			polls++
@@ -215,7 +216,7 @@ func TestFiniteReceiveWithoutPendingPollRejectsConnectedReplacement(t *testing.T
 		t.Fatal(err)
 	}
 	calls := 0
-	cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
+	cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
 		calls++
 		return nil, errors.New("must not seed unrelated work")
 	})}}

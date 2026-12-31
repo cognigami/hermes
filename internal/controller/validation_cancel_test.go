@@ -60,8 +60,8 @@ func validationCancelPending(t *testing.T, f *fixture, run string) {
 	}
 }
 
-func TestRunValidatorsCancellationCommitContract(t *testing.T) {
-	f := setup(t)
+func ScenarioRunValidatorsCancellationCommitContract(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation() // Join the fixture's original loop before installing hooks.
 	sentinel := errors.New("independent acceptance failure")
 	mixed := errors.Join(context.Canceled, sql.ErrTxDone, sentinel)

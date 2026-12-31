@@ -9,10 +9,10 @@ import (
 	"hermes/internal/controller/kaggle"
 )
 
-func TestManagedCollectionOptionalLengthsPreserveBoundsAndBlobAuthority(t *testing.T) {
+func ScenarioManagedCollectionOptionalLengthsPreserveBoundsAndBlobAuthority(t *testing.T, constructors HTTPConstructors) {
 	for _, kind := range []string{"unknown-valid", "unknown-oversize", "unknown-malformed", "known-mismatch", "known-zero", "unknown-truncated-blob", "unknown-wrong-blob-hash"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newFiniteFixture(t)
+			f := newFiniteFixture(t, constructors)
 			_, envelope := mcOwner(t, f)
 			p := mcFake()
 			root := finiteTestOutput(t, envelope)

@@ -11,9 +11,9 @@ import (
 	"hermes/internal/platform"
 )
 
-func nativeAuthorityWork(t *testing.T, bounded bool) (*fixture, contracts.ReconcileRequest) {
+func nativeAuthorityWork(t *testing.T, constructors HTTPConstructors, bounded bool) (*fixture, contracts.ReconcileRequest) {
 	t.Helper()
-	f := setup(t)
+	f := setup(t, constructors)
 	if bounded {
 		f.c.cfg.StopAfter, f.c.cfg.TerminateAfter, f.c.cfg.HandoffAfter = time.Minute, 2*time.Minute, 3*time.Minute
 	}
@@ -41,8 +41,8 @@ func nativeAuthorityWork(t *testing.T, bounded bool) (*fixture, contracts.Reconc
 	return f, contracts.ReconcileRequest{Receipt: contracts.Receipt{SchemaVersion: 1, RequestID: "native-auth-reconcile", AssignmentID: a.AssignmentID, WorkerID: a.WorkerID, SessionID: a.SessionID}, Revision: 1, AssignmentDigest: digest}
 }
 
-func TestNativeClockAuthorityOriginalNativeAndEveryReconcileState(t *testing.T) {
-	f, report := nativeAuthorityWork(t, false)
+func ScenarioNativeClockAuthorityOriginalNativeAndEveryReconcileState(t *testing.T, constructors HTTPConstructors) {
+	f, report := nativeAuthorityWork(t, constructors, false)
 	ctx := context.Background()
 	var result contracts.ReconcileResult
 	if err := f.worker.Do(ctx, "POST", "/v1/reconcile", report, &result); err != nil || !result.NativeClockOmission || result.State != "owned" {
@@ -91,13 +91,13 @@ func TestNativeClockAuthorityOriginalNativeAndEveryReconcileState(t *testing.T) 
 	}
 }
 
-func TestNativeClockAuthorityBoundedAndUnregisteredCannotBorrowOmission(t *testing.T) {
-	f, report := nativeAuthorityWork(t, true)
+func ScenarioNativeClockAuthorityBoundedAndUnregisteredCannotBorrowOmission(t *testing.T, constructors HTTPConstructors) {
+	f, report := nativeAuthorityWork(t, constructors, true)
 	var result contracts.ReconcileResult
 	if err := f.worker.Do(context.Background(), "POST", "/v1/reconcile", report, &result); err != nil || result.NativeClockOmission {
 		t.Fatal("bounded original acquired omission authority", result, err)
 	}
-	f, report = nativeAuthorityWork(t, false)
+	f, report = nativeAuthorityWork(t, constructors, false)
 	// A different session's registration is not original-session provenance.
 	if _, err := f.c.db.Exec("DELETE FROM host_observations WHERE host_id='local'"); err != nil {
 		t.Fatal(err)

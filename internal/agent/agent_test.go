@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -45,8 +46,8 @@ func TestWorkBinding(t *testing.T) {
 type testTransport func(*http.Request) (*http.Response, error)
 
 func (f testTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-func uncertainControllerClient() *Client {
-	return &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+func uncertainControllerClient() *controllerclient.Client {
+	return &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
 		body := `{"schema_version":1,"received":true}`
 		if r.URL.Path == "/v1/reconcile" {
 			body = `{"schema_version":1,"state":"uncertain"}`

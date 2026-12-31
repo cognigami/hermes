@@ -9,11 +9,11 @@ import (
 	"net/url"
 	"strings"
 
-	"hermes/internal/agent"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 )
 
-func runManagedCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runManagedCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 || args[0] != "managed-status" && args[0] != "managed-terminal-status" && args[0] != "managed-failure-status" && args[0] != "managed-memory-status" {
 		return false, nil
 	}
@@ -27,7 +27,7 @@ func runManagedCommand(ctx context.Context, client *agent.Client, args []string,
 			return true, err
 		}
 		if status.Validate(id) != nil {
-			return true, fmt.Errorf("%w: incompatible managed memory identity", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: incompatible managed memory identity", controllerclient.ErrProtocol)
 		}
 		return true, json.NewEncoder(out).Encode(status)
 	}
@@ -37,7 +37,7 @@ func runManagedCommand(ctx context.Context, client *agent.Client, args []string,
 			return true, err
 		}
 		if status.Validate(id) != nil {
-			return true, fmt.Errorf("%w: incompatible managed failure identity", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: incompatible managed failure identity", controllerclient.ErrProtocol)
 		}
 		return true, json.NewEncoder(out).Encode(status)
 	}
@@ -47,7 +47,7 @@ func runManagedCommand(ctx context.Context, client *agent.Client, args []string,
 			return true, err
 		}
 		if status.Validate(id) != nil {
-			return true, fmt.Errorf("%w: incompatible managed terminal identity", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: incompatible managed terminal identity", controllerclient.ErrProtocol)
 		}
 		return true, json.NewEncoder(out).Encode(status)
 	}
@@ -56,7 +56,7 @@ func runManagedCommand(ctx context.Context, client *agent.Client, args []string,
 		return true, err
 	}
 	if status.ID != id {
-		return true, fmt.Errorf("%w: incompatible managed session identity", agent.ErrProtocol)
+		return true, fmt.Errorf("%w: incompatible managed session identity", controllerclient.ErrProtocol)
 	}
 	return true, json.NewEncoder(out).Encode(status)
 }

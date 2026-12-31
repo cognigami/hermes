@@ -47,8 +47,8 @@ func agentProcess(t *testing.T, f *fixture, url, root string, delay string) (*ex
 	t.Cleanup(stop)
 	return cmd, stop
 }
-func TestControllerOutageLeavesIssuedLeafExecutionIndependent(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerOutageLeavesIssuedLeafExecutionIndependent(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	url := f.server.URL
 	f.stop()
 	stopController := controllerProcess(t, f, url)
@@ -76,8 +76,8 @@ func TestControllerOutageLeavesIssuedLeafExecutionIndependent(t *testing.T) {
 		t.Fatal("issued/accepted prefix replayed", paths, e)
 	}
 }
-func TestAgentProcessRestartReportsUncertaintyWithoutReplaying(t *testing.T) {
-	f := setup(t)
+func ScenarioAgentProcessRestartReportsUncertaintyWithoutReplaying(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	s := oneSubmission("agent-crash")
 	if e := f.operator.Do(ctx, "POST", "/v1/runs", s, nil); e != nil {

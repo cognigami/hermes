@@ -10,9 +10,9 @@ import (
 	"hermes/internal/contracts"
 )
 
-func nativeRecoveryWork(t *testing.T) (*fixture, contracts.Work, contracts.ReconcileRequest, contracts.Candidate, []byte) {
+func nativeRecoveryWork(t *testing.T, constructors HTTPConstructors) (*fixture, contracts.Work, contracts.ReconcileRequest, contracts.Candidate, []byte) {
 	t.Helper()
-	f := setup(t)
+	f := setup(t, constructors)
 	f.stopValidation()
 	// This regression protects historical explicitly bounded receipts, not the
 	// future connected-native omission default.
@@ -49,8 +49,8 @@ func nativeControllerProof(r contracts.ReconcileRequest) *contracts.NativeTermin
 	return &contracts.NativeTerminationConfirmation{SchemaVersion: 1, RequestID: "original-termination-confirmation", WorkerID: r.WorkerID, SessionID: r.SessionID, AssignmentID: r.AssignmentID, AssignmentDigest: r.AssignmentDigest, ExpectedJournalDigest: contracts.Hash([]byte("synthetic original retained journal")), ExecutionTerminated: true, EvidenceKind: "operator_exact_execution_terminated", Reason: "Synthetic positive exact termination with original spool retained"}
 }
 
-func TestNativeRetainedTerminationUsesOrdinaryFinalWithoutLoss(t *testing.T) {
-	f, w, report, candidate, data := nativeRecoveryWork(t)
+func ScenarioNativeRetainedTerminationUsesOrdinaryFinalWithoutLoss(t *testing.T, constructors HTTPConstructors) {
+	f, w, report, candidate, data := nativeRecoveryWork(t, constructors)
 	ctx := context.Background()
 	a := *w.Assignment
 	var result contracts.ReconcileResult
@@ -138,8 +138,8 @@ func TestNativeRetainedTerminationUsesOrdinaryFinalWithoutLoss(t *testing.T) {
 	}
 }
 
-func TestNativeRetainedTerminationRejectsContradictions(t *testing.T) {
-	f, _, report, _, _ := nativeRecoveryWork(t)
+func ScenarioNativeRetainedTerminationRejectsContradictions(t *testing.T, constructors HTTPConstructors) {
+	f, _, report, _, _ := nativeRecoveryWork(t, constructors)
 	report.Quiescent = true
 	report.Revision++
 	report.Termination = nativeControllerProof(report)
@@ -174,8 +174,8 @@ func TestNativeRetainedTerminationRejectsContradictions(t *testing.T) {
 	}
 }
 
-func TestNativeRetainedTerminationRejectsFiniteMembership(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioNativeRetainedTerminationRejectsFiniteMembership(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	envelope := f.seal(t)
 	a := *envelope.Bundle.Members[0].Work.Assignment
 	digest, _ := contracts.Digest(a)

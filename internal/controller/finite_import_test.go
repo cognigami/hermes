@@ -63,8 +63,8 @@ func finiteRawCount(ack contracts.FiniteImportAck) int {
 	}
 	return n
 }
-func TestFiniteCandidateOnlyImportAndPartialAckReplay(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteCandidateOnlyImportAndPartialAckReplay(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	root := finiteTestOutput(t, env)
 	// Only raw candidate files: no lifecycle file or complete-output marker.
@@ -117,8 +117,8 @@ func TestFiniteCandidateOnlyImportAndPartialAckReplay(t *testing.T) {
 		}
 	}
 }
-func TestFiniteCandidateScopeAndInvalidIncomingBytes(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteCandidateScopeAndInvalidIncomingBytes(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	root := finiteTestOutput(t, env)
 	report, _ := finiteTestCandidate(t, root, env.Bundle.Members[0])
@@ -141,8 +141,8 @@ func TestFiniteCandidateScopeAndInvalidIncomingBytes(t *testing.T) {
 		t.Fatal("invalid candidate committed")
 	}
 }
-func TestFiniteGenuineNeverStartedAndStopAtomicity(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteGenuineNeverStartedAndStopAtomicity(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	m := env.Bundle.Members[0]
 	inventory := finiteNoStart(env, m)
@@ -196,8 +196,8 @@ func TestFiniteGenuineNeverStartedAndStopAtomicity(t *testing.T) {
 		t.Fatal("approval disable blocked old import", e)
 	}
 }
-func TestFiniteUncertainInventoryWithoutOuterFinal(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteUncertainInventoryWithoutOuterFinal(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	m := env.Bundle.Members[0]
 	inventory := finiteNoStart(env, m)
@@ -221,8 +221,8 @@ func TestFiniteUncertainInventoryWithoutOuterFinal(t *testing.T) {
 		t.Fatal("uncertainty released ownership")
 	}
 }
-func TestFiniteStopAndFinalRollbackOnStickyUncertainty(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteStopAndFinalRollbackOnStickyUncertainty(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	m := env.Bundle.Members[0]
 	unknown := finiteNoStart(env, m)
@@ -257,8 +257,8 @@ func TestFiniteStopAndFinalRollbackOnStickyUncertainty(t *testing.T) {
 		}
 	}
 }
-func TestFiniteSourceSymlinkRejectedBeforeRead(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioFiniteSourceSymlinkRejectedBeforeRead(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	env := f.seal(t)
 	root := finiteTestOutput(t, env)
 	report, digest := finiteTestCandidate(t, root, env.Bundle.Members[0])

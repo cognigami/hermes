@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"golang.org/x/sys/unix"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -113,7 +113,7 @@ func TestKaggleCPUPlanRejectsWrongValidRepliesBeforeDestinationOrGET(t *testing.
 			finiteCLIJSON(t, file, request)
 			destination := filepath.Join(dir, "uncreated")
 			var output bytes.Buffer
-			handled, e := runFiniteCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, []string{"kaggle-cpu-plan", file, destination}, &output)
+			handled, e := runFiniteCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, []string{"kaggle-cpu-plan", file, destination}, &output)
 			if !handled || e == nil || posts != 1 || gets != 0 || output.Len() != 0 {
 				t.Fatal("wrong reply crossed planning boundary", e, posts, gets, output.String())
 			}
@@ -212,7 +212,7 @@ func TestKaggleCPUPlanTransferRetryRetainsSameSealedAuthority(t *testing.T) {
 	file := filepath.Join(dir, "request.json")
 	finiteCLIJSON(t, file, request)
 	destination := filepath.Join(dir, "operator-input")
-	client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+	client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	args := []string{"kaggle-cpu-plan", file, destination}
 	var output bytes.Buffer
 	handled, e := runFiniteCommand(context.Background(), client, args, &output)

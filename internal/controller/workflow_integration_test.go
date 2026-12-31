@@ -16,18 +16,18 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 type workflowWireFixture struct {
 	server                               *httptest.Server
-	operator, worker                     *agent.Client
+	operator, worker                     *controllerclient.Client
 	ca, cert, key, serverCert, serverKey string
 	roots                                *x509.CertPool
 }
 
-func workflowWire(t *testing.T, c *Controller, approval *WorkflowAdapterConfig) workflowWireFixture {
+func workflowWire(t *testing.T, constructors HTTPConstructors, c *Controller, approval *WorkflowAdapterConfig) workflowWireFixture {
 	t.Helper()
 	dir := t.TempDir()
 	_, ca, signer, caPath, _ := certificate(t, dir, "ca", nil, nil)
@@ -36,15 +36,15 @@ func workflowWire(t *testing.T, c *Controller, approval *WorkflowAdapterConfig) 
 	_, _, _, workerCert, workerKey := certificate(t, dir, "worker:worker", ca, signer)
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	server := httptest.NewUnstartedServer(c.HandlerWithWorkflows(approval))
+	server := httptest.NewUnstartedServer(constructors.Workflows(c, approval))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	op, err := agent.NewClient(server.URL, caPath, cert, key)
+	op, err := controllerclient.NewClient(server.URL, caPath, cert, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	worker, err := agent.NewClient(server.URL, caPath, workerCert, workerKey)
+	worker, err := controllerclient.NewClient(server.URL, caPath, workerCert, workerKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,9 +90,9 @@ func workflowJSONFile(t *testing.T, value any) string {
 	return path
 }
 
-func TestWorkflowMTLSDispatchAndRealCLI(t *testing.T) {
+func ScenarioWorkflowMTLSDispatchAndRealCLI(t *testing.T, constructors HTTPConstructors) {
 	f := newWorkflowFixture(t, nil)
-	w := workflowWire(t, f.c, &f.adapter)
+	w := workflowWire(t, constructors, f.c, &f.adapter)
 	cli := workflowTool(t, "hermes")
 	request := f.registration
 	request.RequestID = "wire-register"
@@ -101,7 +101,7 @@ func TestWorkflowMTLSDispatchAndRealCLI(t *testing.T) {
 	request.Initial.RunID = "wire-run"
 	var status contracts.WorkflowStatus
 	err := w.worker.Do(context.Background(), http.MethodPost, "/v1/workflows", request, &status)
-	var failure *agent.HTTPError
+	var failure *controllerclient.HTTPError
 	if !errors.As(err, &failure) || failure.Status != http.StatusForbidden {
 		t.Fatalf("worker registration allowed: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestWorkflowMTLSDispatchAndRealCLI(t *testing.T) {
 		response.Body.Close()
 		t.Fatal("missing client certificate accepted")
 	}
-	disabled := workflowWire(t, f.c, nil)
+	disabled := workflowWire(t, constructors, f.c, nil)
 	status = workflowCLI(t, cli, disabled, "workflow-status", request.WorkflowID)
 	if status.State != "stopped" {
 		t.Fatal("unconfigured adapter hid metadata")
@@ -161,9 +161,9 @@ func TestWorkflowMTLSDispatchAndRealCLI(t *testing.T) {
 	}
 }
 
-func TestProductionControllerWorkflowStartupAndUnconfiguredRestart(t *testing.T) {
+func ScenarioProductionControllerWorkflowStartupAndUnconfiguredRestart(t *testing.T, constructors HTTPConstructors) {
 	f := newWorkflowFixture(t, nil)
-	w := workflowWire(t, f.c, &f.adapter)
+	w := workflowWire(t, constructors, f.c, &f.adapter)
 	binary := workflowTool(t, "hermes-controller")
 	w.server.Close()
 	endpoint := w.operator.URL
@@ -234,7 +234,7 @@ func TestProductionControllerWorkflowStartupAndUnconfiguredRestart(t *testing.T)
 	if err := w.operator.Do(context.Background(), http.MethodGet, "/v1/workflows/status?workflow=workflow", nil, &status); err != nil {
 		t.Fatal(err)
 	}
-	var rejection *agent.HTTPError
+	var rejection *controllerclient.HTTPError
 	err = w.operator.Do(context.Background(), http.MethodPost, "/v1/workflows", f.registration, &status)
 	if !errors.As(err, &rejection) || rejection.Status != http.StatusServiceUnavailable {
 		t.Fatalf("restart silently enabled adapter: %v", err)

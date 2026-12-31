@@ -1,4 +1,4 @@
-package controller
+package controllerhttp
 
 import (
 	"database/sql"
@@ -8,12 +8,13 @@ import (
 	"strings"
 
 	"hermes/internal/contracts"
+	"hermes/internal/controller"
 )
 
 // serveWorkflowHTTP is called only after the controller's existing mTLS
 // authentication. principal and approval must come from that server, never the
 // request body. This helper does not install schema or start adapter execution.
-func (c *Controller) serveWorkflowHTTP(w http.ResponseWriter, r *http.Request, principal string, approval *WorkflowAdapterConfig) bool {
+func (s *server) serveWorkflowHTTP(w http.ResponseWriter, r *http.Request, principal string, approval *controller.WorkflowAdapterConfig) bool {
 	if r.URL.Path != "/v1/workflows" && !strings.HasPrefix(r.URL.Path, "/v1/workflows/") {
 		return false
 	}
@@ -49,19 +50,19 @@ func (c *Controller) serveWorkflowHTTP(w http.ResponseWriter, r *http.Request, p
 	case "/v1/workflows":
 		var registration contracts.WorkflowRegistration
 		if err = contracts.Decode(r.Body, &registration); err == nil {
-			result, err = c.RegisterWorkflow(r.Context(), registration, *approval)
+			result, err = s.controller.RegisterWorkflow(r.Context(), registration, *approval)
 		}
 	case "/v1/workflows/control":
 		var control contracts.WorkflowControl
 		if err = contracts.Decode(r.Body, &control); err == nil {
-			result, err = c.ControlWorkflow(r.Context(), control)
+			result, err = s.controller.ControlWorkflow(r.Context(), control)
 		}
 	case "/v1/workflows/status":
 		id := r.URL.Query().Get("workflow")
 		if id == "" || len(id) > 256 || strings.ContainsAny(id, "\x00\r\n") {
 			err = errors.New("workflow ID required")
 		} else {
-			result, err = c.readWorkflowStatus(r.Context(), id, approval == nil)
+			result, err = s.controller.WorkflowStatusForServer(r.Context(), id, approval != nil)
 		}
 	}
 	if err != nil {

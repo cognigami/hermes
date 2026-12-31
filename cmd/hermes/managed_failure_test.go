@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func TestManagedFailureCLIExactAndSafe(t *testing.T) {
@@ -45,7 +45,7 @@ func TestManagedFailureCLIRejectsArbitraryReasonOrSummary(t *testing.T) {
 	} {
 		client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) })
 		var out bytes.Buffer
-		if _, err := runManagedCommand(context.Background(), client, []string{"managed-failure-status", "owner"}, &out); !errors.Is(err, agent.ErrProtocol) || out.Len() != 0 || strings.Contains(err.Error(), "PRIVATE-CAPABILITY") {
+		if _, err := runManagedCommand(context.Background(), client, []string{"managed-failure-status", "owner"}, &out); !errors.Is(err, controllerclient.ErrProtocol) || out.Len() != 0 || strings.Contains(err.Error(), "PRIVATE-CAPABILITY") {
 			t.Fatal("failure command printed untrusted reason or leaked protocol detail", err)
 		}
 	}

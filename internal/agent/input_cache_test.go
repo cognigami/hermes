@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -51,7 +52,7 @@ func TestParallelConnectedAndFiniteInputAcquisitionShareOneCacheAttempt(t *testi
 	defer unblock()
 	body := bytes.Repeat([]byte("x"), 1<<20)
 	var gets, finiteCopies atomic.Int64
-	a.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
+	a.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
 		gets.Add(1)
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(&heldInputSource{ctx: ctx, entered: entered, release: release, reader: bytes.NewReader(body)})}, nil
 	})}}
@@ -222,7 +223,7 @@ func TestUnverifiedCanonicalInputRecoversOnlyAtAcquisitionBoundary(t *testing.T)
 				t.Fatal(err)
 			}
 			var gets, opens atomic.Int64
-			r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
+			r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
 				gets.Add(1)
 				return nil, errors.New("canonical cache must not be masked by GET")
 			})}}

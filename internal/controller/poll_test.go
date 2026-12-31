@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-func TestEmptyPollsDoNotPersistOutcomes(t *testing.T) {
-	f := setup(t)
+func ScenarioEmptyPollsDoNotPersistOutcomes(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	ctx := context.Background()
 	counts := func() (int, int) {
 		t.Helper()

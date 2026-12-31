@@ -17,6 +17,7 @@ import (
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 	"hermes/internal/operatoractions"
 )
 
@@ -41,7 +42,7 @@ func (e *outputArchiveIOError) Error() string {
 }
 func (e *outputArchiveIOError) Unwrap() error { return e.cause }
 
-func runOutputArchiveCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (resultErr error) {
+func runOutputArchiveCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (resultErr error) {
 	if len(args) != 4 {
 		return errors.New("download-output requires ACTION_FILE ACTION_ID LIMITS.json")
 	}
@@ -166,7 +167,7 @@ func syncOutputArchiveDirectory(root *os.Root) error {
 	return errors.Join(file.Sync(), file.Close())
 }
 
-func receiveOutputArchive(ctx context.Context, client *agent.Client, request contracts.OutputArchiveRequest, stage *os.Root) (prefix string, memoryVersion int, size int64, resultErr error) {
+func receiveOutputArchive(ctx context.Context, client *controllerclient.Client, request contracts.OutputArchiveRequest, stage *os.Root) (prefix string, memoryVersion int, size int64, resultErr error) {
 	body, err := json.Marshal(request)
 	if err != nil {
 		return "", 0, 0, err

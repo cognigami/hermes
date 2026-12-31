@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 func TestPreparationCLIUsesExactNormalRoutesAndPreservesFences(t *testing.T) {
@@ -71,7 +71,7 @@ func TestPreparationCLIUsesExactNormalRoutesAndPreservesFences(t *testing.T) {
 				args = append(args, file)
 			}
 			var out bytes.Buffer
-			handled, err := runPreparationOpsCommand(context.Background(), &agent.Client{URL: server.URL, HTTP: server.Client()}, args, &out)
+			handled, err := runPreparationOpsCommand(context.Background(), &controllerclient.Client{URL: server.URL, HTTP: server.Client()}, args, &out)
 			if !handled || err != nil || calls != 1 {
 				t.Fatal("normal CLI failed", handled, calls, err)
 			}

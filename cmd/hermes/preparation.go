@@ -9,11 +9,11 @@ import (
 	"os"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
-func runPreparationOpsCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runPreparationOpsCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}
@@ -105,7 +105,7 @@ func runPreparationOpsCommand(ctx context.Context, client *agent.Client, args []
 	return false, nil
 }
 
-func sendManagedPreparationControl(ctx context.Context, client *agent.Client, request contracts.ManagedPreparationControl) (contracts.ManagedPreparationStatus, error) {
+func sendManagedPreparationControl(ctx context.Context, client *controllerclient.Client, request contracts.ManagedPreparationControl) (contracts.ManagedPreparationStatus, error) {
 	var result contracts.ManagedPreparationStatus
 	if err := client.Do(ctx, "POST", "/v1/managed-preparation", request, &result); err != nil {
 		return result, err
@@ -121,7 +121,7 @@ func sendManagedPreparationControl(ctx context.Context, client *agent.Client, re
 
 // Polling observes the original close; it never cancels owned work, changes the
 // fence, or resumes admission. There is deliberately no handoff expiry.
-func waitManagedPreparationDrain(ctx context.Context, client *agent.Client, closed contracts.ManagedPreparationStatus) (contracts.ManagedPreparationStatus, error) {
+func waitManagedPreparationDrain(ctx context.Context, client *controllerclient.Client, closed contracts.ManagedPreparationStatus) (contracts.ManagedPreparationStatus, error) {
 	if closed.Drained {
 		return closed, nil
 	}

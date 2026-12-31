@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func managedCLIStatus(id string) controller.ManagedSession {
@@ -73,7 +73,7 @@ func TestManagedCLIPropagatesHTTPAndProtocolFailuresWithoutOutput(t *testing.T) 
 		client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) { calls++; http.Error(w, "status unavailable", status) })
 		var out bytes.Buffer
 		handled, err := runManagedCommand(context.Background(), client, []string{"managed-status", "owner"}, &out)
-		var failure *agent.HTTPError
+		var failure *controllerclient.HTTPError
 		if !handled || !errors.As(err, &failure) || failure.Status != status || calls != 1 || out.Len() != 0 {
 			t.Fatal("HTTP failure retried/hidden or printed default metadata", handled, err, calls)
 		}
@@ -82,7 +82,7 @@ func TestManagedCLIPropagatesHTTPAndProtocolFailuresWithoutOutput(t *testing.T) 
 		client := workflowCLIClient(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) })
 		var out bytes.Buffer
 		handled, err := runManagedCommand(context.Background(), client, []string{"managed-status", "owner"}, &out)
-		if !handled || !errors.Is(err, agent.ErrProtocol) || out.Len() != 0 {
+		if !handled || !errors.Is(err, controllerclient.ErrProtocol) || out.Len() != 0 {
 			t.Fatal("invalid response printed partial or incompatible metadata", handled, err)
 		}
 		if strings.Contains(err.Error(), "PRIVATE-CAPABILITY-SENTINEL") {

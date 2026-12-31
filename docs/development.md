@@ -17,6 +17,12 @@ Use Pi's provided tools:
 
 The same recipes are available as `just build`, `just lint [paths…]` and `just test [paths…]`. For code changes, run build, lint, then test. With concurrent writers, restrict formatting to owned paths; vet remains read-only and repository-wide. Documentation-only changes need link, anchor and content review, not binary replacement or a cloud exercise.
 
+If a generic Pi selector chooses a different workflow (for example requiring `goimports` rather
+than the repository's gofmt recipe, or running the host Go without the Justfile's toolchain export),
+use the documented `just` recipes and report the mismatch. Do not add a dependency merely to satisfy
+an unrelated selector. Run source gates at coherent writer checkpoints, not while a caller and its
+new operation declaration are being edited separately.
+
 ### Operationally configured build paths
 
 `just build` invokes `go build -trimpath -o dist/local/ ./cmd/...`; it replaces the normal
@@ -86,7 +92,10 @@ An optional second argument sets the Go test-binary timeout, for example
 Omitting it or passing an empty value preserves the original command and its
 effective Go/`GOFLAGS` timeout default. An explicit timeout bounds the test binary,
 not compilation/toolchain work or the invoking tool's wait; an invoking-tool
-timeout alone does not prove its children exited.
+timeout alone does not prove its children exited. The complete controller package can use the
+same recipe with pattern `.` and an explicit test-binary timeout when the default ten minutes is
+insufficient. If checking package groups separately, account for every package in the full suite;
+a focused filter or a timed-out full run is not full-suite success.
 
 This is not a substitute for the full release gate. The representative metadata-efficiency workload is:
 
@@ -117,7 +126,9 @@ Infrastructure builds are cgo-free. Controller SQLite uses `modernc.org/sqlite v
 | `cmd/hermes-agent/` | Connected/finite agent commands, registration and retained-spool recovery |
 | `cmd/hermes-synthetic*` | Synthetic application and validator executables |
 | `internal/contracts/` | Versioned metadata, executable protocol, validation and immutable identities |
-| `internal/controller/` | SQLite authority, scheduling, resources, validation, workflows, managed sessions and HTTP API |
+| `internal/controller/` | SQLite authority, scheduling, resources, validation, workflows, managed sessions and trusted operations |
+| `internal/controllerhttp/` | Inbound authentication, routing, bounded decoding and response IO over a concrete controller |
+| `internal/controllerclient/` | Shared concrete HTTPS/mTLS client, protocol errors and response-Close origin |
 | `internal/controller/kaggle/` | Provider transport, input staging and notebook source generation |
 | `internal/agent/` | Journal, start/control gates, execution, delivery, finite exchange and spool accounting |
 | `internal/artifacts/` | Verified immutable publication and streaming access |
@@ -130,12 +141,51 @@ Infrastructure builds are cgo-free. Controller SQLite uses `modernc.org/sqlite v
 
 Tests generally live beside the owning package. Keep SQL close to the operation that owns its transaction, provider details in the Kaggle adapter, and application calculation/selection outside Hermes. Agent-backed finite mode reuses the agent's execution/result contracts rather than maintaining another runner. Build outputs and retained qualification material under `dist/` are not source documentation or blanket cleanup targets; use the exact output-role and dependency scope above.
 
+Agent and command metadata clients use `internal/controllerclient`; its focused synthetic tests
+cover explicit ACKs, strict bounds, TLS and joined Close failures. `internal/agent/client_retry_test.go`
+protects refusal of a nested joined response-Close failure before a later successful retry can hide
+it. Raw streaming callers retain their own lifecycle rules. Existing agent execution/ID helpers and
+controller-owned response types are intentionally not part of this package move.
+
 Resource-policy adapters call `Controller.ResourcePolicy` and `Controller.UpdateResourcePolicy`
 (`internal/controller/resource_policy_ops.go`). These operations own policy-read transactions and
 policy-update validation/replay/commit; reads return a snapshot with independent host/profile
 slices. They are trusted in-process entry points, not authentication APIs. HTTP retains certificate
 and operator checks, bounded decoding and the existing response format. Focused policy-operation
 tests use the local ingress fixture without HTTP, application/validator processes or a provider.
+Connected metadata adapters call explicit operations in `connected_ops.go` (submission/receipt),
+`admission_ops.go` (registration/poll), `report_ops.go` (candidate/final/resource-stop) and
+`control_ops.go` (control/reconciliation). Operations own replay namespaces, transactions and exact
+stored outcome bytes; `PollControl` remains a rollback-only read. Direct tests use local synthetic
+ingress/issuance fixtures for historical replay, original binding, conflicts, cancellation,
+commit/lost-reply faults and original accounting. Existing authenticated wire/crash tests retain
+transport and durability assertions.
+
+`worker_budget_ops.go` owns the original native-reservation read and stage-aware lookup failure.
+`artifact_access_ops.go` owns original assignment checks and the download-only content/admission
+handle; `job_log_ops.go` owns native log binding and observation emission. Transport keeps response
+IO and method/role/query/body checks. Direct tests exercise admission cleanup, Close/Release
+separation, retained failed-release charges, failure-stage provenance and read-only observations;
+wire tests retain ranges, GET/PUT scope differences and safe status behavior. See
+[design §14](design.md#controller-operation-boundaries) for the implemented ownership contracts.
+Managed observation operations additionally own original owner/source binding and detached callback
+snapshots; provider error trees remain unchanged, and HTTP keeps bounded framing/abort/trailer IO.
+
+### HTTP test scenarios
+
+Pure transport helper tests live in `internal/controllerhttp`. Controller-private SQL, store/fault
+hooks and mixed wire/domain assertions stay in controller `*_test.go` scenario bodies. Their
+`package controller_test` entrypoints pass explicit per-invocation `HTTPConstructors` values using
+the real `controllerhttp` constructors, including reopened authorities and nested fixture helpers.
+There is no mutable global factory, production test flag, database accessor or reverse transport
+import. Pure operation tests remain controller-local and do not need a network constructor.
+
+The bridge is test-only, not an application fixture API. Original test names remain entrypoints;
+in particular `TestMetadataCrashHelper` retains its exact subprocess `-test.run` name and gets a
+fresh adapter in each helper process. Its six pre/post-commit cases retain private rollback,
+third-attempt, readiness and original-request recovery assertions. Dispatch-only workflow and
+worker-budget stage-mapping tests run in `controllerhttp`; the held-connection budget cancellation
+proof stays at the controller operation seam with separate authenticated wire 503 coverage.
 
 ## Target builds
 

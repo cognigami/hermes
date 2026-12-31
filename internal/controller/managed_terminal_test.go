@@ -11,7 +11,7 @@ import (
 	"hermes/internal/controller/kaggle"
 )
 
-func TestManagedTerminalStatusQualifiedErrorDurableAndOptIn(t *testing.T) {
+func ScenarioManagedTerminalStatusQualifiedErrorDurableAndOptIn(t *testing.T, constructors HTTPConstructors) {
 	f := cmNew(t)
 	f.correlate.Store(1)
 	calls := 0
@@ -61,7 +61,7 @@ func TestManagedTerminalStatusQualifiedErrorDurableAndOptIn(t *testing.T) {
 	if err != nil || !bytes.Equal(encoded(status), encoded(reopened)) {
 		t.Fatal("terminal observation changed on restart", err)
 	}
-	wire := fcpWire(t, f.f.c.Handler())
+	wire := fcpWire(t, constructors.Plain(f.f.c))
 	var got ManagedTerminalStatus
 	path := "/v1/managed-sessions/" + f.owner.ID
 	if err = wire.operator.Do(context.Background(), "GET", path+"/terminal-status", nil, &got); err != nil || got.Validate(f.owner.ID) != nil || !bytes.Equal(encoded(got), encoded(status)) {

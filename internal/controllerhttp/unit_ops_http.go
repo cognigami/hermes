@@ -1,4 +1,4 @@
-package controller
+package controllerhttp
 
 import (
 	"database/sql"
@@ -12,7 +12,7 @@ import (
 
 // unitOpsHTTP exposes scheduling metadata and explicit operator repairs only.
 // It does not discover providers, terminate executions or clear ownership.
-func (c *Controller) unitOpsHTTP(w http.ResponseWriter, r *http.Request, operator bool) bool {
+func (s *server) unitOpsHTTP(w http.ResponseWriter, r *http.Request, operator bool) bool {
 	method := ""
 	switch r.URL.Path {
 	case "/v1/unit-status":
@@ -47,20 +47,20 @@ func (c *Controller) unitOpsHTTP(w http.ResponseWriter, r *http.Request, operato
 		if run == "" || unit == "" || len(run) > 256 || len(unit) > 256 || strings.ContainsAny(run+unit, "\x00\r\n") {
 			err = errors.New("bounded run and unit identities required")
 		} else {
-			result, err = c.UnitStatus(r.Context(), run, unit)
+			result, err = s.controller.UnitStatus(r.Context(), run, unit)
 		}
 	case "/v1/unit-repair":
 		var request contracts.UnitRepairRequest
 		if err = contracts.Decode(r.Body, &request); err == nil {
-			result, err = c.RepairUnit(r.Context(), request)
+			result, err = s.controller.RepairUnit(r.Context(), request)
 		}
 	case "/v1/validation-retry":
 		var request contracts.ValidationRetryRequest
 		if err = contracts.Decode(r.Body, &request); err == nil {
-			result, err = c.RetryValidation(r.Context(), request)
+			result, err = s.controller.RetryValidation(r.Context(), request)
 		}
 	case "/v1/resource-policy":
-		result, err = c.ResourcePolicy(r.Context())
+		result, err = s.controller.ResourcePolicy(r.Context())
 	}
 	if err != nil {
 		status := http.StatusBadRequest

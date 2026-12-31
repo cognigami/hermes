@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 )
 
 // Keep targets and arbitrary upstream/transport text out of command errors while
@@ -28,7 +28,7 @@ type managedLogsClientError struct {
 func (e *managedLogsClientError) Error() string { return e.message }
 func (e *managedLogsClientError) Unwrap() error { return e.cause }
 
-func runManagedLogsCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (handled bool, resultErr error) {
+func runManagedLogsCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (handled bool, resultErr error) {
 	if len(args) == 0 || args[0] != "managed-logs" {
 		return false, nil
 	}
@@ -74,11 +74,11 @@ func runManagedLogsCommand(ctx context.Context, client *agent.Client, args []str
 	}()
 	if response.StatusCode != http.StatusOK {
 		// The status is useful; an arbitrary error body is not a safe log event.
-		return true, &agent.HTTPError{Status: response.StatusCode, Body: "managed logs unavailable"}
+		return true, &controllerclient.HTTPError{Status: response.StatusCode, Body: "managed logs unavailable"}
 	}
 	contentType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/x-ndjson" {
-		return true, fmt.Errorf("%w: incompatible managed log content type", agent.ErrProtocol)
+		return true, fmt.Errorf("%w: incompatible managed log content type", controllerclient.ErrProtocol)
 	}
 	reader := bufio.NewReaderSize(response.Body, controller.MaxManagedLogRecordBytes+1)
 	total := 0
@@ -86,23 +86,23 @@ func runManagedLogsCommand(ctx context.Context, client *agent.Client, args []str
 		line, readErr := reader.ReadSlice('\n')
 		total += len(line)
 		if len(line) > controller.MaxManagedLogRecordBytes || total > controller.MaxManagedLogBytes || readErr == bufio.ErrBufferFull {
-			return true, fmt.Errorf("%w: managed log byte bound exceeded", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: managed log byte bound exceeded", controllerclient.ErrProtocol)
 		}
 		if readErr != nil {
 			if run.Err() != nil {
 				return true, &managedLogsClientError{"managed log read canceled or timed out", errors.Join(run.Err(), readErr)}
 			}
 			if readErr == io.EOF {
-				return true, fmt.Errorf("%w: managed log stream ended without a terminal event", agent.ErrProtocol)
+				return true, fmt.Errorf("%w: managed log stream ended without a terminal event", controllerclient.ErrProtocol)
 			}
 			return true, &managedLogsClientError{"managed log response read failed", readErr}
 		}
 		var event controller.ManagedLogEvent
 		if err := contracts.Decode(bytes.NewReader(line), &event); err != nil {
-			return true, fmt.Errorf("%w: malformed managed log event", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: malformed managed log event", controllerclient.ErrProtocol)
 		}
 		if err := event.Validate(); err != nil || event.OwnerID != id {
-			return true, fmt.Errorf("%w: incompatible managed log event", agent.ErrProtocol)
+			return true, fmt.Errorf("%w: incompatible managed log event", controllerclient.ErrProtocol)
 		}
 		if n, err := out.Write(line); err != nil {
 			return true, err

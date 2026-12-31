@@ -7,8 +7,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,11 +31,11 @@ func fcpWire(t *testing.T, handler http.Handler) fcxTransport {
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	operator, e := agent.NewClient(server.URL, caPath, cert, key)
+	operator, e := controllerclient.NewClient(server.URL, caPath, cert, key)
 	if e != nil {
 		t.Fatal(e)
 	}
-	worker, e := agent.NewClient(server.URL, caPath, wc, wk)
+	worker, e := controllerclient.NewClient(server.URL, caPath, wc, wk)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -45,21 +45,21 @@ func fcpWire(t *testing.T, handler http.Handler) fcxTransport {
 }
 func fcpStatus(t *testing.T, e error, want int) {
 	t.Helper()
-	var failure *agent.HTTPError
+	var failure *controllerclient.HTTPError
 	if !errors.As(e, &failure) || failure.Status != want {
 		t.Fatal("HTTP status", want, e)
 	}
 }
-func TestKaggleCPUPlanningHTTPApprovalSnapshotAndStrictOperatorBoundary(t *testing.T) {
+func ScenarioKaggleCPUPlanningHTTPApprovalSnapshotAndStrictOperatorBoundary(t *testing.T, constructors HTTPConstructors) {
 	f := fcNew(t)
 	fcSubmit(t, f.c, "http-plan", nil)
 	ctx := context.Background()
 	// Existing handlers never opt in implicitly, even when local runtime/profile
 	// catalog configuration is present.
-	disabled := fcpWire(t, f.c.Handler())
+	disabled := fcpWire(t, constructors.Plain(f.c))
 	fcpStatus(t, disabled.operator.Do(ctx, "POST", "/v1/finite/kaggle-cpu-plan", f.request, nil), 503)
 	approval := ManagedConfig{MaxSessions: 1, WorkersPerSession: 1}
-	handler := f.c.HandlerWithApprovals(nil, &approval)
+	handler := constructors.Approvals(f.c, nil, &approval)
 	approval.MaxSessions = 0
 	approval.WorkersPerSession = 0
 	wire := fcpWire(t, handler)
@@ -106,11 +106,11 @@ func TestKaggleCPUPlanningHTTPApprovalSnapshotAndStrictOperatorBoundary(t *testi
 		t.Fatal("TLS accepted missing client certificate")
 	}
 }
-func TestKaggleCPUPlanningActualOperatorCLITransferRetryAndDisabledRestart(t *testing.T) {
+func ScenarioKaggleCPUPlanningActualOperatorCLITransferRetryAndDisabledRestart(t *testing.T, constructors HTTPConstructors) {
 	f := fcNew(t)
 	fcSubmit(t, f.c, "cli-plan", nil)
 	approval := ManagedConfig{MaxSessions: 2, WorkersPerSession: 1}
-	base := f.c.HandlerWithApprovals(nil, &approval)
+	base := constructors.Approvals(f.c, nil, &approval)
 	var rejectFirstBlob atomic.Bool
 	rejectFirstBlob.Store(true)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +181,7 @@ func TestKaggleCPUPlanningActualOperatorCLITransferRetryAndDisabledRestart(t *te
 		t.Fatal(e)
 	}
 	defer reopened.Close()
-	again := fcpWire(t, reopened.HandlerWithApprovals(nil, nil))
+	again := fcpWire(t, constructors.Approvals(reopened, nil, nil))
 	fcpStatus(t, again.operator.Do(context.Background(), "POST", "/v1/finite/kaggle-cpu-plan", f.request, nil), 503)
 	var stored contracts.FiniteBundleEnvelope
 	if e = again.operator.Do(context.Background(), "GET", "/v1/finite/bundle?id="+f.request.BundleID, nil, &stored); e != nil || !bytes.Equal(encoded(stored), encoded(before)) {

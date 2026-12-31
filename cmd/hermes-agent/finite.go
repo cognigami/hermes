@@ -8,6 +8,7 @@ import (
 	"golang.org/x/sys/unix"
 	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -97,7 +98,7 @@ func runFiniteCommand(command string, args []string) error {
 		if *kaggleProfile != "" || *bundleMetadata != "" || *publicationRoot != "" {
 			return errors.New("provisioned Kaggle sessions do not register observed worker inventory")
 		}
-		client, e := agent.NewClient(*url, *ca, *cert, *key)
+		client, e := controllerclient.NewClient(*url, *ca, *cert, *key)
 		if e != nil {
 			return e
 		}

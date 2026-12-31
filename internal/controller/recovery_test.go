@@ -23,8 +23,8 @@ func singleCandidate(a contracts.Assignment, u contracts.Unit) (contracts.Candid
 	data := encoded(synthetic.Result{UnitID: u.UnitID, SpecDigest: u.SpecDigest, Value: synthetic.Expected(u.UnitID, u.SpecDigest)})
 	return contracts.Candidate{SchemaVersion: 1, UnitID: u.UnitID, SpecDigest: u.SpecDigest, AssignmentID: a.AssignmentID, AttemptID: a.AssignmentID, Outcome: "complete", Files: []contracts.ResultFile{{Path: "result.json", Artifact: contracts.Artifact{Digest: contracts.Hash(data), Size: int64(len(data)), MediaType: "application/json"}}}}, data
 }
-func TestValidatorPinAndDurableRegistration(t *testing.T) {
-	f := setup(t)
+func ScenarioValidatorPinAndDurableRegistration(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	f.stopValidation()
 	ctx := context.Background()
 	s := oneSubmission("pin")
@@ -70,8 +70,8 @@ func TestValidatorPinAndDurableRegistration(t *testing.T) {
 		t.Fatal(status, e)
 	}
 }
-func TestControllerProcessLoss(t *testing.T) {
-	f := setup(t)
+func ScenarioControllerProcessLoss(t *testing.T, constructors HTTPConstructors) {
+	f := setup(t, constructors)
 	url := f.server.URL
 	f.stop()
 	dir := filepath.Dir(f.app)

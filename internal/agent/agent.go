@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"hermes/internal/platform"
 	"io"
 	"os"
@@ -27,7 +28,7 @@ type Config struct {
 	SyntheticMemoryBytes                        int64
 	SyntheticPhase                              string
 	RuntimeArgv                                 []string
-	Client                                      *Client
+	Client                                      *controllerclient.Client
 	MaxArtifactBytes                            int64
 	ShutdownGrace                               time.Duration
 	MaxConcurrent                               int
@@ -134,14 +135,14 @@ func (r *runner) save() error {
 	return nil
 }
 func retry(ctx context.Context, err error) error {
-	var closeFailure *clientResponseCloseError
+	var closeFailure *controllerclient.ResponseCloseError
 	if errors.As(err, &closeFailure) {
 		return err
 	}
-	if errors.Is(err, ErrProtocol) {
+	if errors.Is(err, controllerclient.ErrProtocol) {
 		return err
 	}
-	var response *HTTPError
+	var response *controllerclient.HTTPError
 	if errors.As(err, &response) && response.Status >= 400 && response.Status < 500 {
 		return err
 	}
@@ -441,7 +442,7 @@ func (r *runner) deliver(ctx context.Context) error {
 			failure = r.cfg.Client.Do(ctx, "POST", "/v1/candidate", report, &ack)
 			expected, _ := contracts.Digest(c)
 			if failure == nil && (ack.SchemaVersion != 1 || ack.RawPublished != expected) {
-				failure = fmt.Errorf("%w: candidate acknowledgment identity mismatch", ErrProtocol)
+				failure = fmt.Errorf("%w: candidate acknowledgment identity mismatch", controllerclient.ErrProtocol)
 			}
 		}
 		if failure != nil {

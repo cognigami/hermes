@@ -165,7 +165,7 @@ func (c *Controller) observeManagedJobLogs(ctx context.Context, source ManagedLo
 	})
 	if readErr == errJobLogSnapshotBound {
 		end, readErr = "byte_limit", nil
-	} else if operation.Err() == context.DeadlineExceeded && managedLogOnlyDeadline(readErr) {
+	} else if operation.Err() == context.DeadlineExceeded && ManagedLogOnlyDeadline(readErr) {
 		end, readErr = "time_limit", nil
 	}
 	// Compare the whole old prefix before suppressing it. This preserves repeated

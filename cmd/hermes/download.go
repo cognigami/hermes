@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
+	"hermes/internal/controllerclient"
 	"hermes/internal/operatoractions"
 )
 
@@ -45,7 +45,7 @@ func downloadActionFromMetadata(id, destination string, owner controller.Managed
 	action.ID = action.Identity()
 	return action, action.Validate()
 }
-func runDownloadCommand(ctx context.Context, client *agent.Client, args []string, out io.Writer) (bool, error) {
+func runDownloadCommand(ctx context.Context, client *controllerclient.Client, args []string, out io.Writer) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}

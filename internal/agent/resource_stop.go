@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 var errResourceStopped = errors.New("execution stopped by typed infrastructure resource evidence")
@@ -51,7 +52,7 @@ func (r *runner) reportResourceStop(ctx context.Context) error {
 		var ack contracts.Acknowledgment
 		e := r.cfg.Client.Do(ctx, "POST", "/v1/resource-stop", *event, &ack)
 		if e == nil && (ack.SchemaVersion != 1 || !ack.Received) {
-			return fmt.Errorf("%w: invalid resource evidence acknowledgment", ErrProtocol)
+			return fmt.Errorf("%w: invalid resource evidence acknowledgment", controllerclient.ErrProtocol)
 		}
 		if e == nil {
 			break

@@ -80,12 +80,42 @@ func (s ManagedMemoryStatus) Validate(ownerID string) error {
 	return nil
 }
 
+// ManagedMemoryStatusStage distinguishes the original owner lookup from its
+// memory projection: a missing projection dependency is not a missing owner.
+type ManagedMemoryStatusStage uint8
+
+const (
+	ManagedMemoryOwnerLoad ManagedMemoryStatusStage = iota + 1
+	ManagedMemoryProjection
+)
+
+// ManagedMemoryStatusError preserves failure origin and cause without exposing
+// private metadata in its message. Transports must classify the stage before
+// using the cause to distinguish a missing owner.
+type ManagedMemoryStatusError struct {
+	Stage ManagedMemoryStatusStage
+	cause error
+}
+
+func (e *ManagedMemoryStatusError) Error() string {
+	if e.Stage == ManagedMemoryProjection {
+		return "managed memory metadata unavailable"
+	}
+	return "managed session metadata unavailable"
+}
+
+func (e *ManagedMemoryStatusError) Unwrap() error { return e.cause }
+
 func (c *Controller) ManagedMemoryStatus(ctx context.Context, ownerID string) (ManagedMemoryStatus, error) {
 	owner, err := c.ManagedSession(ctx, ownerID)
 	if err != nil {
-		return ManagedMemoryStatus{}, err
+		return ManagedMemoryStatus{}, &ManagedMemoryStatusError{Stage: ManagedMemoryOwnerLoad, cause: err}
 	}
-	return c.managedMemoryProjection(ctx, owner)
+	status, err := c.managedMemoryProjection(ctx, owner)
+	if err != nil {
+		return ManagedMemoryStatus{}, &ManagedMemoryStatusError{Stage: ManagedMemoryProjection, cause: err}
+	}
+	return status, nil
 }
 
 func (c *Controller) managedMemoryProjection(ctx context.Context, owner ManagedSession) (ManagedMemoryStatus, error) {

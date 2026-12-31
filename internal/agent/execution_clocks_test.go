@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"os/exec"
@@ -217,7 +218,7 @@ func TestOmissionPermissionIsRecheckedBeforeStartsAndGrants(t *testing.T) {
 			r, _, _ := omittedExecutionFixture(t, "clean")
 			switch mode {
 			case "connected":
-				r.cfg.Client = &Client{}
+				r.cfg.Client = &controllerclient.Client{}
 			case "finite-prefix":
 				r.j.Finite = nil
 			case "journal":
@@ -292,7 +293,7 @@ func TestConnectedOmissionIncomingAndReceiveCrashPrefixesNeverStart(t *testing.T
 				}
 			}
 			var unexpected, requests atomic.Int64
-			cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				requests.Add(1)
 				switch req.URL.Path {
 				case "/v1/register":

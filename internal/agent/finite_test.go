@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"hermes/internal/platform"
 	"net/http"
 	"net/http/httptest"
@@ -293,7 +294,7 @@ func TestRegistrationIncludesTerminalButUnretiredTotal(t *testing.T) {
 		json.NewEncoder(w).Encode(envelope.Bundle.Members[0].Work.Budget)
 	}))
 	defer server.Close()
-	cfg.Config.Client = &Client{URL: server.URL, HTTP: server.Client()}
+	cfg.Config.Client = &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	if _, e := RegisterFiniteHost(context.Background(), cfg.Config); e != nil {
 		t.Fatal(e)
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"hermes/internal/artifacts"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/http"
 	"os"
@@ -99,7 +100,7 @@ func TestJobLogsNativeExplicitAckNoReplayAndUnavailableMarker(t *testing.T) {
 			first := make(chan struct{})
 			var calls atomic.Int64
 			var batches []contracts.JobLogBatch
-			client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 				if req.URL.Path != "/v1/job-logs" || req.Method != "POST" {
 					return nil, errors.New("unexpected log operation")
 				}
@@ -143,7 +144,7 @@ func TestJobLogsNetworkCancellationJoinsRequestAndSender(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	entered := make(chan struct{})
 	var active atomic.Int64
-	client := &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	client := &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		active.Add(1)
 		defer active.Add(-1)
 		close(entered)
@@ -371,7 +372,7 @@ func TestJobLogRealChildProgressBeforeExitProtocolAndFiniteExposure(t *testing.T
 			var readDone chan error
 			var write *os.File
 			if backend == "native" {
-				r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+				r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 					var batch contracts.JobLogBatch
 					if err := contracts.Decode(req.Body, &batch); err != nil {
 						return nil, err

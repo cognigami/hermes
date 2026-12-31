@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -141,7 +142,7 @@ func TestNativeCanceledAssignmentCannotSendInterruptedFinal(t *testing.T) {
 	r.j.Quiescent, r.j.Uncertain = true, false
 	r.terminalPersisted = true
 	calls := 0
-	r.cfg.Client = &Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+	r.cfg.Client = &controllerclient.Client{URL: "https://synthetic.invalid", HTTP: &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 		if req.Context().Err() == nil {
 			t.Error("shutdown replaced original canceled context")
 		}

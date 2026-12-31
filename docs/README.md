@@ -13,9 +13,9 @@ Hermes executes application-defined computations across native macOS workers and
 | Install services or assess target readiness | [Deployment and qualification](deployment.md) |
 | Understand why we built rather than adopted | [Why Hermes?](why-hermes.md) |
 | Understand architecture and behavioral guarantees | [Design](design.md) |
-| Review proposed controller/client refactoring | [Boundary proposal](controller-boundaries-proposal.md) — not implemented |
-| Review the separate inbound-HTTP extraction | [HTTP extraction design](controller-http-extraction-design.md) — conditional, not implemented |
-| Coordinate proposed boundary refactoring | [Boundary implementation plan](boundaries-implementaion.md) — planning only |
+| Understand controller/client boundaries | [Design §14](design.md#14-repository-and-implementation-boundaries) |
+| Understand inbound HTTP ownership | [Design §14](design.md#inbound-http-transport) |
+| Find the boundary-refactoring handoff | [Implementation handoff](boundaries-implementation.md) — normal-output build deferred |
 | Pick up current work | [Implementation plan](implementation-plan.md) |
 
 Use the installed commands and supported application interfaces for integration; controller-test overlays and embedded Hermes internals are not application qualification interfaces. A Linux finite worker does not require a Linux controller.

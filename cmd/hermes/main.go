@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 	"io"
 	"net/url"
 	"os"
@@ -31,7 +31,7 @@ func run() error {
 	if len(args) != 2 && !(len(args) == 3 && (args[0] == "finite-export" || args[0] == "kaggle-cpu-plan" || args[0] == "unit-status")) && !(len(args) == 1 && (args[0] == "resource-policy" || args[0] == "managed-preparation-status")) && !(len(args) == 4 && (args[0] == "request-download" || args[0] == "download-output")) {
 		return fmt.Errorf("usage: hermes [TLS flags] artifact-put <file> | submit <manifest> | status <run> | managed-preparation-status | managed-preparation-control <json> | managed-preparation-handoff <json> | preparation-inspect <id> | preparation-retire <json> | managed-status <id> | managed-terminal-status <id> | managed-failure-status <id> | managed-memory-status <id> | managed-logs <id> | unit-status <run> <unit> | unit-repair <json> | validation-retry <json> | resource-status <host> | resource-policy [json] | request-download <owner> <destination> <action-file> | download-output <action-file> <action-id> <limits.json> | control <json> | control-status <kind:id> | lost-spool <json> | workflow-register <json> | workflow-control <json> | workflow-status <id> | finite-export <request.json> <directory> | finite-import <directory> | kaggle-cpu-plan <request.json> <directory>")
 	}
-	client, e := agent.NewClient(*endpoint, *ca, *cert, *key)
+	client, e := controllerclient.NewClient(*endpoint, *ca, *cert, *key)
 	if e != nil {
 		return e
 	}

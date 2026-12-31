@@ -29,6 +29,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerhttp"
 	"hermes/internal/platform"
 )
 
@@ -95,7 +96,7 @@ func cmsNew(t *testing.T) *cmsFixture {
 	cert := &x509.Certificate{Subject: pkix.Name{CommonName: "operator"}}
 	req.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}, VerifiedChains: [][]*x509.Certificate{{cert}}}
 	result := httptest.NewRecorder()
-	c.Handler().ServeHTTP(result, req)
+	controllerhttp.Handler(c).ServeHTTP(result, req)
 	if result.Code != http.StatusOK {
 		t.Fatalf("synthetic submit: %d %s", result.Code, result.Body.String())
 	}

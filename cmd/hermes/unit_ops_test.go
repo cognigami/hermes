@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"golang.org/x/sys/unix"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
+	"hermes/internal/controllerclient"
 )
 
 func TestPerryUnitCLIStatusEscapesIdentityAndUsesNormalRoutes(t *testing.T) {
@@ -26,7 +26,7 @@ func TestPerryUnitCLIStatusEscapesIdentityAndUsesNormalRoutes(t *testing.T) {
 		json.NewEncoder(w).Encode(contracts.UnitStatus{SchemaVersion: 1, RunID: r.URL.Query().Get("run"), UnitID: r.URL.Query().Get("unit")})
 	}))
 	defer server.Close()
-	client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+	client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 	var out bytes.Buffer
 	handled, err := runUnitOpsCommand(context.Background(), client, []string{"unit-status", "run&other=value", "unit?other=value"}, &out)
 	if !handled || err != nil || calls != 1 || !strings.Contains(out.String(), `"schema_version":1`) {
@@ -77,7 +77,7 @@ func TestPerryUnitCLIMutationsPreserveExactRequests(t *testing.T) {
 				json.NewEncoder(w).Encode(status)
 			}))
 			defer server.Close()
-			client := &agent.Client{URL: server.URL, HTTP: server.Client()}
+			client := &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 			var out bytes.Buffer
 			handled, err := runUnitOpsCommand(context.Background(), client, []string{command, file}, &out)
 			if !handled || err != nil {

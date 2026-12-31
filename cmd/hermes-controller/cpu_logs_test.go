@@ -20,6 +20,7 @@ import (
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerhttp"
 )
 
 func cpuLogsFrozenFixture(t *testing.T, f *cmsFixture, cfg cpuServiceConfig) (*cpuPreparedService, *atomic.Int64) {
@@ -140,7 +141,7 @@ func TestCPUManagedLogsStandingBindsOriginalOrdinalAndDigest(t *testing.T) {
 	cert := &x509.Certificate{Subject: pkix.Name{CommonName: "operator"}}
 	request.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{cert}}, PeerCertificates: []*x509.Certificate{cert}}
 	response := httptest.NewRecorder()
-	f.c.Handler().ServeHTTP(response, request)
+	controllerhttp.Handler(f.c).ServeHTTP(response, request)
 	if response.Code != 200 {
 		t.Fatal(response.Code, response.Body.String())
 	}

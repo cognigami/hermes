@@ -12,10 +12,10 @@ import (
 	"testing"
 
 	"golang.org/x/sys/unix"
-	"hermes/internal/agent"
 	"hermes/internal/contracts"
 	"hermes/internal/controller"
 	"hermes/internal/controller/kaggle"
+	"hermes/internal/controllerclient"
 )
 
 func downloadTestPrivateDir(t *testing.T) string {
@@ -33,7 +33,7 @@ func downloadTestMetadata(t *testing.T) (controller.ManagedSession, contracts.Fi
 	ack := contracts.FiniteImportAck{SchemaVersion: 1, BundleID: owner.BundleID, BundleDigest: owner.BundleDigest}
 	return owner, env, ack
 }
-func downloadTestClient(t *testing.T, owner controller.ManagedSession, env contracts.FiniteBundleEnvelope, ack contracts.FiniteImportAck) *agent.Client {
+func downloadTestClient(t *testing.T, owner controller.ManagedSession, env contracts.FiniteBundleEnvelope, ack contracts.FiniteImportAck) *controllerclient.Client {
 	t.Helper()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
@@ -62,7 +62,7 @@ func downloadTestClient(t *testing.T, owner controller.ManagedSession, env contr
 		}
 	}))
 	t.Cleanup(server.Close)
-	return &agent.Client{URL: server.URL, HTTP: server.Client()}
+	return &controllerclient.Client{URL: server.URL, HTTP: server.Client()}
 }
 func downloadTestAction(t *testing.T, version int64) contracts.DownloadAction {
 	t.Helper()

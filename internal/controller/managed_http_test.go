@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-func TestManagedStatusHTTPPrivateCheckpointAndReadOnlyOperatorBoundary(t *testing.T) {
+func ScenarioManagedStatusHTTPPrivateCheckpointAndReadOnlyOperatorBoundary(t *testing.T, constructors HTTPConstructors) {
 	f, claimed, _ := cpuCheckpointFixture(t)
 	ctx := context.Background()
 	checkpoint := cpuCheckpointPrepare(t, f, claimed)
@@ -39,7 +39,7 @@ func TestManagedStatusHTTPPrivateCheckpointAndReadOnlyOperatorBoundary(t *testin
 	catalogCount := ingressCount(t, f.c, "artifacts")
 	var opens atomic.Int64
 	f.c.store.TestObserveOpen = func(string) { opens.Add(1) }
-	wire := fcpWire(t, f.c.Handler())
+	wire := fcpWire(t, constructors.Plain(f.c))
 	path := "/v1/managed-sessions/" + url.PathEscape(claimed.ID)
 	for i := 0; i < 2; i++ {
 		var body json.RawMessage
@@ -78,7 +78,7 @@ func TestManagedStatusHTTPPrivateCheckpointAndReadOnlyOperatorBoundary(t *testin
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		r.TLS = state
 		w := httptest.NewRecorder()
-		f.c.Handler().ServeHTTP(w, r)
+		constructors.Plain(f.c).ServeHTTP(w, r)
 		if w.Code != http.StatusUnauthorized {
 			t.Fatal("raw/unverified TLS admitted", w.Code)
 		}
@@ -102,7 +102,7 @@ func TestManagedStatusHTTPPrivateCheckpointAndReadOnlyOperatorBoundary(t *testin
 	}
 }
 
-func TestManagedStatusHTTPPreservesSourceCandidateExecutionAndSafeError(t *testing.T) {
+func ScenarioManagedStatusHTTPPreservesSourceCandidateExecutionAndSafeError(t *testing.T, constructors HTTPConstructors) {
 	f := cmNew(t)
 	ctx := context.Background()
 	owner, err := cmAdvance(t, f.f.c, f, f.setup, f.f.c.CollectManagedOutputs)
@@ -113,7 +113,7 @@ func TestManagedStatusHTTPPreservesSourceCandidateExecutionAndSafeError(t *testi
 	if err == nil || owner.Phase != ManagedSubmitting || owner.LastError == "" || owner.CandidateExecution == nil || owner.CandidateExecution.Version != 7 || owner.Execution != nil {
 		t.Fatal("fixture did not retain exact uncertain execution", err)
 	}
-	wire := fcpWire(t, f.f.c.Handler())
+	wire := fcpWire(t, constructors.Plain(f.f.c))
 	path := "/v1/managed-sessions/" + url.PathEscape(owner.ID)
 	assertStatus := func(want ManagedSession) {
 		t.Helper()
@@ -145,7 +145,7 @@ func TestManagedStatusHTTPPreservesSourceCandidateExecutionAndSafeError(t *testi
 	operator := &x509.Certificate{Subject: pkix.Name{CommonName: "operator"}}
 	r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{operator}, VerifiedChains: [][]*x509.Certificate{{operator}}}
 	w := httptest.NewRecorder()
-	f.f.c.Handler().ServeHTTP(w, r)
+	constructors.Plain(f.f.c).ServeHTTP(w, r)
 	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "PRIVATE-TARGET-SENTINEL") || w.Body.String() != "managed session metadata unavailable\n" {
 		t.Fatal("hard store failure was masked or echoed private target", w.Code)
 	}

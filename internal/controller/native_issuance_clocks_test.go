@@ -129,8 +129,8 @@ func TestNativeIssuanceBoundedReplayUnchangedAfterDefaultOmission(t *testing.T) 
 	}
 }
 
-func TestNativeIssuanceFiniteExportKeepsExplicitRequestClocks(t *testing.T) {
-	f := newFiniteFixture(t)
+func ScenarioNativeIssuanceFiniteExportKeepsExplicitRequestClocks(t *testing.T, constructors HTTPConstructors) {
+	f := newFiniteFixture(t, constructors)
 	if f.c.cfg.StopAfter != 0 || f.c.cfg.TerminateAfter != 0 || f.c.cfg.HandoffAfter != 0 {
 		t.Fatal("fixture no longer exercises default clock omission")
 	}
