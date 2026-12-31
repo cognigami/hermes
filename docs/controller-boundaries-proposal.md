@@ -14,8 +14,6 @@ Keep one controller authority and its operation-owned SQL. Improve boundaries in
 1. Move the shared controller HTTP client out of `internal/agent/` into a small neutral package.
 2. Complete explicit controller-operation boundaries for routes that still compose transactions.
    Start with connected metadata operations, following the existing resource-policy pattern.
-3. Only after those seams exist, consider moving inbound HTTP into `internal/controllerhttp/`.
-   Treat that as a separate decision with a test-migration cost, not a mechanical first step.
 
 Do **not** split graph scheduling, resource accounting, acceptance and managed ownership into
 independent services, stores or generic subsystem interfaces. Their shared transactions often
@@ -23,7 +21,10 @@ express required invariants. Package size is a maintenance signal, not evidence 
 transactions or the one-authority architecture are wrong.
 
 The recommended first implementation scope is steps 1 and a bounded first slice of step 2.
-Step 3 is conditional. A graph-engine extraction is not recommended.
+The former step 3 is now a [separate inbound-HTTP extraction design](controller-http-extraction-design.md),
+conditional on sufficient operation seams and an explicit test-migration decision. It is outside
+this implementation scope; completing these changes does not automatically select it. A graph-engine
+extraction is not recommended.
 
 ## Analysis and evidence
 
@@ -198,48 +199,7 @@ lifetime. Do not stretch a SQL transaction across a response stream.
 operation tests use the existing small synthetic fixtures, and wire tests retain authentication,
 status, request/body bounds, exact outcomes and cancellation behavior. No database migration.
 
-### 3. Inbound HTTP package — conditional, not the first implementation
-
-Once operation seams are sufficient, a possible target is:
-
-```text
-cmd/hermes-controller         composes controller, server approvals and HTTP handler
-internal/controllerhttp       inbound authentication, routing, decoding, response IO
-internal/controller           operations, SQL authority, lifecycle and state machines
-internal/controllerclient     shared HTTPS client
-internal/contracts            existing versioned request/result records
-internal/controller/kaggle    provider transport and prepared notebook implementation
-```
-
-Start with a concrete `*controller.Controller` dependency in `controllerhttp`, plus the existing
-server-local approval/source inputs. There is one backend; a large backend interface or per-route
-mock hierarchy is unnecessary. Keep approval construction in the service composition root and
-preserve the current nil-approval behavior and copied CPU planning configuration.
-
-The dependency direction would be `controllerhttp → controller`, never the reverse. Existing
-`Controller.Handler*` constructors therefore cannot remain as forwarding methods that import the
-new package. Move composition to `cmd/hermes-controller/main.go` and update all repository call
-sites in the same slice. Do not add callback registration solely to conceal an import cycle.
-
-Several route projections currently call private controller helpers. Give them narrow metadata
-operations before extraction; do not export all helpers or move durable owner models wholesale
-into `contracts` to make a file move compile. Managed log/archive streaming must retain exact-owner
-source binding, limits, no-store/trailer behavior, original error provenance and joined shutdown.
-Outbound provider/cancellation transports remain with their existing owners.
-
-**Important test cost:** many current wire tests use `package controller` and private fixtures.
-Importing `controllerhttp` from those tests would create an import cycle. Separate domain/fault
-assertions from wire assertions; use external `controller_test` tests with a test-only fixture
-bridge, or server-package tests built through public synthetic setup. Choose the smaller real
-migration; do not expose production database access or fixture-only runtime flags for tests.
-Existing controller-private fault tests remain beside controller operations.
-
-**Go/no-go:** proceed only when the next representative route family can move without exposing
-SQL, inventing a broad interface or removing fault coverage, and the test migration is explicitly
-included in scope. Otherwise retain transport files in the controller package with explicit
-operation calls. Completing step 2 is valuable even if this package split is never selected.
-
-### 4. Graph/execution separation — retain local seams
+### Graph/execution separation — retain local seams
 
 `acceptReadiness` already updates direct dependents in the caller's transaction. Conversely,
 `readyPackages` combines dependency readiness with owners, retained candidates, managed collection
@@ -260,7 +220,6 @@ These are proposed implementation scopes, not new files created by this analysis
 | Neutral client | Move `internal/agent/client.go` to `internal/controllerclient/client.go`; update client/error references in `internal/agent/agent.go`, `native_recovery.go`, `job_logs.go`, `connected_inputs.go`, `gate.go`, `resource_stop.go` and operator/agent commands. Update affected fixtures under agent/controller, `cmd/` and the staged-workflow example; actual execution imports remain. |
 | Connected operation entry points | Add controller-local connected/submission operation files; adapt `internal/controller/http.go` while preserving its private transaction helpers in `controller.go` and `resource_schedule.go`. Add operation tests and retain wire/fault tests. |
 | Control/read seams | Adapt `control_http.go`, `worker_budget_http.go` and their owning helpers; add controller-local operation methods rather than exposing transactions. Artifact/job-log/managed-projection seams are separate subsequent slices. |
-| Conditional inbound package | Move inbound handler code to `internal/controllerhttp/`, update `cmd/hermes-controller/main.go` and all `Handler*` call sites, and explicitly migrate affected wire tests without weakening controller-private fault coverage. |
 | Authoritative documentation on implementation | Update design §14 and development's repository map for each implemented boundary; retire implemented proposal sections rather than maintain a competing current architecture here. Sequencing of selected work belongs in the implementation plan, not a second task ledger here. |
 
 ## Verification and implementation boundaries
@@ -279,9 +238,8 @@ requirements, not a claim that the existing tests alone prove a new extraction c
 | Efficiency | Existing representative metadata/no-payload-open and transfer/validation responsiveness tests; no new payload scans or long SQL transactions. No claimed latency improvement without measurement. |
 
 Meaningful success is a smaller reasoning surface: operations can be tested without reproducing
-HTTP transaction composition; the neutral client does not import executor facilities; an extracted
-server cannot reach controller-private SQL/store fields. Fewer lines in one directory alone is not
-an acceptance criterion.
+HTTP transaction composition, and the neutral client does not import executor facilities. Fewer
+lines in one directory alone is not an acceptance criterion.
 
 No live/provider test is needed to assess this document. Future source tests are synthetic and do
 not replace installed/live qualification. Builds still write operational `dist/local/` paths and
@@ -292,6 +250,7 @@ resolve the selected tooling workflow before claiming a full future lint gate.
 ## Decision requested
 
 Select the neutral-client move and a bounded connected-operation slice if their maintainability
-benefit is worth the changes. Reassess a separate inbound server package after those slices, using
-actual interface and test-migration experience. Until implementation is selected, current design,
-source layout, runtime authority, deployment procedures and qualification limits are unchanged.
+benefit is worth the changes. Reassess the [separately designed inbound-HTTP extraction](controller-http-extraction-design.md)
+only after sufficient seams exist, using actual interface and test-migration experience; keeping
+transport controller-local is a valid stopping point. Until implementation is selected, current
+design, source layout, runtime authority, deployment procedures and qualification limits are unchanged.
