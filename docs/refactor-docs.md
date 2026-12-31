@@ -13,24 +13,24 @@ Recommended scope:
 1. Resolve status/retention contradictions and clarify the common workflow acceptance barrier.
 2. Complete the existing operator and application references with small, coherent synthetic examples.
 3. Extract the detailed Kaggle adapter design into **one** subsystem-design document linked from `design.md`; retain the adapter overview and shared contracts in design, and the existing operator/Kaggle guides.
-4. Consolidate temporary handoff facts, simplify historical framing/navigation, and check links and examples.
+4. Retire completed change designs, consolidate temporary handoff facts, retain only Hermes-specific project history, and check links and examples.
 
-Do not introduce a documentation site, generator framework, new evidence ledger, release process or broad directory migration. The agreed design-history addendum below is a bounded retrospective, not another current specification or routine change ledger.
+Do not introduce a documentation site, generator framework, new evidence ledger or release process. The agreed project-history addendum below is a bounded Hermes retrospective, not another current specification or routine change ledger.
 
 ## Agreed decisions
 
-### Current design and archived design history
+### Current design and archived Hermes project history
 
 `docs/design.md` will describe the current architecture and behavioral contracts, not design history. Remove superseded proposals, implementation narratives and explanations of how the design evolved from its current-contract sections. Keep known implementation gaps explicit rather than presenting aspirations as delivered behavior or weakening contracts to match defects; qualification remains a separate subject in deployment.
 
-Create a separate retrospective addendum under **`docs/archive/`**, provisionally `docs/archive/design-history.md`, containing:
+Create a separate Hermes project-history addendum under **`docs/archive/`**, provisionally `docs/archive/project-history.md`, containing:
 
 - the original design, to the extent it can be readily reconstructed from the existing documents;
 - a concise list of significant design changes made along the way, with rationale where the existing material supports it.
 
-Use the current checkout's design/proposal/discovery material; do not dig through source-control history to reconstruct an exact original or exhaustive chronology. Label the result as a partial retrospective reconstruction, distinguish supported facts from uncertain ordering or missing rationale, and do not invent dates or decisions. Link existing detailed investigations rather than duplicate their observations. This is the home for design evolution, not a second normative design or an ongoing commit-by-commit changelog.
+Use the current checkout's Hermes design/proposal/discovery material; do not dig through source-control history to reconstruct an exact original or exhaustive chronology. Label the result as a partial retrospective reconstruction, distinguish supported facts from uncertain ordering or missing rationale, and do not invent dates or decisions. Retain or link detailed Hermes investigations only where they add significant evidence. This is the home for Hermes design evolution and significant project history, not a second normative design or an ongoing commit-by-commit changelog.
 
-This decision selects an archive location for the new addendum only; moving the existing historical guides is a separate decision.
+**Perry history is out of scope for this repository, including its archive.** Remove `docs/wp05d-distributed-compute-lessons.md` from the current checkout rather than archive or summarize its incident history here. For mixed material such as distributed-execution discovery, retain only Hermes-specific decisions, trials and evidence; omit Perry incident narratives, study chronology, operational receipts and historical sibling-document dependencies. State any necessary general Hermes requirement directly, without importing the originating application's history. This does not authorize editing sibling repositories or rewriting source-control history.
 
 ### Dedicated Kaggle adapter design
 
@@ -39,6 +39,14 @@ Create a Kaggle adapter design document, provisionally **`docs/kaggle-adapter-de
 - `design.md` retains the adapter's role, architectural relationships and shared execution/ownership/acceptance contracts.
 - The adapter design owns Kaggle-specific lifecycle, state transitions, provider interactions and recovery rules, linking to shared contracts rather than redefining them.
 - `kaggle.md` remains the operator-facing configuration and procedures guide; deployment remains the qualification home.
+
+### Current project docs, working designs and repetition
+
+Keep maintained project guides in `docs/`; `design.md` and the Kaggle adapter design are project documents. Use tracked `docs/archive/` selectively for Hermes-only history and significant evidence. Add ignored `docs/design/` for working proposals, implementation designs and review notes, not required project knowledge. Ignoring a path does not untrack existing files or make it an archive.
+
+Absorb enduring contracts from completed change designs into their subject guides, summarize significant Hermes decisions in project history, then retire the standalone change documents instead of moving every document into permanent storage. This applies to the controller-boundary proposal/extraction documents; preserve any still-current handoff constraint in the main plan before retiring its separate handoff. Do not preserve redirect stubs merely to keep completed change documents in the everyday reading path.
+
+Each subject has one complete normative home. Other guides may repeat short reader-specific summaries and essential warnings; readers should not need to follow a link for every important distinction.
 
 The other recommendations below remain proposals unless explicitly marked agreed.
 
@@ -59,8 +67,8 @@ This was a source/document review only. No project tests, builds, installed comm
 - The distinction between acceptance, delivery, FINAL, quiescence and provider terminal state is valuable. Improve its presentation; do not erase it as repetition.
 - Safety constraints around original identities, unknown effects, exact-owned recovery, resource/attempt accounting and protected capability URLs are substantive contracts.
 - `Justfile`, the documented Go 1.25.5 pin, SQLite dependency and main package map agree with the inspected source. No broad command rename or obsolete-package-map problem was established.
-- Discovery and the WP05-D retrospective contain significant observations, failed trials, limitations and provenance. They are not disposable task journals.
-- The short controller-boundary documents already redirect readers to current subjects. They are a low-priority navigation issue, not the main source of bloat.
+- Significant Hermes observations, failed trials, limitations and provenance should survive selective history consolidation. Perry's WP05-D retrospective does not belong in this repository, even in the archive.
+- Enduring contracts from completed controller-boundary work remain in the current guides; standalone change designs and completed handoffs can retire once their relevant content is absorbed.
 
 ## Findings and proposed corrections
 
@@ -145,7 +153,7 @@ Keep Go declarations and validators as the executable source of truth, but do no
 
 **Evidence.** `deployment.md:18-62` records package counts, output-hash counts, source-gate sequences, owner-reported activation and an outstanding diagnostic build. `development.md:57-82` describes a completed cleanup inventory; `:103-116,239-246` supplies unusually detailed regression-specific assertions. `implementation-plan.md:19-28` and `boundaries-implementation.md:3-6,18-29` separately preserve the boundary source stopping point and normal-output hold.
 
-**Proposal.** Deployment should retain a compact evidence matrix by capability with exact limits, distinguishing source/synthetic, output build, owner-reported activation and independently qualified target behavior. Preserve unique significant observations and their uncertainty; do not collapse different generations into a blanket “passed.” Routine test/package counts and completed review sequences belong in source control, not permanent release narration. Development should retain reproducible workflows, output-role rules and important fixture conventions, not a timeless claim about which ignored files currently exist. The plan owns only genuinely outstanding work/holds. The agreed design-history addendum preserves significant design evolution; it is not a destination for all removed task prose, routine check transcripts or completed release narration.
+**Proposal.** Deployment should retain a compact evidence matrix by capability with exact limits, distinguishing source/synthetic, output build, owner-reported activation and independently qualified target behavior. Preserve unique significant observations and their uncertainty; do not collapse different generations into a blanket “passed.” Routine test/package counts and completed review sequences belong in source control, not permanent release narration. Development should retain reproducible workflows, output-role rules and important fixture conventions, not a timeless claim about which ignored files currently exist. The plan owns only genuinely outstanding work/holds. The agreed Hermes project-history addendum preserves significant design evolution; it is not a destination for Perry history, all removed task prose, routine check transcripts or completed release narration.
 
 ### P3 — Examples need clearer scope and an end-to-end entry point
 
@@ -163,20 +171,20 @@ The staged example's “inherits no controller credentials” claim was checked 
 
 Two boundary proposal/design files are already redirect-like summaries, while a third handoff and the main plan carry the remaining hold. The docs index still gives that completed refactor a dedicated start-here row (`docs/README.md:16-18`).
 
-**Proposal.** Add grouped contents and explicit historical/checkpoint framing to the existing historical files. Preserve dates, failed observations, evidence limitations, licensing cautions and the disclosed authorization overrun; do not rewrite old trials to match current behavior. Keep optional sibling references optional and do not fetch private originals to make the docs self-contained.
+**Agreed direction.** Remove the WP05-D retrospective from the current checkout, not into `docs/archive/`. Condense Hermes-specific discovery and design evolution into project history; selectively retain detailed Hermes evidence under the archive only where useful. Preserve the dates, failed observations, limitations, licensing cautions and disclosed authorization overrun of retained Hermes trials; do not rewrite old trials to match current behavior. Do not carry Perry incident narratives or historical sibling links into the result, and do not fetch private originals to reconstruct them.
 
-Move the one outstanding boundary build constraint into the main plan if it is still current, then retain only short legacy pointers at the old boundary paths where useful. Remove completed-refactor prominence from the main reader journey. Do not prioritize deleting a few small redirects over fixing incomplete references.
+Move the one outstanding boundary build constraint into the main plan if it is still current, absorb enduring contracts, then retire completed boundary change documents rather than retaining them as day-to-day redirects. Update inbound links and agent documentation-ownership instructions in the same slice; removal is not relocation to ignored storage.
 
 ## Proposed documentation ownership
 
-Retain the current flat layout for current subject guides, with `docs/archive/` for the agreed design-history addendum. The agreed Kaggle adapter design adds one current subsystem-design file; the requested review file is temporary proposal material.
+Retain current subject guides in `docs/`, use tracked `docs/archive/` selectively for Hermes-only project history, and ignore `docs/design/` as a working-design area. The agreed Kaggle adapter design adds one current subsystem-design file; the requested review file is temporary proposal material.
 
 | Home | Owns | Should link out rather than repeat |
 |---|---|---|
 | Root `README.md` | Short project entry point | Detailed capability or task history |
 | `docs/README.md` | Audience/task routes and concise scope | Release narratives and completed refactors |
 | `docs/design.md` | Current core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation, internal boundaries and Kaggle adapter overview/relationships | Design history; detailed Kaggle adapter design; command/config recipes; qualification history |
-| **Agreed archive location; provisional filename** `docs/archive/design-history.md` | Partial reconstruction of the original design and significant subsequent changes, using readily available existing material | Current contracts, duplicated investigation records and routine change history |
+| **Agreed archive location; provisional filename** `docs/archive/project-history.md` | Partial reconstruction of Hermes's original design, significant subsequent changes and project history, using readily available existing material | Perry history; current contracts; duplicated investigation records; routine change history |
 | **Agreed split; provisional filename** `docs/kaggle-adapter-design.md` | Kaggle adapter lifecycle, state transitions, provider interactions, detailed recovery and failure-origin rules | Shared core contracts; everyday command syntax; budgets/config examples; live qualification |
 | `docs/operations.md` | Common/native commands, config and bounded recovery procedures | Full application wire schemas and managed protocol internals |
 | `docs/kaggle.md` | Managed configuration, observation and recovery procedures | Full normative implementation contracts and trial narratives |
@@ -185,7 +193,8 @@ Retain the current flat layout for current subject guides, with `docs/archive/` 
 | `docs/deployment.md` | Installation/lifecycle, capability qualification and evidence limits | Temporary engineering task queues and duplicated build instructions |
 | `docs/implementation-plan.md` | Active/proposed tasks, dependencies, blockers and outstanding holds | Completed sequencing and another contract ledger |
 | `docs/why-hermes.md` | Selection rationale | Renewed platform survey or mutable capability ranking |
-| Existing historical guides | Significant investigations, observations and provenance at recorded checkpoints | Current operating instructions |
+| Selectively retained `docs/archive/` evidence | Significant Hermes investigations and observations not adequately captured by the project-history summary | Perry history; current operating instructions; blanket retention of completed task documents |
+| Ignored `docs/design/` | Working proposals, implementation designs and review notes | Required contracts, unique durable project evidence or a substitute archive |
 | `AGENTS.md`, `docs/COORDINATION.md` | Durable agent and coordination rules | Feature task progress |
 | Example READMEs | Example-specific setup and limitations | Another general integration specification |
 
@@ -210,7 +219,7 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 ### 1. Correct interpretation hazards
 
-**Scope:** design/discovery maturity framing, retention wording, common workflow barrier, unambiguous checkpoint labels in deployment, and the agreed retrospective design addendum under `docs/archive/`. Separate design history from current contracts without a source-control-history investigation; defer the broader contract extraction to slice 3.
+**Scope:** design/discovery maturity framing, retention wording, common workflow barrier, unambiguous checkpoint labels in deployment, and the agreed Hermes project-history addendum under `docs/archive/`. Separate design history from current contracts without a source-control-history investigation; exclude Perry history and defer the broader contract extraction to slice 3.
 
 **Acceptance:** `design.md` describes current contracts without design history; the addendum clearly labels its partial reconstruction and significant changes, with gaps left explicit. Current versus deferred behavior is explicit; no guidance demands recreation of removed exports; both adapter modes describe the actual all-unit barrier; source/synthetic/build/activation/target evidence remain distinct. Review against the cited source and existing preservation contracts.
 
@@ -230,15 +239,15 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 ### 4. Consolidate temporary material and check reader journeys
 
-**Scope:** main plan versus boundary handoff, legacy pointer pages, historical contents/checkpoint framing, index cleanup. Keep significant investigations in the existing historical guides and design evolution in the agreed archive addendum, without duplicating either.
+**Scope:** main plan versus boundary handoff, retirement of completed change documents, ignored working-design directory, selective Hermes history consolidation and index/agent-instruction cleanup. Remove the WP05-D retrospective and Perry-specific historical material from the current checkout, not into the archive or ignored storage.
 
-**Acceptance:** no duplicate active build hold or completed source queue; old useful anchors remain navigable; dated Dagu/Perry/slot-recycling statements are unmistakably historical. Finish or remove this proposal after selected work is integrated rather than maintaining it as a parallel design.
+**Acceptance:** no duplicate active build hold, completed source queue or standalone completed change designs in the everyday docs; enduring Hermes contracts and significant evidence have an explicit home. Retained history is Hermes-specific, with no Perry incident chronology or required historical sibling-document links. Update links after retirement, rather than preserving references to removed documents. Adding the ignore rule must not silently untrack required project docs. Finish or remove this proposal after selected work is integrated rather than maintaining it as a parallel design.
 
 ## Verification and completion criteria
 
 Use proportional documentation validation, not a new deployment exercise:
 
-- Recheck all in-repository Markdown links and heading anchors after moves, including links in root instructions and example READMEs. Preserve compatibility pointers where needed. Optional out-of-repository references must be clearly labelled, not silently treated as required or verified.
+- Recheck all in-repository Markdown links and heading anchors after moves/removals, including links in root instructions and example READMEs. Update links to retired change documents and the removed WP05-D retrospective; do not retain empty historical stubs solely for link compatibility. Remaining legitimate current integration references must be distinguished from out-of-scope sibling-project history and never presented as verified or required historical context.
 - Compare command spelling, flag placement, defaults, mode restrictions and configuration tables to the actual CLI/parser source. Preserve exact required/omitted/null distinctions and existing request replay behavior.
 - Validate complete synthetic JSON/protocol examples against current types and validators; label fragments as fragments. Do not insert secrets, real capability paths, private checkpoints or live account configuration.
 - Walk five reading paths from the index: contributor build/test; first native setup; application/validator integration; managed standing setup and observation; exact-original recovery/planned controller handoff. These are documentation walkthroughs, not instructions to execute their mutations.
