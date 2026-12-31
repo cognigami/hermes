@@ -1,0 +1,223 @@
+# Documentation review and refactoring proposal
+
+**Status: proposal only.** This review changes no operating procedure, capability, qualification claim or execution authority. Implement the selected documentation work separately; do not treat this file as another current contract or operational handoff.
+
+## Recommendation
+
+Keep the existing audience-based documentation structure. It is fundamentally sound, and many recent changes **have** reached the guides: native clock omission, full-ledger admission, managed handoff, retained-spool recovery, collection scheduling, terminal/failure/memory views, standing interrupted retry, archive retrieval and controller HTTP/client boundaries.
+
+The problem is not wholesale neglect. It is accumulated layers: current contracts mixed with original proposals, repeated release/handoff narratives, incomplete first-use references, and dense paragraphs that make important distinctions difficult to retrieve. Fix concrete contradictions and missing interfaces first; then reorganize without changing behavior.
+
+Recommended scope:
+
+1. Resolve status/retention contradictions and clarify the common workflow acceptance barrier.
+2. Complete the existing operator and application references with small, coherent synthetic examples.
+3. Extract the detailed managed-execution contract from the oversized design into **one** focused contract document; retain the existing operator/Kaggle guides.
+4. Consolidate temporary handoff facts, simplify historical framing/navigation, and check links and examples.
+
+Do not introduce a documentation site, generator framework, new evidence ledger, release process or broad directory migration.
+
+## Review scope and evidence
+
+Reviewed the root README and agent instructions, all 15 existing files in `docs/`, both example READMEs, and relevant command, contract, workflow, transport and configuration source. Historical documents were reviewed for status framing, navigation and preservation, not as instructions to repeat their experiments. Source comparisons concentrated on interfaces a reader must actually configure or implement.
+
+The pre-proposal inventory is about **65,855 whitespace-delimited words in `docs/`**. `design.md` alone contains 24,082 words across 1,464 lines; discovery contains 16,707 words across 1,279 lines. Long single-line paragraphs make line counts understate reading cost. These measurements identify concentration, not a target word budget.
+
+A lightweight static check found **no missing repository-relative Markdown destinations or heading anchors** among 195 in-repository relative links across the 19 existing Markdown files. Another 22 relative links lead outside Hermes to optional Perry references; those destinations were not opened or verified. The check handled inline links and GitHub-style heading slugs, not every possible Markdown construct or rendered-site behavior.
+
+This was a source/document review only. No project tests, builds, installed commands, services, provider calls, credentials, retained operational roots or research data were used. No current binary activation or account qualification was established. Source citations below use pre-proposal line numbers and are review pointers, not permanent API identifiers.
+
+## What should remain
+
+- The root README is already a concise pointer, and `docs/README.md` routes readers by task. Keep both.
+- Operations, Kaggle configuration/recovery, application integration, development and deployment have useful, distinct audiences. Preserve their existing paths.
+- The distinction between acceptance, delivery, FINAL, quiescence and provider terminal state is valuable. Improve its presentation; do not erase it as repetition.
+- Safety constraints around original identities, unknown effects, exact-owned recovery, resource/attempt accounting and protected capability URLs are substantive contracts.
+- `Justfile`, the documented Go 1.25.5 pin, SQLite dependency and main package map agree with the inspected source. No broad command rename or obsolete-package-map problem was established.
+- Discovery and the WP05-D retrospective contain significant observations, failed trials, limitations and provenance. They are not disposable task journals.
+- The short controller-boundary documents already redirect readers to current subjects. They are a low-priority navigation issue, not the main source of bloat.
+
+## Findings and proposed corrections
+
+Priorities are documentation priorities: **P1** risks a wrong operational/integration interpretation; **P2** materially obstructs understanding or setup; **P3** is maintenance/navigation cleanup. They are not claims of a live incident.
+
+### P1 — Current versus proposed behavior is not consistently identified
+
+**Evidence.** `docs/README.md:31-40` makes design the home of current contracts, and `design.md:1206-1311` describes implemented HTTP/client/operation seams. But `design.md:1-3` calls itself a first-release design and explicitly says it specifies intended behavior, “not implemented capabilities.” Sections 4 and 16 still direct implementers to select the SQLite driver/toolchain (`design.md:112,1420-1431`), although `go.mod:3,16` and `development.md:7,118` already pin them. The scheduler discusses GPU placement (`design.md:251-253`) while GPU execution is explicitly deferred later.
+
+The discovery opening still calls design a proposal “for review” (`distributed-execution-discovery.md:5`), despite later implementation and qualification material. Deployment also mixes feature readiness at different checkpoints: `deployment.md:103-119` describes observation/collection changes as awaiting activation, while `:123-129` records a subsequent canonical native build for the assembled source. These may describe different generations, but the reader must reconstruct that distinction.
+
+**Consequence.** Readers cannot reliably tell whether a paragraph is a requirement, current source behavior, an installed-image statement or a future capability. Blanket replacement with “implemented” would be equally misleading.
+
+**Proposal.** Reframe design as the current architecture/behavioral contract, explicitly distinguishing implemented behavior from named deferred proposals. Replace completed selection instructions with settled decisions and source pointers. Keep actual qualification in deployment and temporary build holds in the plan. Review maturity claims paragraph by paragraph; neither source review nor a passing build becomes live qualification. Historical openings should link to current subjects without rewriting what was known at each trial.
+
+### P1 — Binary/evidence retention guidance conflicts
+
+**Evidence.** `deployment.md:72` says historical packages/staged trials are immutable evidence snapshots and commands “Preserve them.” In contrast, `development.md:57-82` records approved removal of old package/trial/check exports, and `design.md:1385-1392` permits explicitly scoped retirement of unused outputs without retaining duplicate binaries. Discovery already clarifies that historical bundle paths do not impose ongoing binary retention (`distributed-execution-discovery.md:1064-1071`).
+
+**Consequence.** A conscientious reader can infer either mandatory retention of removed exports or permission to overwrite historical evidence. Neither is the intended distinction.
+
+**Proposal.** Keep development as the home of generated-output roles and approved cleanup boundaries. Deployment should link there and distinguish:
+
+- immutable **issued artifact identities** and live/recoverable dependencies, which remain protected;
+- retained qualification observations/state, which must not be rewritten;
+- unused local exports, removable only under explicit scoped approval.
+
+Do not infer disuse from age, filenames or ignored status. Do not recreate deleted exports, delete state, or create frozen binary copies as part of this documentation refactor.
+
+### P1 — Ordinary workflow continuation omits its common all-unit barrier
+
+**Evidence.** `application-contracts.md:135-147` describes the ordinary designated-decision interface, then introduces “after every current-stage unit is accepted” in the reference/carry subsection. `examples/staged-workflow/README.md:7-12` likewise focuses on the decision file. However, `workflowSnapshotFor` counts **all** unaccepted stage units before constructing either adapter input (`internal/controller/workflow.go:205-217`).
+
+**Consequence.** An integrator may expect an accepted stop/continue decision to invoke the adapter while another stage member is still unaccepted. The ordinary mode does not provide that early decision path.
+
+**Proposal.** State the shared barrier before either mode: every current-stage unit needs canonical acceptance; then the adapter receives the designated decision and/or accepted references. Explain that execution quiescence is a separate boundary. Explicitly label the staged executable as a designated-decision example, not a reference/carry implementation. This corrects expectations without changing workflow behavior.
+
+### P2 — Initial operator configuration still requires reading Go types
+
+**Evidence.** The start sequence requires policy and submission files (`operations.md:21-45`) but does not show a complete first-use shape. Policy startup decodes a bare `ResourcePolicy` (`cmd/hermes-controller/main.go:97-105`), whereas `hermes resource-policy FILE` decodes a `PolicyRequest` (`cmd/hermes/unit_ops.go:80-99`). The two structures differ (`internal/contracts/resources.go:64-75,157-162`). Repair has an example, but validation retry has only a prose summary (`operations.md:105-143`); its exact fields and 0-or-1 grant bound are in `internal/contracts/unit_ops.go:83-99,128-134`.
+
+**Proposal.** Extend the existing operations reference with:
+
+- paired startup-policy and revision-checked policy-update examples, visibly different envelopes;
+- a complete minimal submission linked to the application record reference;
+- a complete `validation-retry` request, including exact candidate binding and the separate validator-attempt meaning;
+- compact request/output/replay notes for control and lost-spool resolution, with links to the existing strict recovery procedures.
+
+Reuse supplied synthetic identities and actual parser rules. Mark non-runnable placeholders and illustrative budgets explicitly; do not invent production allowances. Separate setup, observation and authorized mutation instead of presenting them as one executable script.
+
+### P2 — Kaggle configuration is detailed but not a complete configuration reference
+
+**Evidence.** `kaggle.md:27-35` names `contracts.KaggleCPUProfile` without enumerating its nested object or exact supported target. The source requires `goarch:"amd64"`, `isa_baseline:"v1"`, revision, 4000 milliCPU and positive memory/spool (`internal/contracts/kaggle_cpu.go:13-21,58-66`). The service example explicitly omits required bootstrap (`kaggle.md:159-200`), leaving readers to assemble several distant sections. `cpuServiceRead` requires absolute service/CA/authorization paths (`cmd/hermes-controller/cpu_managed.go:118-124,154-155,189-199,283-294`), but the reference does not state that requirement together. Diagnostics refers to a producer flag without spelling it (`kaggle.md:321-327`); it is `finite-run --memory-diagnostics-version 1` (`cmd/hermes-agent/finite.go:50`).
+
+**Proposal.** In `kaggle.md`, add a complete planning/profile reference and a coherent service skeleton with all required nested objects. Include a compact mode table for owner/request/standing, supplied/automatic input, recovery-only, bounded/omitted clocks and diagnostics. Group defaults, required omissions, absolute paths and exact target restrictions beside the relevant fields. Give standing templating its own clear example rather than requiring readers to mutate the single-plan fragment mentally.
+
+Keep secrets as placeholders and artifact values explicitly operator-supplied. An internally consistent synthetic example is not a valid live configuration or account approval. Preserve all exact-source, recovery-only and no-replay constraints.
+
+### P2 — Application contracts explain meaning better than wire shape
+
+**Evidence.** `application-contracts.md:18-47` describes core records and protocol sequencing, but has no complete unit/package/candidate/message transcript. The actual wire fields are in `internal/contracts/contracts.go:118-141,203-243,269-305`. Reference/carry is described in more detail than the baseline adapter envelope: settings “retain their meanings” (`application-contracts.md:149-152`) without a preceding complete ordinary adapter input/output reference. Those records are defined in `internal/contracts/workflow.go:77-92,190-207`.
+
+**Proposal.** Add, to this guide rather than a competing schema document:
+
+- field tables for application-authored records and the assignment fields applications consume;
+- one exact NDJSON ready/execute/result/published/finish exchange;
+- candidate and validator-verdict examples, including trusted assignment context;
+- ordinary adapter input, prescribed-stop output and successor output before reference/carry extensions;
+- omission/null/empty-array rules, bounds and identity/digest guidance next to examples.
+
+Keep Go declarations and validators as the executable source of truth, but do not require a Python/C++ author to infer the public interface from them. Explain that `Digest` is concrete Go JSON hashing, not cross-language canonical JSON. Do not expand supported integration into embedding internal controller APIs.
+
+### P2 — Architecture, procedures and qualification repeatedly share the same paragraphs
+
+**Evidence.** Detailed native clock rules appear in design §§7/11, operations and application contracts. Managed handoff appears in design §12, Kaggle, operations and deployment. Memory/retry material appears in design §§7/12, Kaggle, application contracts and deployment. The design's §12 spans roughly `design.md:592-1172`, including protocol origins, private checkpoints, operational commands, qualification narratives and provider details. The PUT error-origin material alone occupies a substantial block (`design.md:957-1068`), with related detail in Kaggle and deployment.
+
+**Consequence.** The same change requires multiple narrative updates. Important invariants are buried in implementation/error-tree prose, and operators encounter design internals before they can choose the correct recovery path.
+
+**Proposal.** Assign one full normative home per subject; other guides retain short audience-specific consequences and links. Extract detailed managed-execution contracts as described below. Within operator procedures use ordered steps and explicit preconditions, result meaning, replay behavior and failure/unknown outcomes. Preserve local warnings where misuse has a concrete consequence; do not remove every repeated safety sentence mechanically.
+
+### P2 — Qualification and contributor guides contain expiring handoff detail
+
+**Evidence.** `deployment.md:18-62` records package counts, output-hash counts, source-gate sequences, owner-reported activation and an outstanding diagnostic build. `development.md:57-82` describes a completed cleanup inventory; `:103-116,239-246` supplies unusually detailed regression-specific assertions. `implementation-plan.md:19-28` and `boundaries-implementation.md:3-6,18-29` separately preserve the boundary source stopping point and normal-output hold.
+
+**Proposal.** Deployment should retain a compact evidence matrix by capability with exact limits, distinguishing source/synthetic, output build, owner-reported activation and independently qualified target behavior. Preserve unique significant observations and their uncertainty; do not collapse different generations into a blanket “passed.” Routine test/package counts and completed review sequences belong in source control, not permanent release narration. Development should retain reproducible workflows, output-role rules and important fixture conventions, not a timeless claim about which ignored files currently exist. The plan owns only genuinely outstanding work/holds. Do not move all removed prose into a new archive.
+
+### P3 — Examples need clearer scope and an end-to-end entry point
+
+**Evidence.** The Python README correctly limits qualification, but wrapper-specific IDs and the fixture validator's dependency on its sibling `input.csv` remain in source (`examples/python-study/agent_adapter.py:31-47`; `agent_validator.py:10-32`). The staged example describes approval but supplies no build/configuration walkthrough (`examples/staged-workflow/README.md:20-24`); the normal build covers `./cmd/...`, not that example (`Justfile:4-6`). The Python workflow requires `uv` (`Justfile:43-45`); the development introduction names Go/just, with `uv` only implicit in the later recipe description.
+
+**Proposal.** Keep both examples small. State fixture-only IDs/dependencies and designated-decision limitations, link to the authoritative wire reference, and document the staged example's separate build/approval/registration path through the supported development workflow. Include `uv` as an optional prerequisite for the Python check and Darwin-specific integration limits. Do not imply that the local example is a complete Kaggle launcher, arbitrary application validator or reference/carry tutorial.
+
+**Separate source follow-up, not a prose-only fix:** the Python README promises input/output cannot be the same file (`:71-75`), but `study.py:60-64` compares resolved pathnames. Distinct hard links can name the same file and pass that check. This is a static edge-case finding, not a reproduced failure. If that guarantee is retained, select a small source/test correction separately; do not silently certify it by rewriting documentation.
+
+The staged example's “inherits no controller credentials” claim was checked through `runClaimedLeaf`: `internal/controller/claimed_leaf.go:19-28` replaces the environment with an allowlist and thread hints. No environment-inheritance defect was established.
+
+### P3 — Historical framing/navigation and temporary boundary pages can be simpler
+
+**Evidence.** Discovery's title/opening describe a Dask baseline, but the document now includes Dagu trials, Kaggle qualifications and December transport investigations. “Evaluate Dagu directly” and “tomorrow” survive in dated proposals (`distributed-execution-discovery.md:262-282`); §23 records slot recycling as unsupported at that checkpoint (`:1178-1183`), while standing logical turnover is now implemented; real-account successive-session turnover remains unqualified. Neither historical guide has a local contents map. The retrospective sometimes calls dated Perry behavior “current” (`wp05d-distributed-compute-lessons.md:95-106`).
+
+Two boundary proposal/design files are already redirect-like summaries, while a third handoff and the main plan carry the remaining hold. The docs index still gives that completed refactor a dedicated start-here row (`docs/README.md:16-18`).
+
+**Proposal.** Add grouped contents and explicit historical/checkpoint framing to the existing historical files. Preserve dates, failed observations, evidence limitations, licensing cautions and the disclosed authorization overrun; do not rewrite old trials to match current behavior. Keep optional sibling references optional and do not fetch private originals to make the docs self-contained.
+
+Move the one outstanding boundary build constraint into the main plan if it is still current, then retain only short legacy pointers at the old boundary paths where useful. Remove completed-refactor prominence from the main reader journey. Do not prioritize deleting a few small redirects over fixing incomplete references.
+
+## Proposed documentation ownership
+
+Retain the current flat layout. Only one new subject file is proposed; the requested review file is temporary proposal material.
+
+| Home | Owns | Should link out rather than repeat |
+|---|---|---|
+| Root `README.md` | Short project entry point | Detailed capability or task history |
+| `docs/README.md` | Audience/task routes and concise scope | Release narratives and completed refactors |
+| `docs/design.md` | Core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation and internal boundaries | Detailed managed-provider state machine; command/config recipes; qualification history |
+| **Proposed** `docs/managed-execution.md` | Detailed managed CPU ownership/slot/member/collection/input/source contracts and failure-origin rules | Everyday command syntax, budgets/config examples, live qualification |
+| `docs/operations.md` | Common/native commands, config and bounded recovery procedures | Full application wire schemas and managed protocol internals |
+| `docs/kaggle.md` | Managed configuration, observation and recovery procedures | Full normative implementation contracts and trial narratives |
+| `docs/application-contracts.md` | Versioned application records, executable/validator/adapter integration and examples | Controller internals, operational incident analysis |
+| `docs/development.md` | Contributor setup, repository/test map, canonical workflows and output-role/preservation rules | Current live inventory and completed gate transcripts |
+| `docs/deployment.md` | Installation/lifecycle, capability qualification and evidence limits | Temporary engineering task queues and duplicated build instructions |
+| `docs/implementation-plan.md` | Active/proposed tasks, dependencies, blockers and outstanding holds | Completed sequencing and another contract ledger |
+| `docs/why-hermes.md` | Selection rationale | Renewed platform survey or mutable capability ranking |
+| Existing historical guides | Significant investigations, observations and provenance at recorded checkpoints | Current operating instructions |
+| `AGENTS.md`, `docs/COORDINATION.md` | Durable agent and coordination rules | Feature task progress |
+| Example READMEs | Example-specific setup and limitations | Another general integration specification |
+
+### Bound the managed-contract extraction
+
+Move the managed portion of design §12, plus its managed-specific retry/overlap/clock details from §§7/9/11, to the proposed contract home. Keep shared finite exchange, native lifetimes, first-valid acceptance and general ownership invariants in design. The new file should organize **existing** behavior around:
+
+1. identities and independent state dimensions: managed owner, logical execution slot, member ownership, delivery and acceptance;
+2. seal/stage/submit/observe/collect/close transitions, including ambiguous effects;
+3. input checkpoints/readiness and immutable prepared-source binding;
+4. collection progress, scheduling and exact terminal/refusal/pre-submit release;
+5. retry/overlap branches and their separate proof/allowance requirements;
+6. handoff/administration fences, diagnostics/log/archive boundaries and error-origin rules.
+
+Use a state/evidence table to distinguish slot release, member release, attempt refund and acceptance. It must not imply a single linear state machine settles all four.
+
+Move normative text, do not copy it. Keep old heavily linked headings as short navigation anchors when needed, and update links to point directly to the new home. Update `AGENTS.md` and the index in the same slice so the new ownership is explicit. If the extraction cannot produce a clear single owner without duplicating the common contracts, stop after the first two slices below and revise its scope; splitting files is not an end in itself.
+
+## Implementation sequence
+
+This is proposed sequencing, not permission to operate Hermes. Each slice should be reviewable independently and leave one authoritative home per subject.
+
+### 1. Correct interpretation hazards
+
+**Scope:** design/discovery maturity framing, retention wording, common workflow barrier, and unambiguous checkpoint labels in deployment. No large moves.
+
+**Acceptance:** current versus deferred behavior is explicit; no guidance demands recreation of removed exports; both adapter modes describe the actual all-unit barrier; source/synthetic/build/activation/target evidence remain distinct. Review against the cited source and existing preservation contracts.
+
+### 2. Complete first-use references
+
+**Scope:** operations policy/submission/retry requests; Kaggle planning/profile/service shapes; application records/protocol/adapter transcripts; example prerequisites and limitations. Keep each reference in its existing home.
+
+**Acceptance:** a reader can identify every required file, field and omission from the guides without mining Go structs. Validate exact synthetic examples with the real strict decoders/validators where possible. File-backed loaders may use isolated supplied-synthetic fixtures, never live roots or credentials. Content/JSON syntax checks alone must not be described as semantic or deployment validation. Any helper/test addition uses documented workflows and needs its own explicit scope; do not invent operational commands.
+
+### 3. Extract and simplify current contracts
+
+**Dependency:** slices 1–2 establish meaning and reference ownership before moving text.
+
+**Scope:** the single managed-contract extraction, local contents/navigation, redundant full-contract paragraphs, concise qualification matrix and contributor-guide cleanup. Preserve common design invariants and source/qualification distinctions.
+
+**Acceptance:** every moved substantive rule has one named destination; original clock forms, pins, unknown-effect handling, refund/accounting and first-valid semantics are unchanged. Reader-facing links go directly to owners. Have one read-only reviewer check these cross-document invariants rather than assembling a panel for formatting.
+
+### 4. Consolidate temporary material and check reader journeys
+
+**Scope:** main plan versus boundary handoff, legacy pointer pages, historical contents/checkpoint framing, index cleanup. Retain significant history in the existing historical homes only.
+
+**Acceptance:** no duplicate active build hold or completed source queue; old useful anchors remain navigable; dated Dagu/Perry/slot-recycling statements are unmistakably historical. Finish or remove this proposal after selected work is integrated rather than maintaining it as a parallel design.
+
+## Verification and completion criteria
+
+Use proportional documentation validation, not a new deployment exercise:
+
+- Recheck all in-repository Markdown links and heading anchors after moves, including links in root instructions and example READMEs. Preserve compatibility pointers where needed. Optional out-of-repository references must be clearly labelled, not silently treated as required or verified.
+- Compare command spelling, flag placement, defaults, mode restrictions and configuration tables to the actual CLI/parser source. Preserve exact required/omitted/null distinctions and existing request replay behavior.
+- Validate complete synthetic JSON/protocol examples against current types and validators; label fragments as fragments. Do not insert secrets, real capability paths, private checkpoints or live account configuration.
+- Walk five reading paths from the index: contributor build/test; first native setup; application/validator integration; managed standing setup and observation; exact-original recovery/planned controller handoff. These are documentation walkthroughs, not instructions to execute their mutations.
+- Check every capability/qualification statement for an evidence category and limit. Preserve owner-reported versus independently checked observations and unresolved historical causality. No new real-account/host/LAN/enforcement qualification is part of this change.
+- Check that status, FINAL, acceptance, process exit, provider terminal, capacity release and attempt refund remain distinct. Neither logs nor advisory action markers may become authority.
+- Do not run build/lint/test merely to approve prose or replace normal binaries. If an example/source correction is separately selected, run its documented source gates within the authorized development scope; source tests still do not qualify installed images.
+
+Completion means readers can find the right procedure/reference, construct supported synthetic inputs, understand the actual evidence boundary, and identify the authoritative contract without reconciling several near-duplicates. It does **not** require a smaller file count, a target word count, a new site, or renewed operational access.
