@@ -15,7 +15,22 @@ Recommended scope:
 3. Extract the detailed managed-execution contract from the oversized design into **one** focused contract document; retain the existing operator/Kaggle guides.
 4. Consolidate temporary handoff facts, simplify historical framing/navigation, and check links and examples.
 
-Do not introduce a documentation site, generator framework, new evidence ledger, release process or broad directory migration.
+Do not introduce a documentation site, generator framework, new evidence ledger, release process or broad directory migration. The agreed design-history addendum below is a bounded retrospective, not another current specification or routine change ledger.
+
+## Agreed decisions
+
+### Current design and archived design history
+
+`docs/design.md` will describe the current architecture and behavioral contracts, not design history. Remove superseded proposals, implementation narratives and explanations of how the design evolved from its current-contract sections. Keep known implementation gaps explicit rather than presenting aspirations as delivered behavior or weakening contracts to match defects; qualification remains a separate subject in deployment.
+
+Create a separate retrospective addendum under **`docs/archive/`**, provisionally `docs/archive/design-history.md`, containing:
+
+- the original design, to the extent it can be readily reconstructed from the existing documents;
+- a concise list of significant design changes made along the way, with rationale where the existing material supports it.
+
+Use the current checkout's design/proposal/discovery material; do not dig through source-control history to reconstruct an exact original or exhaustive chronology. Label the result as a partial retrospective reconstruction, distinguish supported facts from uncertain ordering or missing rationale, and do not invent dates or decisions. Link existing detailed investigations rather than duplicate their observations. This is the home for design evolution, not a second normative design or an ongoing commit-by-commit changelog.
+
+This decision selects an archive location for the new addendum only; moving the existing historical guides is a separate decision. The remaining structural recommendations below, including the managed-contract extraction, are still proposals.
 
 ## Review scope and evidence
 
@@ -49,7 +64,7 @@ The discovery opening still calls design a proposal “for review” (`distribut
 
 **Consequence.** Readers cannot reliably tell whether a paragraph is a requirement, current source behavior, an installed-image statement or a future capability. Blanket replacement with “implemented” would be equally misleading.
 
-**Proposal.** Reframe design as the current architecture/behavioral contract, explicitly distinguishing implemented behavior from named deferred proposals. Replace completed selection instructions with settled decisions and source pointers. Keep actual qualification in deployment and temporary build holds in the plan. Review maturity claims paragraph by paragraph; neither source review nor a passing build becomes live qualification. Historical openings should link to current subjects without rewriting what was known at each trial.
+**Agreed direction.** Reframe design as the current architecture/behavioral contract, without design history. Replace completed selection instructions with settled decisions and source pointers; preserve the readily reconstructable original design and significant evolution in the separate `docs/archive/` addendum described above. Keep actual qualification in deployment and temporary build holds/proposed work in the plan. Review maturity claims paragraph by paragraph; neither source review nor a passing build becomes live qualification. Historical openings should link to current subjects without rewriting what was known at each trial.
 
 ### P1 — Binary/evidence retention guidance conflicts
 
@@ -120,7 +135,7 @@ Keep Go declarations and validators as the executable source of truth, but do no
 
 **Evidence.** `deployment.md:18-62` records package counts, output-hash counts, source-gate sequences, owner-reported activation and an outstanding diagnostic build. `development.md:57-82` describes a completed cleanup inventory; `:103-116,239-246` supplies unusually detailed regression-specific assertions. `implementation-plan.md:19-28` and `boundaries-implementation.md:3-6,18-29` separately preserve the boundary source stopping point and normal-output hold.
 
-**Proposal.** Deployment should retain a compact evidence matrix by capability with exact limits, distinguishing source/synthetic, output build, owner-reported activation and independently qualified target behavior. Preserve unique significant observations and their uncertainty; do not collapse different generations into a blanket “passed.” Routine test/package counts and completed review sequences belong in source control, not permanent release narration. Development should retain reproducible workflows, output-role rules and important fixture conventions, not a timeless claim about which ignored files currently exist. The plan owns only genuinely outstanding work/holds. Do not move all removed prose into a new archive.
+**Proposal.** Deployment should retain a compact evidence matrix by capability with exact limits, distinguishing source/synthetic, output build, owner-reported activation and independently qualified target behavior. Preserve unique significant observations and their uncertainty; do not collapse different generations into a blanket “passed.” Routine test/package counts and completed review sequences belong in source control, not permanent release narration. Development should retain reproducible workflows, output-role rules and important fixture conventions, not a timeless claim about which ignored files currently exist. The plan owns only genuinely outstanding work/holds. The agreed design-history addendum preserves significant design evolution; it is not a destination for all removed task prose, routine check transcripts or completed release narration.
 
 ### P3 — Examples need clearer scope and an end-to-end entry point
 
@@ -144,13 +159,14 @@ Move the one outstanding boundary build constraint into the main plan if it is s
 
 ## Proposed documentation ownership
 
-Retain the current flat layout. Only one new subject file is proposed; the requested review file is temporary proposal material.
+Retain the current flat layout for current subject guides, with `docs/archive/` for the agreed design-history addendum. One new current subject file is still proposed; the requested review file is temporary proposal material.
 
 | Home | Owns | Should link out rather than repeat |
 |---|---|---|
 | Root `README.md` | Short project entry point | Detailed capability or task history |
 | `docs/README.md` | Audience/task routes and concise scope | Release narratives and completed refactors |
-| `docs/design.md` | Core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation and internal boundaries | Detailed managed-provider state machine; command/config recipes; qualification history |
+| `docs/design.md` | Current core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation and internal boundaries | Design history; detailed managed-provider state machine; command/config recipes; qualification history |
+| **Agreed archive location; provisional filename** `docs/archive/design-history.md` | Partial reconstruction of the original design and significant subsequent changes, using readily available existing material | Current contracts, duplicated investigation records and routine change history |
 | **Proposed** `docs/managed-execution.md` | Detailed managed CPU ownership/slot/member/collection/input/source contracts and failure-origin rules | Everyday command syntax, budgets/config examples, live qualification |
 | `docs/operations.md` | Common/native commands, config and bounded recovery procedures | Full application wire schemas and managed protocol internals |
 | `docs/kaggle.md` | Managed configuration, observation and recovery procedures | Full normative implementation contracts and trial narratives |
@@ -184,9 +200,9 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 ### 1. Correct interpretation hazards
 
-**Scope:** design/discovery maturity framing, retention wording, common workflow barrier, and unambiguous checkpoint labels in deployment. No large moves.
+**Scope:** design/discovery maturity framing, retention wording, common workflow barrier, unambiguous checkpoint labels in deployment, and the agreed retrospective design addendum under `docs/archive/`. Separate design history from current contracts without a source-control-history investigation; defer the broader contract extraction to slice 3.
 
-**Acceptance:** current versus deferred behavior is explicit; no guidance demands recreation of removed exports; both adapter modes describe the actual all-unit barrier; source/synthetic/build/activation/target evidence remain distinct. Review against the cited source and existing preservation contracts.
+**Acceptance:** `design.md` describes current contracts without design history; the addendum clearly labels its partial reconstruction and significant changes, with gaps left explicit. Current versus deferred behavior is explicit; no guidance demands recreation of removed exports; both adapter modes describe the actual all-unit barrier; source/synthetic/build/activation/target evidence remain distinct. Review against the cited source and existing preservation contracts.
 
 ### 2. Complete first-use references
 
@@ -204,7 +220,7 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 ### 4. Consolidate temporary material and check reader journeys
 
-**Scope:** main plan versus boundary handoff, legacy pointer pages, historical contents/checkpoint framing, index cleanup. Retain significant history in the existing historical homes only.
+**Scope:** main plan versus boundary handoff, legacy pointer pages, historical contents/checkpoint framing, index cleanup. Keep significant investigations in the existing historical guides and design evolution in the agreed archive addendum, without duplicating either.
 
 **Acceptance:** no duplicate active build hold or completed source queue; old useful anchors remain navigable; dated Dagu/Perry/slot-recycling statements are unmistakably historical. Finish or remove this proposal after selected work is integrated rather than maintaining it as a parallel design.
 
