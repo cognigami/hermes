@@ -11,7 +11,7 @@ The problem is not wholesale neglect. It is accumulated layers: current contract
 Recommended scope:
 
 1. Resolve status/retention contradictions and clarify the common workflow acceptance barrier.
-2. Complete the existing operator and application references with small, coherent synthetic examples.
+2. Add a supported command/configuration reference, complete the application interface reference, and give procedural guides small, coherent synthetic examples that link to those references.
 3. Extract the detailed Kaggle adapter design into **one** subsystem-design document linked from `design.md`; retain the adapter overview and shared contracts in design, and the existing operator/Kaggle guides.
 4. Separate installation and Getting Started, put tested/not-tested coverage in the root README, retire tracked engineering-status/handoff documents and completed change designs, retain only Hermes-specific project history, and check links and examples.
 
@@ -56,6 +56,14 @@ Each subject has one complete normative home. Other guides may repeat short read
 - **Engineering status does not belong in the tracked repository.** Retire `docs/implementation-plan.md` and standalone status/handoff documents, including their active build/review/gate narratives. Do not move that status into README, project history, another tracked plan or agent instructions. Use operator coordination and local/ignored working notes as needed; removing prose does not release actual operational holds.
 
 Split the useful content of `docs/deployment.md` into Installation, the README coverage table, existing operational procedures and selective Hermes trial evidence, then retire the mixed deployment guide. Update the docs index, `AGENTS.md` and coordination guidance so they no longer require a tracked status ledger. This requested refactoring proposal is temporary discussion material, not an exception permitting an ongoing engineering-status document; remove it when its selected work is integrated.
+
+### Precise reference guide backed by small examples
+
+Add **`docs/reference.md`**, organized by supported command and configuration object. It owns command syntax and flags; configuration field types, required/optional status, defaults, allowed values and bounds; units and path requirements; applicable execution modes; restart requirements and effects on already-issued work; and operator request formats/replay semantics where relevant. Document the actual public parser/operation contract rather than infer missing defaults or permissions.
+
+Getting Started is a small runnable native introduction; operations and Kaggle are task-oriented procedures with coherent examples, essential warnings and links to the precise reference. They do not maintain competing exhaustive parameter lists. `docs/application-contracts.md` remains the reference for the versioned records and executable/validator/adapter protocols application authors actually produce or consume, with complete examples and concise field tables. Do not duplicate that wire reference in the command/configuration guide.
+
+Examples must distinguish reusable integration patterns from fixture-only IDs, data and validation assumptions. Keep the first walkthrough independent of Kaggle credentials or live studies; link continuation, recovery and managed execution rather than require them all upfront. Document supported external interfaces, not every internal Go type, private controller operation or library API. Start with a manually maintained scoped guide, not a new documentation generator or framework; maintain it alongside interface changes.
 
 The other recommendations below remain proposals unless explicitly marked agreed.
 
@@ -119,12 +127,7 @@ Do not infer disuse from age, filenames or ignored status. Do not recreate delet
 
 **Evidence.** The start sequence requires policy and submission files (`operations.md:21-45`) but does not show a complete first-use shape. Policy startup decodes a bare `ResourcePolicy` (`cmd/hermes-controller/main.go:97-105`), whereas `hermes resource-policy FILE` decodes a `PolicyRequest` (`cmd/hermes/unit_ops.go:80-99`). The two structures differ (`internal/contracts/resources.go:64-75,157-162`). Repair has an example, but validation retry has only a prose summary (`operations.md:105-143`); its exact fields and 0-or-1 grant bound are in `internal/contracts/unit_ops.go:83-99,128-134`.
 
-**Proposal.** Extend the existing operations reference with:
-
-- paired startup-policy and revision-checked policy-update examples, visibly different envelopes;
-- a complete minimal submission linked to the application record reference;
-- a complete `validation-retry` request, including exact candidate binding and the separate validator-attempt meaning;
-- compact request/output/replay notes for control and lost-spool resolution, with links to the existing strict recovery procedures.
+**Agreed direction.** Put exact command/configuration/operator-request definitions in `docs/reference.md`, including paired bare startup-policy and revision-checked policy-update envelopes, the complete `validation-retry` shape and its separate validator-attempt meaning, and control/lost-spool request and replay rules. Keep a complete minimal submission in the application interface reference. Operations retains coherent task examples, observation/result meaning and essential recovery preconditions, linking to these references rather than duplicating exhaustive parameter tables.
 
 Reuse supplied synthetic identities and actual parser rules. Mark non-runnable placeholders and illustrative budgets explicitly; do not invent production allowances. Separate setup, observation and authorized mutation instead of presenting them as one executable script.
 
@@ -132,7 +135,7 @@ Reuse supplied synthetic identities and actual parser rules. Mark non-runnable p
 
 **Evidence.** `kaggle.md:27-35` names `contracts.KaggleCPUProfile` without enumerating its nested object or exact supported target. The source requires `goarch:"amd64"`, `isa_baseline:"v1"`, revision, 4000 milliCPU and positive memory/spool (`internal/contracts/kaggle_cpu.go:13-21,58-66`). The service example explicitly omits required bootstrap (`kaggle.md:159-200`), leaving readers to assemble several distant sections. `cpuServiceRead` requires absolute service/CA/authorization paths (`cmd/hermes-controller/cpu_managed.go:118-124,154-155,189-199,283-294`), but the reference does not state that requirement together. Diagnostics refers to a producer flag without spelling it (`kaggle.md:321-327`); it is `finite-run --memory-diagnostics-version 1` (`cmd/hermes-agent/finite.go:50`).
 
-**Proposal.** In `kaggle.md`, add a complete planning/profile reference and a coherent service skeleton with all required nested objects. Include a compact mode table for owner/request/standing, supplied/automatic input, recovery-only, bounded/omitted clocks and diagnostics. Group defaults, required omissions, absolute paths and exact target restrictions beside the relevant fields. Give standing templating its own clear example rather than requiring readers to mutate the single-plan fragment mentally.
+**Agreed direction.** Put the complete planning/profile/service field reference in `docs/reference.md`, grouping defaults, required omissions, absolute paths, bounds and exact target restrictions beside their fields. Keep a coherent service skeleton and standing-templating example in `kaggle.md`, linked to that reference. Its compact mode-selection explanation should distinguish owner/request/standing, supplied/automatic input, recovery-only, bounded/omitted clocks and diagnostics without duplicating every field definition.
 
 Keep secrets as placeholders and artifact values explicitly operator-supplied. An internally consistent synthetic example is not a valid live configuration or account approval. Preserve all exact-source, recovery-only and no-replay constraints.
 
@@ -140,7 +143,7 @@ Keep secrets as placeholders and artifact values explicitly operator-supplied. A
 
 **Evidence.** `application-contracts.md:18-47` describes core records and protocol sequencing, but has no complete unit/package/candidate/message transcript. The actual wire fields are in `internal/contracts/contracts.go:118-141,203-243,269-305`. Reference/carry is described in more detail than the baseline adapter envelope: settings “retain their meanings” (`application-contracts.md:149-152`) without a preceding complete ordinary adapter input/output reference. Those records are defined in `internal/contracts/workflow.go:77-92,190-207`.
 
-**Proposal.** Add, to this guide rather than a competing schema document:
+**Agreed direction.** Complete the supported application interface reference in this guide, separate from the command/configuration reference, with:
 
 - field tables for application-authored records and the assignment fields applications consume;
 - one exact NDJSON ready/execute/result/published/finish exchange;
@@ -194,11 +197,12 @@ Keep maintained subject guides in `docs/`, with standard Getting Started and Ins
 | `docs/README.md` | Audience/task routes to current guides | Duplicated capability table; release narratives; completed refactors |
 | **Agreed** `docs/getting-started.md` | Short supplied-synthetic capability showcase and first validated result | Complete installation, every backend and general wire reference |
 | **Agreed** `docs/installation.md` | Installation prerequisites, packages, credentials/service setup and lifecycle/uninstallation | Engineering handoffs; qualification narratives; duplicated contributor builds |
+| **Agreed** `docs/reference.md` | Supported command syntax/flags, configuration fields and exact parameter semantics, applicable modes, restart/issued-work effects and operator request formats | Task walkthroughs; application wire-protocol reference; private Go/controller APIs |
 | `docs/design.md` | Current core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation, internal boundaries and Kaggle adapter overview/relationships | Design history; detailed Kaggle adapter design; command/config recipes; qualification history |
 | **Agreed archive location; provisional filename** `docs/archive/project-history.md` | Partial reconstruction of Hermes's original design, significant subsequent changes and project history, using readily available existing material | Perry history; current contracts; duplicated investigation records; routine change history |
 | **Agreed split; provisional filename** `docs/kaggle-adapter-design.md` | Kaggle adapter lifecycle, state transitions, provider interactions, detailed recovery and failure-origin rules | Shared core contracts; everyday command syntax; budgets/config examples; live qualification |
-| `docs/operations.md` | Common/native commands, config and bounded recovery procedures | Full application wire schemas and managed protocol internals |
-| `docs/kaggle.md` | Managed configuration, observation and recovery procedures | Full normative implementation contracts and trial narratives |
+| `docs/operations.md` | Common/native task procedures, coherent examples, observation and bounded recovery | Exhaustive parameter definitions; application wire schemas; managed protocol internals |
+| `docs/kaggle.md` | Managed setup/configuration examples, observation and recovery procedures | Exhaustive parameter definitions; full normative implementation contracts; trial narratives |
 | `docs/application-contracts.md` | Versioned application records, executable/validator/adapter integration and examples | Controller internals, operational incident analysis |
 | `docs/development.md` | Contributor setup, repository/test map, canonical workflows and output-role/preservation rules | Current live inventory and completed gate transcripts |
 | **Retire** `docs/deployment.md` | Split installation into Installation, tested coverage into root README, and significant Hermes trial evidence selectively into the archive | No mixed replacement deployment/status narrative |
@@ -236,7 +240,7 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 ### 2. Complete first-use references
 
-**Scope:** short Getting Started showcase, dedicated Installation guide, operations policy/submission/retry requests, Kaggle planning/profile/service shapes, application records/protocol/adapter transcripts, and example prerequisites/limitations. Move existing installation/lifecycle content rather than duplicate it; keep detailed references in their owning guides.
+**Scope:** short native Getting Started showcase, dedicated Installation guide, new command/configuration/operator-request reference, complete application record/protocol/adapter reference, and coherent operations/Kaggle examples with prerequisites and limits. Move existing installation/lifecycle content rather than duplicate it; link procedural examples to their precise reference homes.
 
 **Acceptance:** a reader can identify every required file, field and omission from the guides without mining Go structs. Validate exact synthetic examples with the real strict decoders/validators where possible. File-backed loaders may use isolated supplied-synthetic fixtures, never live roots or credentials. Content/JSON syntax checks alone must not be described as semantic or deployment validation. Any helper/test addition uses documented workflows and needs its own explicit scope; do not invent operational commands.
 
