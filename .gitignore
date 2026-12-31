@@ -45,3 +45,4 @@ __pycache__/
 
 .herdr-sessions.json
 .unipi*
+.DS_Store
