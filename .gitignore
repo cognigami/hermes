@@ -36,6 +36,9 @@ __pycache__/
 # Local feasibility trials (binaries, fixtures, logs and runtime state)
 /.local-trials/
 
+# Working designs, implementation plans and review notes; not project docs
+/docs/design/
+
 /bin/
 /dist/
 
