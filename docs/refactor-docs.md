@@ -12,7 +12,7 @@ Recommended scope:
 
 1. Resolve status/retention contradictions and clarify the common workflow acceptance barrier.
 2. Complete the existing operator and application references with small, coherent synthetic examples.
-3. Extract the detailed managed-execution contract from the oversized design into **one** focused contract document; retain the existing operator/Kaggle guides.
+3. Extract the detailed Kaggle adapter design into **one** subsystem-design document linked from `design.md`; retain the adapter overview and shared contracts in design, and the existing operator/Kaggle guides.
 4. Consolidate temporary handoff facts, simplify historical framing/navigation, and check links and examples.
 
 Do not introduce a documentation site, generator framework, new evidence ledger, release process or broad directory migration. The agreed design-history addendum below is a bounded retrospective, not another current specification or routine change ledger.
@@ -30,7 +30,17 @@ Create a separate retrospective addendum under **`docs/archive/`**, provisionall
 
 Use the current checkout's design/proposal/discovery material; do not dig through source-control history to reconstruct an exact original or exhaustive chronology. Label the result as a partial retrospective reconstruction, distinguish supported facts from uncertain ordering or missing rationale, and do not invent dates or decisions. Link existing detailed investigations rather than duplicate their observations. This is the home for design evolution, not a second normative design or an ongoing commit-by-commit changelog.
 
-This decision selects an archive location for the new addendum only; moving the existing historical guides is a separate decision. The remaining structural recommendations below, including the managed-contract extraction, are still proposals.
+This decision selects an archive location for the new addendum only; moving the existing historical guides is a separate decision.
+
+### Dedicated Kaggle adapter design
+
+Create a Kaggle adapter design document, provisionally **`docs/kaggle-adapter-design.md`**, linked from `docs/design.md`. This is a subsystem-design split, not a separate category of non-design documentation or a new generic managed-execution framework.
+
+- `design.md` retains the adapter's role, architectural relationships and shared execution/ownership/acceptance contracts.
+- The adapter design owns Kaggle-specific lifecycle, state transitions, provider interactions and recovery rules, linking to shared contracts rather than redefining them.
+- `kaggle.md` remains the operator-facing configuration and procedures guide; deployment remains the qualification home.
+
+The other recommendations below remain proposals unless explicitly marked agreed.
 
 ## Review scope and evidence
 
@@ -129,7 +139,7 @@ Keep Go declarations and validators as the executable source of truth, but do no
 
 **Consequence.** The same change requires multiple narrative updates. Important invariants are buried in implementation/error-tree prose, and operators encounter design internals before they can choose the correct recovery path.
 
-**Proposal.** Assign one full normative home per subject; other guides retain short audience-specific consequences and links. Extract detailed managed-execution contracts as described below. Within operator procedures use ordered steps and explicit preconditions, result meaning, replay behavior and failure/unknown outcomes. Preserve local warnings where misuse has a concrete consequence; do not remove every repeated safety sentence mechanically.
+**Proposal.** Assign one full normative home per subject; other guides retain short audience-specific consequences and links. Extract the detailed Kaggle adapter design as agreed below. Within operator procedures use ordered steps and explicit preconditions, result meaning, replay behavior and failure/unknown outcomes. Preserve local warnings where misuse has a concrete consequence; do not remove every repeated safety sentence mechanically.
 
 ### P2 — Qualification and contributor guides contain expiring handoff detail
 
@@ -159,15 +169,15 @@ Move the one outstanding boundary build constraint into the main plan if it is s
 
 ## Proposed documentation ownership
 
-Retain the current flat layout for current subject guides, with `docs/archive/` for the agreed design-history addendum. One new current subject file is still proposed; the requested review file is temporary proposal material.
+Retain the current flat layout for current subject guides, with `docs/archive/` for the agreed design-history addendum. The agreed Kaggle adapter design adds one current subsystem-design file; the requested review file is temporary proposal material.
 
 | Home | Owns | Should link out rather than repeat |
 |---|---|---|
 | Root `README.md` | Short project entry point | Detailed capability or task history |
 | `docs/README.md` | Audience/task routes and concise scope | Release narratives and completed refactors |
-| `docs/design.md` | Current core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation and internal boundaries | Design history; detailed managed-provider state machine; command/config recipes; qualification history |
+| `docs/design.md` | Current core architecture, common invariants, storage/ownership, scheduling, execution, acceptance, continuation, internal boundaries and Kaggle adapter overview/relationships | Design history; detailed Kaggle adapter design; command/config recipes; qualification history |
 | **Agreed archive location; provisional filename** `docs/archive/design-history.md` | Partial reconstruction of the original design and significant subsequent changes, using readily available existing material | Current contracts, duplicated investigation records and routine change history |
-| **Proposed** `docs/managed-execution.md` | Detailed managed CPU ownership/slot/member/collection/input/source contracts and failure-origin rules | Everyday command syntax, budgets/config examples, live qualification |
+| **Agreed split; provisional filename** `docs/kaggle-adapter-design.md` | Kaggle adapter lifecycle, state transitions, provider interactions, detailed recovery and failure-origin rules | Shared core contracts; everyday command syntax; budgets/config examples; live qualification |
 | `docs/operations.md` | Common/native commands, config and bounded recovery procedures | Full application wire schemas and managed protocol internals |
 | `docs/kaggle.md` | Managed configuration, observation and recovery procedures | Full normative implementation contracts and trial narratives |
 | `docs/application-contracts.md` | Versioned application records, executable/validator/adapter integration and examples | Controller internals, operational incident analysis |
@@ -179,9 +189,9 @@ Retain the current flat layout for current subject guides, with `docs/archive/` 
 | `AGENTS.md`, `docs/COORDINATION.md` | Durable agent and coordination rules | Feature task progress |
 | Example READMEs | Example-specific setup and limitations | Another general integration specification |
 
-### Bound the managed-contract extraction
+### Bound the Kaggle adapter design extraction
 
-Move the managed portion of design §12, plus its managed-specific retry/overlap/clock details from §§7/9/11, to the proposed contract home. Keep shared finite exchange, native lifetimes, first-valid acceptance and general ownership invariants in design. The new file should organize **existing** behavior around:
+Move the Kaggle-specific portion of design §12, plus its Kaggle-specific retry/overlap/clock details from §§7/9/11, to the agreed adapter design document. Keep the adapter overview and architectural relationships, shared finite exchange, native lifetimes, first-valid acceptance and general ownership invariants in design. Shared managed-lifecycle mechanisms remain in design where they are not provider-specific. The adapter document should organize **existing** behavior around:
 
 1. identities and independent state dimensions: managed owner, logical execution slot, member ownership, delivery and acceptance;
 2. seal/stage/submit/observe/collect/close transitions, including ambiguous effects;
@@ -192,7 +202,7 @@ Move the managed portion of design §12, plus its managed-specific retry/overlap
 
 Use a state/evidence table to distinguish slot release, member release, attempt refund and acceptance. It must not imply a single linear state machine settles all four.
 
-Move normative text, do not copy it. Keep old heavily linked headings as short navigation anchors when needed, and update links to point directly to the new home. Update `AGENTS.md` and the index in the same slice so the new ownership is explicit. If the extraction cannot produce a clear single owner without duplicating the common contracts, stop after the first two slices below and revise its scope; splitting files is not an end in itself.
+Move normative text, do not copy it. Link the adapter design from the architectural overview in `design.md` and link back to shared contracts from the adapter document. Keep old heavily linked headings as short navigation anchors when needed, and update links to point directly to the new home. Update `AGENTS.md` and the index in the same slice so the new ownership is explicit. Resolve mixed passages by separating the shared rule from its Kaggle-specific application, not by duplicating the common contracts.
 
 ## Implementation sequence
 
@@ -214,7 +224,7 @@ This is proposed sequencing, not permission to operate Hermes. Each slice should
 
 **Dependency:** slices 1–2 establish meaning and reference ownership before moving text.
 
-**Scope:** the single managed-contract extraction, local contents/navigation, redundant full-contract paragraphs, concise qualification matrix and contributor-guide cleanup. Preserve common design invariants and source/qualification distinctions.
+**Scope:** the agreed Kaggle adapter design extraction and architectural cross-links, local contents/navigation, redundant full-contract paragraphs, concise qualification matrix and contributor-guide cleanup. Preserve common design invariants and source/qualification distinctions.
 
 **Acceptance:** every moved substantive rule has one named destination; original clock forms, pins, unknown-effect handling, refund/accounting and first-valid semantics are unchanged. Reader-facing links go directly to owners. Have one read-only reviewer check these cross-document invariants rather than assembling a panel for formatting.
 
